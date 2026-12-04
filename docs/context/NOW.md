@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-04 ｜ **最近代码提交**：`89c639be`（本次提交前） ｜ **分支**：`main`
+**核对时间**：2026-12-05 ｜ **最近代码提交**：`ac5d696e`（本次提交前） ｜ **分支**：`main`
 
 ---
 
@@ -20,10 +20,17 @@
 | 部署 | Cloudflare Pages 项目 `syzg`，推送即上线 |
 | 后端 | `functions/api/[[path]].js`（单文件）+ D1 `myrzg-comments` |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
-| 单测 | `npm run test:unit` 551 项全绿；`vite build` 通过 |
-| 最近重点修复 | 新增 `/skins` 角色皮肤、`/diary` 冒险日记（42 张开放 CG）与 `/activities` 活动汇总（12 项在营活动实机截图及自适应详情弹窗）；补充评论草稿、全局搜索历史及跨页联动；修复 `/#/monsters?id=` 延迟挂载冷链失效 |
+| 单测 | `npm run test:unit` 556 项全绿；`vite build` 通过 |
+| 最近重点修复 | 移动端单行顶栏与 4 键底栏、Spotlight 搜索、站内讨论区现代聊天流、个人中心与图鉴评论「去看看」直达详情并自动定位 |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-11-09)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
+
+### 本地已提交待推送（2026-12-05）
+
+- **移动端导航、讨论区聊天流、个人中心与图鉴评论直达定位升级（详情见 [2026-12-05 开发汇总](../history/dev-logs/2026-12/2026-12-05.md)）**：
+  - [App.vue](../../src/App.vue)、[GlobalSearchBox.vue](../../src/components/GlobalSearchBox.vue)、[MenuModeModal.vue](../../src/components/MenuModeModal.vue) 与 [useGlobalSearch.js](../../src/composables/app/useGlobalSearch.js) 完成移动端 `48px` 单行顶栏 + 4 键底栏、Spotlight 搜索及 `alwaysHide` 成就检索过滤；
+  - [DiscussionsView.vue](../../src/views/DiscussionsView.vue)、[CommentsPanel.vue](../../src/components/CommentsPanel.vue)、[CommentComposer.vue](../../src/components/CommentComposer.vue) 与 [theme.css](../../src/assets/theme.css) 完成讨论区左右气泡聊天流、暖金本人气泡、图鉴楼中楼护眼配色与防跳动锚点滚动；
+  - [AccountModal.vue](../../src/components/AccountModal.vue)、[UiModal.vue](../../src/components/ui/UiModal.vue) 与 [commentRoute.js](../../src/utils/commentRoute.js) 完成个人中心名片/菜单/密码显隐/固定返回按钮升级，以及「去看看」直达全 10 类图鉴详情页并自动滚动高亮目标评论（补充 [comment-route.test.mjs](../../tests/unit/comment-route.test.mjs)）。
 
 ### 本次推送（2026-12-04）
 

@@ -830,8 +830,9 @@ export function buildSearchData(maps) {
   const categoryMap = { adv: '冒险', exp: '探索', live: '生活', hide: '隐藏' }
   const achList = Object.values(rawAchData.achievement || {})
     .filter(a => {
-      if (!a.name) return true
-      return !BLACKLIST_ACHIEVEMENT_NAMES.some(kw => a.name.includes(kw))
+      if (!a || a.alwaysHide || !a.name) return false
+      if (BLACKLIST_ACHIEVEMENT_NAMES.some(kw => a.name.includes(kw))) return false
+      return !isBlacklisted({ id: a.typeId, name: a.name })
     })
     .map(a => {
       const rObj = (rawRewardData.datas && rawRewardData.datas[a.reward]) || {}
@@ -847,15 +848,18 @@ export function buildSearchData(maps) {
           }
         })
       }
+      const catLabel = categoryMap[a.category] || '成就'
+      const subLabel = a.subTag || (a.hide && catLabel !== '隐藏' ? '隐藏' : '')
+      const categoryTags = subLabel && subLabel !== catLabel ? [catLabel, subLabel] : [catLabel]
       return {
         id: a.typeId,
         type: 'achievement',
         name: a.name,
         quality: 3,
-        category: categoryMap[a.category] || '成就',
-        categoryTags: [categoryMap[a.category] || '成就', a.subTag || '隐藏'],
-        subTag: a.subTag || '隐藏',
-        keywords: `${a.name} 成就 ${categoryMap[a.category] || '成就'} ${a.subTag || '隐藏'} ${rewardItemNames.join(' ')} ${a.des || ''}`.toLowerCase()
+        category: catLabel,
+        categoryTags,
+        subTag: subLabel || catLabel,
+        keywords: `${a.name} 成就 ${catLabel} ${subLabel} ${rewardItemNames.join(' ')} ${a.des || ''}`.toLowerCase()
       }
     })
 

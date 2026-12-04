@@ -8,9 +8,30 @@
 
       外层纸张面板：内容直接铺在地图背景上会看不清，与符石图鉴的内容区同一形态。
     -->
-    <section class="discussion-panel paper-panel">
+    <section class="discussion-panel paper-panel corner-nails">
       <header class="discussion-head">
-        <h3 class="discussion-title">◆ 站内讨论区</h3>
+        <div class="discussion-head-left">
+          <h3 class="discussion-title">
+            <span class="discussion-title-diamond" aria-hidden="true">◆</span>
+            <span class="discussion-title-desktop">站内讨论区</span>
+            <span class="discussion-title-mobile">站内频道</span>
+          </h3>
+        </div>
+        <button
+          type="button"
+          class="discussion-refresh-btn"
+          :class="{ 'is-refreshing': refreshing }"
+          :disabled="refreshing"
+          aria-label="刷新讨论"
+          title="刷新讨论"
+          @click="manualRefresh"
+        >
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+          <span class="discussion-refresh-text">刷新</span>
+        </button>
       </header>
 
       <!--
@@ -72,6 +93,7 @@
           :page-key="SITE_PAGE_KEY"
           :page-label="SITE_PAGE_LABEL"
           title=""
+          variant="chat"
           read-only
           reverse
           @loading-earlier="(busy) => (suppressAutoScroll = busy)"
@@ -106,6 +128,7 @@
       <CommentComposer
         ref="composerRef"
         class="discussion-composer"
+        variant="chat"
         :page-key="SITE_PAGE_KEY"
         :page-label="SITE_PAGE_LABEL"
         @posted="onPosted"
@@ -129,6 +152,21 @@ const listRef = ref(null)
 const composerRef = ref(null)
 /** 滚动容器 DOM（`ref` 在 setup 期间为 null，所以必须 watch 而不是直接调用） */
 const scrollRoot = ref(null)
+const refreshing = ref(false)
+
+async function manualRefresh() {
+  if (refreshing.value || !listRef.value) return
+  refreshing.value = true
+  try {
+    if ((listRef.value.commentsLength || 0) > 0) {
+      await listRef.value.mergeNewComments?.()
+    } else {
+      await listRef.value.reload?.()
+    }
+  } finally {
+    refreshing.value = false
+  }
+}
 
 function scrollToLatest() {
   const el = scrollRoot.value
@@ -578,8 +616,10 @@ onBeforeUnmount(() => {
 .discussions-page {
   display: flex;
   flex-direction: column;
-  /* 用 --vh100 而不是字面量 dvh：旧内核不认 dvh 会整条丢弃（见 UI 组件库 1.6） */
-  min-height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /*
@@ -590,28 +630,102 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
+  height: 100%;
   min-height: 0;
-  /* 底部内边距取小值：给发表区的 10px 呼吸间距腾出空间，
-     使卡片＋滚动条整体上移而不是把发表区顶出面板（见 `.discussion-composer` 说明） */
-  padding: 12px 14px calc(6px + var(--safe-bottom, 0px));
+  padding: 0;
   background: var(--paper);
+  overflow: hidden;
 }
 
 .discussion-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
   flex-shrink: 0;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-faint);
+  margin: 0;
+  padding: 10px 14px 9px 20px;
+  border-bottom: 1.5px solid var(--border-soft);
+  background: var(--paper);
+}
+
+.discussion-head-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .discussion-title {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--text-main);
-  font-size: 15px;
-  line-height: 1.6;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.discussion-title-diamond {
+  font-size: 9px;
+  color: #a88452;
+  letter-spacing: 0;
+}
+
+.discussion-title-mobile {
+  display: none;
+}
+
+.discussion-refresh-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid rgba(143, 115, 81, 0.45);
+  border-radius: 4px;
+  background: rgba(143, 115, 81, 0.16);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.discussion-refresh-btn:hover:not(:disabled) {
+  background: rgba(143, 115, 81, 0.28);
+  border-color: var(--border-color, #8f7351);
+}
+
+.discussion-refresh-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.discussion-refresh-btn.is-refreshing svg {
+  animation: discussion-spin 0.8s linear infinite;
+}
+
+@keyframes discussion-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 768px) {
+  .discussion-title-desktop {
+    display: none;
+  }
+
+  .discussion-title-mobile {
+    display: inline;
+    font-size: 13.5px;
+  }
 }
 
 /*
@@ -639,7 +753,9 @@ onBeforeUnmount(() => {
   overscroll-behavior: contain;
   overflow-anchor: none;
   scrollbar-gutter: stable;
-  padding-right: 2px;
+  padding: 10px 10px 8px;
+  background: var(--chat-canvas-bg, #eee5d4);
+  box-shadow: inset 0 2px 6px rgba(43, 31, 21, 0.06);
 }
 
 .discussion-scroll :deep(.comments-panel) {
@@ -792,26 +908,37 @@ onBeforeUnmount(() => {
  */
 .discussion-composer {
   flex: 0 0 auto;
-  padding-top: 10px;
+  padding: 8px 16px 8px 10px;
+  border-top: 1px solid var(--border-soft);
+  background: var(--paper);
 }
 
 /*
- * 面板高度用 CSS 固定值（**不要改成脚本量高度**，见下）。
- *
- * 桌面端 App.vue 会把 `[data-main-scroll]` 的滚动整个禁用
- * （`overflow-y: visible !important; max-height: none !important`），改由整页滚动。
- * 不封顶的话讨论列表会无限长、发表区被顶出屏幕、整页多出一条滚动条
- * （实测：.app-container scrollHeight 950 > 900）。
- *
- * `- 190px` 覆盖：顶部 33px 吸附留白 + 面板内边距 + 标题栏 + 发表区。
- *
- * ⚠️ 高度**不要**改成"用 JS 量出真实高度"（`innerHeight - top - 8`）—— 那样量出来的
- * 高度不对。要再动高度，务必先在 1025 / 1161 / 1440 三种视口下核对
- * 「输入区底边 ≤ 视口高」且「.app-container 无纵向溢出」。
+ * 桌面端高度与左右侧栏、邮件阅读器同口径：
+ * App.vue `.app-main :deep(.page-view-container)` 会将页面根容器设为 `height: auto`，
+ * 所以这里直接给 `.discussion-panel` 设定与 `.desktop-sidebar-container` 一致的固定高度，
+ * 使三栏底边齐平且 `.app-container` 不产生纵向滚动条。
  */
 @media (min-width: 1025px) {
   .discussion-panel {
-    height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 190px);
+    box-sizing: border-box;
+    height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
+  }
+
+  .discussion-head {
+    padding: 17px 20px 10px;
+  }
+
+  .discussion-title {
+    font-size: 14.5px;
+  }
+
+  .discussion-scroll {
+    padding: 14px 16px 10px;
+  }
+
+  .discussion-composer {
+    padding: 10px 18px 10px 14px;
   }
 }
 </style>

@@ -7,6 +7,21 @@
     teleport-to="body"
     @update:visible="close"
   >
+    <template v-if="canGoBack" #header-left>
+      <button
+        type="button"
+        class="acct-back"
+        :title="isLoggedIn ? '返回个人中心' : '返回登录'"
+        :aria-label="isLoggedIn ? '返回个人中心' : '返回登录'"
+        @click="goBack"
+      >
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+        <span>返回</span>
+      </button>
+    </template>
+
     <!-- ==================== 未登录：登录 / 注册 ==================== -->
     <template v-if="!isLoggedIn">
       <div class="acct-switch">
@@ -47,13 +62,33 @@
             <span class="acct-label">密码</span>
             <button type="button" class="acct-forgot-link" @click="openForgotPassword">忘记密码？</button>
           </div>
-          <input
-            v-model="loginForm.password"
-            class="acct-input"
-            type="password"
-            autocomplete="current-password"
-            placeholder="密码"
-          />
+          <div class="acct-pwd-wrap">
+            <input
+              v-model="loginForm.password"
+              class="acct-input"
+              :type="pwdVis.login ? 'text' : 'password'"
+              autocomplete="current-password"
+              placeholder="密码"
+            />
+            <button
+              type="button"
+              class="acct-pwd-toggle"
+              :aria-label="pwdVis.login ? '隐藏密码' : '显示密码'"
+              :title="pwdVis.login ? '隐藏密码' : '显示密码'"
+              @click="pwdVis.login = !pwdVis.login"
+            >
+              <svg v-if="pwdVis.login" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+              <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <p v-if="loginForm.error" class="acct-error">{{ loginForm.error }}</p>
@@ -101,31 +136,71 @@
           <p v-else-if="forgotCode.sent.value" class="acct-hint">验证码已发出，收不到的话看一眼垃圾邮件。</p>
         </div>
 
-        <label class="acct-field">
+        <div class="acct-field">
           <span class="acct-label">新密码</span>
-          <input
-            v-model="forgotForm.password"
-            class="acct-input"
-            type="password"
-            autocomplete="new-password"
-            :placeholder="`至少 ${PASSWORD_MIN} 位`"
-          />
+          <div class="acct-pwd-wrap">
+            <input
+              v-model="forgotForm.password"
+              class="acct-input"
+              :type="pwdVis.forgot ? 'text' : 'password'"
+              autocomplete="new-password"
+              :placeholder="`至少 ${PASSWORD_MIN} 位`"
+            />
+            <button
+              type="button"
+              class="acct-pwd-toggle"
+              :aria-label="pwdVis.forgot ? '隐藏密码' : '显示密码'"
+              :title="pwdVis.forgot ? '隐藏密码' : '显示密码'"
+              @click="pwdVis.forgot = !pwdVis.forgot"
+            >
+              <svg v-if="pwdVis.forgot" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+              <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
           <span v-if="forgotForm.password" class="acct-strength" :data-level="forgotStrengthLevel">
             <i></i><i></i><i></i>
             <em>{{ forgotStrengthText }}</em>
           </span>
-        </label>
+        </div>
 
-        <label class="acct-field">
+        <div class="acct-field">
           <span class="acct-label">确认新密码</span>
-          <input
-            v-model="forgotForm.confirm"
-            class="acct-input"
-            type="password"
-            autocomplete="new-password"
-            placeholder="再输一遍"
-          />
-        </label>
+          <div class="acct-pwd-wrap">
+            <input
+              v-model="forgotForm.confirm"
+              class="acct-input"
+              :type="pwdVis.forgotConfirm ? 'text' : 'password'"
+              autocomplete="new-password"
+              placeholder="再输一遍"
+            />
+            <button
+              type="button"
+              class="acct-pwd-toggle"
+              :aria-label="pwdVis.forgotConfirm ? '隐藏密码' : '显示密码'"
+              :title="pwdVis.forgotConfirm ? '隐藏密码' : '显示密码'"
+              @click="pwdVis.forgotConfirm = !pwdVis.forgotConfirm"
+            >
+              <svg v-if="pwdVis.forgotConfirm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+              <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
 
         <p v-if="forgotForm.error" class="acct-error">{{ forgotForm.error }}</p>
         <p v-else-if="forgotForm.done" class="acct-ok">密码重置成功，正在返回登录…</p>
@@ -186,35 +261,75 @@
           </button>
         </div>
 
-        <label class="acct-field">
+        <div class="acct-field">
           <span class="acct-label">密码</span>
-          <input
-            v-model="regForm.password"
-            class="acct-input"
-            type="password"
-            autocomplete="new-password"
-            :placeholder="`至少 ${PASSWORD_MIN} 位`"
-          />
+          <div class="acct-pwd-wrap">
+            <input
+              v-model="regForm.password"
+              class="acct-input"
+              :type="pwdVis.reg ? 'text' : 'password'"
+              autocomplete="new-password"
+              :placeholder="`至少 ${PASSWORD_MIN} 位`"
+            />
+            <button
+              type="button"
+              class="acct-pwd-toggle"
+              :aria-label="pwdVis.reg ? '隐藏密码' : '显示密码'"
+              :title="pwdVis.reg ? '隐藏密码' : '显示密码'"
+              @click="pwdVis.reg = !pwdVis.reg"
+            >
+              <svg v-if="pwdVis.reg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+              <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
           <span v-if="regForm.password" class="acct-strength" :data-level="strengthLevel">
             <i></i><i></i><i></i>
             <em>{{ strengthText }}</em>
           </span>
           <p v-if="regErrors.password" class="acct-error acct-error--tight">{{ regErrors.password }}</p>
-        </label>
+        </div>
 
-        <label class="acct-field">
+        <div class="acct-field">
           <span class="acct-label">确认密码</span>
-          <input
-            v-model="regForm.confirm"
-            class="acct-input"
-            type="password"
-            autocomplete="new-password"
-            placeholder="再输一遍"
-          />
+          <div class="acct-pwd-wrap">
+            <input
+              v-model="regForm.confirm"
+              class="acct-input"
+              :type="pwdVis.regConfirm ? 'text' : 'password'"
+              autocomplete="new-password"
+              placeholder="再输一遍"
+            />
+            <button
+              type="button"
+              class="acct-pwd-toggle"
+              :aria-label="pwdVis.regConfirm ? '隐藏密码' : '显示密码'"
+              :title="pwdVis.regConfirm ? '隐藏密码' : '显示密码'"
+              @click="pwdVis.regConfirm = !pwdVis.regConfirm"
+            >
+              <svg v-if="pwdVis.regConfirm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+              <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
           <p v-if="regErrors.confirm || (regForm.confirm && regForm.confirm !== regForm.password)" class="acct-error acct-error--tight">
             {{ regErrors.confirm || '两次输入的密码不一样' }}
           </p>
-        </label>
+        </div>
 
         <label class="acct-field">
           <span class="acct-label">邮箱</span>
@@ -275,8 +390,16 @@
       <!-- ---------- 个人中心 ---------- -->
       <div v-if="view === 'center'" class="acct-center">
         <div class="acct-id-card">
-          <img v-if="myAvatarPath" :src="getImageUrl(myAvatarPath)" alt="" class="acct-avatar" />
-          <div v-else class="acct-avatar acct-avatar--empty">{{ (currentUser?.nick || '?').slice(0, 1) }}</div>
+          <button
+            type="button"
+            class="acct-avatar-btn"
+            title="修改头像与昵称"
+            aria-label="修改头像与昵称"
+            @click="go('profile')"
+          >
+            <img v-if="myAvatarPath" :src="getImageUrl(myAvatarPath)" alt="" class="acct-avatar" />
+            <div v-else class="acct-avatar acct-avatar--empty">{{ (currentUser?.nick || '?').slice(0, 1) }}</div>
+          </button>
 
           <div class="acct-id-text">
             <!-- 用户要求：编号显示在名称**上面** -->
@@ -288,40 +411,90 @@
             <span class="acct-nick">{{ currentUser?.nick }}</span>
             <span class="acct-mail">{{ currentUser?.email }}</span>
           </div>
+
+          <button type="button" class="acct-id-edit" @click="go('profile')">编辑</button>
         </div>
 
-        <div class="acct-rows">
-          <!--
-            「谁回复了我」放最上面并带未读红点：这是唯一一个"别人主动找我"的入口，
-            有未读时应该第一眼看到。
-          -->
-          <button type="button" class="acct-row" @click="openMyReplies">
-            <span>
-              谁回复了我
-              <span v-if="repliesUnread > 0" class="acct-badge">{{ repliesUnread > 99 ? '99+' : repliesUnread }}</span>
-            </span>
-            <span class="acct-row-arrow">›</span>
-          </button>
-          <button type="button" class="acct-row" @click="openMyComments">
-            <span>
-              我的评论
-              <!--
-                「被处理后未读」红点：作者的评论被隐藏/打回待审后，他原本无从得知。
-                点进来即视为已读（列表里已有「待审核 / 已隐藏」标签说明状况）。
-              -->
-              <span v-if="moderatedUnread > 0" class="acct-badge">{{ moderatedUnread > 99 ? '99+' : moderatedUnread }}</span>
-            </span>
-            <span class="acct-row-arrow">›</span>
-          </button>
-          <button type="button" class="acct-row" @click="go('password')">
-            <span>修改密码</span><span class="acct-row-arrow">›</span>
-          </button>
-          <button type="button" class="acct-row" @click="go('email')">
-            <span>换绑邮箱</span><span class="acct-row-arrow">›</span>
-          </button>
-          <button type="button" class="acct-row" @click="go('profile')">
-            <span>修改昵称与头像</span><span class="acct-row-arrow">›</span>
-          </button>
+        <div class="acct-menu-group">
+          <span class="acct-menu-label">互动记录</span>
+          <div class="acct-rows">
+            <!--
+              「谁回复了我」放最上面并带未读红点：这是唯一一个"别人主动找我"的入口，
+              有未读时应该第一眼看到。
+            -->
+            <button type="button" class="acct-row" @click="openMyReplies">
+              <span class="acct-row-main">
+                <svg class="acct-row-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                </svg>
+                <span>谁回复了我</span>
+                <span v-if="repliesUnread > 0" class="acct-badge">{{ repliesUnread > 99 ? '99+' : repliesUnread }}</span>
+              </span>
+              <span class="acct-row-arrow">›</span>
+            </button>
+            <button type="button" class="acct-row" @click="openMyComments">
+              <span class="acct-row-main">
+                <svg class="acct-row-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/>
+                  <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+                <span>我的评论</span>
+                <!--
+                  「被处理后未读」红点：作者的评论被隐藏/打回待审后，他原本无从得知。
+                  点进来即视为已读（列表里已有「待审核 / 已隐藏」标签说明状况）。
+                -->
+                <span v-if="moderatedUnread > 0" class="acct-badge">{{ moderatedUnread > 99 ? '99+' : moderatedUnread }}</span>
+              </span>
+              <span class="acct-row-arrow">›</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="acct-menu-group">
+          <span class="acct-menu-label">账号与安全</span>
+          <div class="acct-rows">
+            <button type="button" class="acct-row" @click="go('profile')">
+              <span class="acct-row-main">
+                <svg class="acct-row-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+                <span>修改昵称与头像</span>
+              </span>
+              <span class="acct-row-arrow">›</span>
+            </button>
+            <button type="button" class="acct-row" @click="go('password')">
+              <span class="acct-row-main">
+                <svg class="acct-row-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                <span>修改密码</span>
+              </span>
+              <span class="acct-row-arrow">›</span>
+            </button>
+            <button type="button" class="acct-row" @click="go('email')">
+              <span class="acct-row-main">
+                <svg class="acct-row-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                  <polyline points="22,6 12,13 2,6"/>
+                </svg>
+                <span>换绑邮箱</span>
+              </span>
+              <span class="acct-row-arrow">›</span>
+            </button>
+            <button v-if="isAdmin" type="button" class="acct-row" @click="goAdmin">
+              <span class="acct-row-main">
+                <svg class="acct-row-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+                <span>进入管理后台</span>
+              </span>
+              <span class="acct-row-arrow">›</span>
+            </button>
+          </div>
         </div>
 
         <p class="acct-hint acct-hint--quiet acct-hint--center">
@@ -329,13 +502,13 @@
         </p>
 
         <div class="acct-actions">
-          <UiButton variant="secondary" block @click="doSignOut">退出登录</UiButton>
+          <UiButton variant="secondary" block class="acct-btn-signout" @click="doSignOut">退出登录</UiButton>
           <button type="button" class="acct-btn-delete" @click="askDelete">注销账号</button>
         </div>
 
         <div v-if="pendingDelete" class="acct-confirm">
           <p class="acct-error">
-            注销后这个账号不能再登录，你发过的评论会显示为「账号已注销」，而且**这个邮箱不能再注册**。
+            注销后这个账号不能再登录，你发过的评论会显示为「账号已注销」，而且<strong>这个邮箱不能再注册</strong>。
           </p>
           <div class="acct-confirm-row">
             <UiButton variant="ghost" @click="pendingDelete = false">再想想</UiButton>
@@ -354,31 +527,32 @@
         否则会给出一个点不进去的条目。
       -->
       <div v-else-if="view === 'replies'" class="acct-mine">
-        <!--
-          ⚠️ 返回按钮**必须在**：这两个列表页比个人中心"深"一层，
-          没有它就只剩"关掉整个弹窗"一条路 —— 用户想去改个资料得重新开一遍。
-          （这个死角是 Playwright 测试撞出来的：它点完「谁回复了我」再想点
-          「我的评论」，发现个人中心那一列 `.acct-row` 已经不在页面上了。）
-          放在**顶部**而不是底部：列表可能很长，底部要滚到底才够得着。
-        -->
-        <div class="acct-back-bar">
-          <button type="button" class="acct-back" @click="go('center')">‹ 返回个人中心</button>
+        <div v-if="replyState === 'loading' && !replyList.length" class="acct-empty-box">
+          <p class="acct-hint">正在加载…</p>
         </div>
 
-        <p v-if="replyState === 'loading' && !replyList.length" class="acct-hint">正在加载…</p>
-
-        <template v-else-if="!replyList.length">
+        <div v-else-if="!replyList.length" class="acct-empty-box">
+          <span class="acct-empty-ornament" aria-hidden="true">✦</span>
           <p class="acct-hint">还没有人回复你。</p>
           <p class="acct-hint acct-hint--quiet">
             别人在你发的评论下面点「回复」，就会出现在这里。
           </p>
-        </template>
+        </div>
 
         <template v-else>
           <ul class="acct-mine-list">
-            <li v-for="r in replyList" :key="r.id" class="acct-mine-item">
+            <li
+              v-for="r in replyList"
+              :key="r.id"
+              class="acct-mine-item"
+              :class="{ 'is-clickable': !!routeForPage(r.pageKey) }"
+              @click="routeForPage(r.pageKey) && gotoComment(r)"
+            >
               <div class="acct-mine-head">
                 <img v-if="replyAvatar(r)" :src="replyAvatar(r)" alt="" class="acct-reply-avatar" />
+                <span v-else class="acct-reply-avatar acct-reply-avatar--empty" aria-hidden="true">
+                  {{ (r.nick || '?').slice(0, 1) }}
+                </span>
                 <strong class="acct-reply-nick">{{ r.nick }}</strong>
                 <span class="acct-mine-page">在{{ r.pageLabel || pageNameOf(r.pageKey) }}</span>
                 <time class="acct-mine-time">{{ formatDate(r.createdAt) }}</time>
@@ -386,8 +560,8 @@
 
               <p class="acct-mine-body"><EmoticonText :text="r.body" /></p>
 
-              <div class="acct-mine-actions">
-                <button type="button" class="acct-mine-link" @click="gotoComment(r)">
+              <div v-if="routeForPage(r.pageKey)" class="acct-mine-actions">
+                <button type="button" class="acct-mine-link" @click.stop="gotoComment(r)">
                   去看看
                 </button>
               </div>
@@ -414,23 +588,27 @@
         归属在服务端，「换设备也看得到、也删得掉」，不像以前靠本机令牌。
       -->
       <div v-else-if="view === 'comments'" class="acct-mine">
-        <!-- 同「谁回复了我」：没有它就回不到个人中心（见那边的说明） -->
-        <div class="acct-back-bar">
-          <button type="button" class="acct-back" @click="go('center')">‹ 返回个人中心</button>
+        <div v-if="mineState === 'loading' && !mineList.length" class="acct-empty-box">
+          <p class="acct-hint">正在加载…</p>
         </div>
 
-        <p v-if="mineState === 'loading' && !mineList.length" class="acct-hint">正在加载…</p>
-
-        <template v-else-if="!mineList.length">
+        <div v-else-if="!mineList.length" class="acct-empty-box">
+          <span class="acct-empty-ornament" aria-hidden="true">✦</span>
           <p class="acct-hint">你还没有发过评论。</p>
           <p class="acct-hint acct-hint--quiet">
             去「站内讨论区」或在任意物品/角色页面下方都能发表。
           </p>
-        </template>
+        </div>
 
         <template v-else>
           <ul class="acct-mine-list">
-            <li v-for="c in mineList" :key="c.id" class="acct-mine-item">
+            <li
+              v-for="c in mineList"
+              :key="c.id"
+              class="acct-mine-item"
+              :class="{ 'is-clickable': !!routeForPage(c.pageKey) }"
+              @click="routeForPage(c.pageKey) && gotoPage(c.pageKey, c.id)"
+            >
               <div class="acct-mine-head">
                 <span class="acct-mine-page">{{ c.pageLabel || pageNameOf(c.pageKey) }}</span>
                 <span v-if="c.parentId" class="acct-mine-tag">回复</span>
@@ -447,11 +625,11 @@
                   v-if="routeForPage(c.pageKey)"
                   type="button"
                   class="acct-mine-link"
-                  @click="gotoPage(c.pageKey, c.id)"
+                  @click.stop="gotoPage(c.pageKey, c.id)"
                 >
                   去看看
                 </button>
-                <div class="acct-del-box">
+                <div class="acct-del-box" @click.stop>
                   <template v-if="deletingConfirmId === c.id">
                     <span class="acct-del-prompt">确定删除？</span>
                     <button
@@ -563,20 +741,65 @@
           <p v-else-if="pwdCode.sent.value" class="acct-hint">验证码已发出，收不到的话看一眼垃圾邮件。</p>
         </div>
 
-        <label class="acct-field">
+        <div class="acct-field">
           <span class="acct-label">新密码</span>
-          <input
-            v-model="pwdForm.password"
-            class="acct-input"
-            type="password"
-            autocomplete="new-password"
-            :placeholder="`至少 ${PASSWORD_MIN} 位`"
-          />
-        </label>
-        <label class="acct-field">
+          <div class="acct-pwd-wrap">
+            <input
+              v-model="pwdForm.password"
+              class="acct-input"
+              :type="pwdVis.change ? 'text' : 'password'"
+              autocomplete="new-password"
+              :placeholder="`至少 ${PASSWORD_MIN} 位`"
+            />
+            <button
+              type="button"
+              class="acct-pwd-toggle"
+              :aria-label="pwdVis.change ? '隐藏密码' : '显示密码'"
+              :title="pwdVis.change ? '隐藏密码' : '显示密码'"
+              @click="pwdVis.change = !pwdVis.change"
+            >
+              <svg v-if="pwdVis.change" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+              <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="acct-field">
           <span class="acct-label">确认新密码</span>
-          <input v-model="pwdForm.confirm" class="acct-input" type="password" autocomplete="new-password" />
-        </label>
+          <div class="acct-pwd-wrap">
+            <input
+              v-model="pwdForm.confirm"
+              class="acct-input"
+              :type="pwdVis.changeConfirm ? 'text' : 'password'"
+              autocomplete="new-password"
+            />
+            <button
+              type="button"
+              class="acct-pwd-toggle"
+              :aria-label="pwdVis.changeConfirm ? '隐藏密码' : '显示密码'"
+              :title="pwdVis.changeConfirm ? '隐藏密码' : '显示密码'"
+              @click="pwdVis.changeConfirm = !pwdVis.changeConfirm"
+            >
+              <svg v-if="pwdVis.changeConfirm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+              <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
 
         <p class="acct-hint acct-hint--quiet">改完之后，其它设备上的登录会失效，只有这一台继续有效。</p>
         <p v-if="pwdForm.error" class="acct-error">{{ pwdForm.error }}</p>
@@ -741,6 +964,7 @@ import {
 } from '../config/auth.js'
 import { checkPasswordStrength, passwordStrengthLevel } from '../config/weakPasswords.js'
 import { getImageUrl } from '../utils/env.js'
+import { routeForPage, pageNameOf, setPendingCommentLocate } from '../utils/commentRoute.js'
 // 头像网格整体搬进了 AvatarPickerDialog；这里只留"查清单拿路径"（预览行要用）
 // 与"预先加载清单"（打开弹窗时拉一次，预览行才能显示头像名字）
 import { avatarEntry, avatarPath, loadAvatarCatalog } from '../utils/avatarCatalog.js'
@@ -800,6 +1024,30 @@ const modalMaxWidth = computed(() => {
   if (['comments', 'replies'].includes(view.value)) return '560px'
   return '420px'
 })
+
+const canGoBack = computed(
+  () => (isLoggedIn.value && view.value !== 'center') || (!isLoggedIn.value && view.value === 'forgot')
+)
+
+function goBack() {
+  go(isLoggedIn.value ? 'center' : 'login')
+}
+
+const isAdmin = computed(() => Number(currentUser.value?.role || 0) >= 1)
+
+const pwdVis = reactive({
+  login: false,
+  reg: false,
+  regConfirm: false,
+  forgot: false,
+  forgotConfirm: false,
+  change: false,
+  changeConfirm: false
+})
+
+function resetPwdVis() {
+  for (const k of Object.keys(pwdVis)) pwdVis[k] = false
+}
 
 // ---------- 表单状态 ----------
 
@@ -963,6 +1211,7 @@ const strengthText = computed(() => ['太弱', '偏弱', '不错', '很强'][str
 function go(next) {
   view.value = next
   deletingConfirmId.value = null
+  resetPwdVis()
   if (next === 'profile') {
     profileForm.nick = currentUser.value?.nick || ''
     profileForm.avatar = currentUser.value?.avatar || DEFAULT_AVATAR
@@ -1003,36 +1252,6 @@ const deletingConfirmId = ref(null)
  * **同一套机制**，不建通知表。点进「我的评论」即视为已读。
  */
 const moderatedUnread = ref(0)
-
-/** 页面归属键 → 可跳转的路由。映射不到就返回空串（界面据此不显示「去看看」） */
-const PAGE_ROUTES = {
-  'site:general': '/discussions',
-  item: '/items',
-  hero: '/heroes',
-  pet: '/pets',
-  monster: '/monsters',
-  furniture: '/furniture',
-  task: '/tasks',
-  event: '/events',
-  battle: '/dungeons',
-  stage: '/chapters'
-}
-
-function routeForPage(pageKey) {
-  return PAGE_ROUTES[pageKey] || PAGE_ROUTES[String(pageKey || '').split(':')[0]] || ''
-}
-
-/** `explore:12` 这种映射不到路由的，至少给个人话名字（服务端没存 pageLabel 时的兜底） */
-const PAGE_NAMES = {
-  item: '物品', hero: '角色', pet: '宠物', monster: '魔物', furniture: '家具',
-  task: '任务', event: '活动', explore: '探索', battle: '副本', stage: '关卡'
-}
-
-function pageNameOf(pageKey) {
-  const key = String(pageKey || '')
-  if (key === 'site:general') return '站内讨论区'
-  return PAGE_NAMES[key.split(':')[0]] || key || '评论'
-}
 
 async function openMyComments() {
   go('comments')
@@ -1147,21 +1366,26 @@ async function removeMine(c) {
 /**
  * 跳到那条评论所在的页面（关掉弹窗，否则用户看不到自己跳去了哪）。
  *
- * 带上 `?c=<id>`：**讨论区**会读这个参数、滚到那一条并闪一下 ——
- * 这就是"可点击定位"。其它页面（物品/角色详情）没有这种锚点机制，
- * 只跳到列表页，所以那里不传（传了也没人认）。
+ * - 站内讨论区：带上 `?c=<id>`（DiscussionsView 会读这个参数、滚到那一条并闪一下）。
+ * - 图鉴详情页：跳转到带实体参数的详情页 URL，并通过内存待定位状态 + `locate-comment`
+ *   通知目标详情弹窗里的 CommentsPanel 跳过懒加载、自动滚到底部讨论区并高亮那条评论。
  *
  * 用 hash 赋值而不是引入 vue-router：本组件在弹窗层，
  * 为一次跳转把 router 依赖拖进来不划算。
  */
 function gotoPage(pageKey, commentId = null) {
-  const route = routeForPage(pageKey)
+  const route = routeForPage(pageKey, commentId)
   if (!route) return
   emit('update:modelValue', false)
-  const anchor = route === '/discussions' && commentId ? `?c=${encodeURIComponent(commentId)}` : ''
-  window.location.hash = '#' + route + anchor
+  const cleanKey = String(pageKey || '').trim()
+  if (commentId && cleanKey !== 'site:general') {
+    setPendingCommentLocate(cleanKey, commentId)
+  }
+  window.location.hash = '#' + route
   if (commentId) {
-    window.dispatchEvent(new CustomEvent('locate-comment', { detail: { commentId: Number(commentId) } }))
+    window.dispatchEvent(new CustomEvent('locate-comment', {
+      detail: { pageKey: cleanKey, commentId: Number(commentId) }
+    }))
   }
 }
 
@@ -1320,7 +1544,13 @@ watch(isLoggedIn, (logged) => {
 // ---------- 动作 ----------
 
 function close() {
+  resetPwdVis()
   emit('update:modelValue', false)
+}
+
+function goAdmin() {
+  close()
+  window.location.hash = '#/admin'
 }
 
 /**
@@ -1570,31 +1800,46 @@ function formatDate(unixSec) {
 </script>
 
 <style scoped>
-/* ---------- 顶部页签 ---------- */
+/* ---------- 顶部页签（分段胶囊） ---------- */
 .acct-switch {
   display: flex;
-  gap: 6px;
+  gap: 4px;
+  padding: 3px;
   margin-bottom: 14px;
-  border-bottom: 1px solid var(--border-color, #8f7351);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: rgba(143, 115, 81, 0.14);
 }
 
 .acct-switch-btn {
   flex: 1;
-  padding: 8px 0;
+  padding: 7px 0;
   border: 0;
+  border-radius: 7px;
   background: transparent;
-  color: inherit;
+  color: var(--text-muted);
   font-family: inherit;
-  font-size: 15px;
-  opacity: 0.6;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
-  border-bottom: 2px solid transparent;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .acct-switch-btn.is-on {
-  opacity: 1;
+  color: var(--text-main);
   font-weight: 700;
-  border-bottom-color: #c8a06a;
+  background: var(--card-comment-bg, #ece0c8);
+  box-shadow: 0 1px 3px rgba(43, 31, 21, 0.14);
+}
+
+.dark-mode .acct-switch {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.dark-mode .acct-switch-btn.is-on {
+  background: var(--segmented-active-bg, #473524);
+  color: var(--segmented-active-color, #f7ebd7);
+  box-shadow: inset 0 0 0 1px rgba(212, 163, 89, 0.38), 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 /* ---------- 表单 ---------- */
@@ -1649,15 +1894,51 @@ function formatDate(unixSec) {
   padding: 9px 11px;
   border: 1px solid var(--border-color, #8f7351);
   border-radius: 8px;
-  background: rgba(0, 0, 0, 0.22);
-  color: inherit;
+  background: var(--card-composer-bg, #ece0c8);
+  color: var(--text-main);
   font-family: inherit;
   font-size: 15px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .acct-input:focus {
   outline: none;
-  border-color: #c8a06a;
+  border-color: var(--accent-bright, #7a9a99);
+  box-shadow: 0 0 0 2px rgba(122, 154, 153, 0.2);
+}
+
+.acct-pwd-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.acct-pwd-wrap .acct-input {
+  padding-right: 38px;
+}
+
+.acct-pwd-toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.acct-pwd-toggle:hover {
+  color: var(--text-main);
+  background: rgba(143, 115, 81, 0.12);
 }
 
 .acct-input--code {
@@ -1840,40 +2121,92 @@ function formatDate(unixSec) {
 .acct-center {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .acct-id-card {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px;
-  border: 1px solid var(--border-color, #8f7351);
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.18);
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--card-comment-bg, #ece0c8);
+}
+
+.acct-avatar-btn {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 2px solid var(--border-color, #8f7351);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--paper-solid);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.acct-avatar-btn:hover {
+  border-color: var(--accent, #557574);
+  transform: scale(1.03);
 }
 
 .acct-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 10px;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  flex: 0 0 auto;
+  display: block;
 }
 
 .acct-avatar--empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
-  background: rgba(255, 255, 255, 0.1);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-muted);
 }
 
 .acct-id-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1 1 auto;
   min-width: 0;
+}
+
+.acct-id-edit {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: rgba(143, 115, 81, 0.1);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.acct-id-edit:hover {
+  border-color: var(--accent-bright);
+  background: var(--hover-bg, rgba(85, 117, 116, 0.14));
+}
+
+.acct-menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.acct-menu-label {
+  padding-left: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.4px;
 }
 
 .acct-id-meta {
@@ -1939,8 +2272,9 @@ function formatDate(unixSec) {
 .acct-rows {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border-color, #8f7351);
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
+  background: var(--card-comment-bg, #ece0c8);
   overflow: hidden;
 }
 
@@ -1948,20 +2282,38 @@ function formatDate(unixSec) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
+  padding: 11px 14px;
   border: 0;
-  border-bottom: 1px solid rgba(143, 115, 81, 0.4);
+  border-bottom: 1px solid var(--border-faint);
   background: transparent;
-  color: inherit;
+  color: var(--text-main);
   font-family: inherit;
-  font-size: 15px;
+  font-size: 14.5px;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease;
 }
 
+.acct-row-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.acct-row-icon {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  transition: color 0.15s ease;
+}
+
 .acct-row:hover {
-  background: rgba(143, 115, 81, 0.08);
+  background: rgba(143, 115, 81, 0.1);
+}
+
+.acct-row:hover .acct-row-icon {
+  color: var(--accent-ink);
 }
 
 .acct-row:last-child {
@@ -1969,11 +2321,13 @@ function formatDate(unixSec) {
 }
 
 .acct-row:active {
-  background: rgba(200, 160, 106, 0.14);
+  background: rgba(200, 160, 106, 0.16);
 }
 
 .acct-row-arrow {
-  opacity: 0.5;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
 }
 
 /* 未读红点：数字用等宽感更强的小字号，超过 99 显示 99+ */
@@ -1995,68 +2349,65 @@ function formatDate(unixSec) {
 
 /* ---------- 我的评论 / 谁回复了我 ---------- */
 
-.acct-back-bar {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 12px;
-}
-
 .acct-back {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 4px 14px;
-  border: 1px solid var(--border-color, #8f7351);
+  gap: 2px;
+  height: 28px;
+  padding: 0 9px 0 6px;
+  border: 1px solid rgba(223, 206, 179, 0.35);
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.05);
-  color: var(--accent-ink, #2f4a49);
-  font: inherit;
-  font-size: 13px;
+  background: rgba(223, 206, 179, 0.08);
+  color: var(--on-wood-text);
+  font-family: inherit;
+  font-size: 12.5px;
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 
 .acct-back:hover {
-  background: rgba(143, 115, 81, 0.12);
-  border-color: #c8a06a;
+  background: rgba(223, 206, 179, 0.18);
+  border-color: var(--on-wood-text);
 }
 
-.dark-mode .acct-back {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #e5be83;
+.acct-back:active {
+  background: rgba(223, 206, 179, 0.24);
 }
 
-.dark-mode .acct-back:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: #f0c987;
+.acct-empty-box {
+  padding: 26px 16px;
+  border: 1px dashed var(--border-soft);
+  border-radius: 10px;
+  background: rgba(143, 115, 81, 0.06);
+  text-align: center;
 }
 
-.acct-mine > .acct-hint {
+.acct-empty-ornament {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 20px;
+  color: var(--border-color);
+  line-height: 1;
+}
+
+.acct-empty-box > .acct-hint {
   text-align: center;
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-main, #2c1d11);
-  margin: 12px 0 4px;
+  color: var(--text-main);
+  margin: 0 0 4px;
 }
 
-.acct-mine > .acct-hint--quiet {
+.acct-empty-box > .acct-hint--quiet {
   text-align: center;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 400;
-  color: var(--text-secondary, #654728);
-  margin-bottom: 16px;
-  opacity: 0.9;
-}
-
-.dark-mode .acct-mine > .acct-hint {
-  color: #f5eedf;
-}
-
-.dark-mode .acct-mine > .acct-hint--quiet {
-  color: #c4aa82;
+  color: var(--text-muted);
+  margin: 0;
 }
 
 .acct-mine-list {
@@ -2068,13 +2419,21 @@ function formatDate(unixSec) {
   gap: 10px;
 }
 
-/* 每条做成一张"纸片"：与本项目羊皮纸主题一致，靠边框而不是阴影分层
-   （弹窗本身已有背景，再叠阴影会显脏） */
+/* 每条做成柔和羊皮纸卡 */
 .acct-mine-item {
-  border: 1px solid var(--border-color, #8f7351);
-  border-radius: 8px;
-  padding: 9px 11px;
-  background: var(--paper-solid, #d9c6a6);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 11px 13px;
+  background: var(--card-comment-bg, #ece0c8);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.acct-mine-item.is-clickable {
+  cursor: pointer;
+}
+
+.acct-mine-item.is-clickable:hover {
+  border-color: var(--border-color, #8f7351);
 }
 
 .acct-mine-head {
@@ -2109,11 +2468,22 @@ function formatDate(unixSec) {
 
 /* 「谁回复了我」：回复者的头像 + 昵称，比"我的评论"多一个说话人 */
 .acct-reply-avatar {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
+  border: 1px solid var(--border-soft);
   object-fit: cover;
   flex: none;
+}
+
+.acct-reply-avatar--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--paper-solid);
+  color: var(--text-muted);
 }
 
 .acct-reply-nick {
@@ -2299,6 +2669,16 @@ function formatDate(unixSec) {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.acct-actions :deep(.acct-btn-signout) {
+  background: var(--card-comment-bg, #ece0c8);
+  border-color: var(--border-color, #8f7351);
+  color: var(--text-main);
+}
+
+.acct-actions :deep(.acct-btn-signout:hover:not(:disabled)) {
+  background: var(--paper-solid, #d9c6a6);
 }
 
 .acct-btn-delete {

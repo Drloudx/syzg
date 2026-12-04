@@ -4,6 +4,7 @@
     ref="listRoot"
     :title="title"
     class="comments-panel"
+    :class="`comments-panel--${variant}`"
     :data-has-more="hasMore ? '1' : '0'"
     :data-loading="loading ? '1' : '0'"
     :data-count="comments.length"
@@ -27,113 +28,183 @@
       </div>
 
       <template v-else>
-        <ul v-if="shownComments.length" class="comments-list">
-          <li v-for="c in shownComments" :key="c.id" class="comment-item" :data-comment-id="c.id">
-            <img
-              v-if="avatarOf(c)"
-              class="comment-avatar"
-              :src="avatarOf(c)"
-              alt=""
-              loading="lazy"
-              decoding="async"
-            />
-            <div v-else class="comment-avatar comment-avatar-fallback" aria-hidden="true">
-              {{ (c.nick || '?').slice(0, 1) }}
-            </div>
-
-            <div class="comment-main">
-              <div class="comment-head">
-                <span class="comment-nick">{{ c.nick }}</span>
-                <!-- 「回复你」：这条回复的是本机发过的评论（本机有它的删除令牌）。不依赖账号系统 -->
-                <span v-if="c.parentId && ownedIds.has(c.parentId)" class="comment-reply-you">回复你</span>
-                <time class="comment-time" :datetime="isoTime(c.createdAt)">{{ formatTime(c.createdAt) }}</time>
-                <!-- 操作区整块推到行尾：**不能给每个按钮各自 margin-left:auto**，
-                     那样「回复」会被推到中间、与「删除」之间空出一大截（实测被指出） -->
-                <div class="comment-actions">
-                  <button v-if="replyable" type="button" class="comment-reply" @click="requestReply(c)">回复</button>
-                  <template v-if="props.deletable && ownedIds.has(c.id)">
-                    <span v-if="deletingConfirmId === c.id" class="comment-del-confirm-group">
-                      <span class="comment-del-prompt">确定删除？</span>
-                      <button
-                        type="button"
-                        class="comment-delete comment-del-btn is-yes"
-                        :disabled="deletingId === c.id"
-                        @click="handleDelete(c)"
-                      >
-                        {{ deletingId === c.id ? '…' : '确认' }}
-                      </button>
-                      <button
-                        type="button"
-                        class="comment-delete comment-del-btn is-no"
-                        @click="deletingConfirmId = null"
-                      >
-                        取消
-                      </button>
-                    </span>
-                    <button
-                      v-else
-                      type="button"
-                      class="comment-delete"
-                      :disabled="deletingId === c.id"
-                      @click="deletingConfirmId = c.id"
-                    >
-                      删除
-                    </button>
-                  </template>
-                </div>
+        <!-- 从个人中心「去看看」定位到历史评论（不在首屏分页里）时的置顶定位卡片 -->
+        <div v-if="nestedView && locatedPinned" class="comment-locate-card" role="region" aria-label="已定位到的评论">
+          <div class="comment-locate-head">
+            <span class="comment-locate-title">已定位到这条评论</span>
+            <button
+              type="button"
+              class="comment-locate-close"
+              aria-label="关闭定位"
+              @click="clearLocatedPinned"
+            >
+              ×
+            </button>
+          </div>
+          <div v-if="locatedPinned.parent" class="comment-locate-parent">
+            <span class="comment-quote-nick">回复 @{{ locatedPinned.parent.nick }}</span>
+            <span class="comment-quote-body"><EmoticonText :text="locatedPinned.parent.body" /></span>
+          </div>
+          <div class="comment-locate-main">
+            <div class="comment-head">
+              <span class="comment-nick">{{ locatedPinned.comment.nick }}</span>
+              <span v-if="locatedPinned.comment.mine" class="comment-mine-badge">我</span>
+              <time class="comment-time" :datetime="isoTime(locatedPinned.comment.createdAt)">
+                {{ formatTime(locatedPinned.comment.createdAt) }}
+              </time>
+              <div class="comment-actions">
+                <button
+                  v-if="replyable"
+                  type="button"
+                  class="comment-reply"
+                  @click="requestReply(locatedPinned.comment)"
+                >
+                  回复
+                </button>
               </div>
-              <!--
-                引用行（回复）：点在父评论还在当前列表里时滚过去。
-                `replyTo` 为空但 `parentId` 有值 = 父评论已被删除/隐藏，
-                这时只说"已不可见"，不显示内容（服务端也只关联 status=1 的父评论）。
-              -->
-              <button
-                v-if="c.parentId"
-                type="button"
-                class="comment-quote"
-                @click="scrollToComment(c.parentId)"
-              >
-                <template v-if="c.replyTo">
-                  <span class="comment-quote-nick">回复 @{{ c.replyTo.nick }}</span>
-                  <span class="comment-quote-body"><EmoticonText :text="c.replyTo.body" /></span>
-                </template>
-                <!-- 父评论已被删除/隐藏：只说"不可见"，不渲染 @谁（否则会读成"回复 @该消息 该消息已不可见"） -->
-                <span v-else class="comment-quote-gone">回复的那条消息已不可见</span>
-              </button>
-              <!-- 纯文本渲染：不解析 HTML，评论里的标签按原文显示；
-                   正文里的 `[e:包:名]` 表情 token 由 EmoticonText 换成图片（其余仍是纯文本） -->
-              <p class="comment-body"><EmoticonText :text="c.body" /></p>
+            </div>
+            <p class="comment-body"><EmoticonText :text="locatedPinned.comment.body" /></p>
+          </div>
+        </div>
 
-              <!--
-                楼中楼（详情页形态）：一串回复收在楼主下面，只显示前几条 +
-                「全部 N 条回复」/「收起」。站内讨论区是平铺的（`nestedView` 为 false），
-                那里回复与普通消息一样按时间排，靠上面的引用行表示"在回应谁"。
-              -->
-              <div v-if="nestedView && c.replyCount > 0" class="comment-thread">
-                <div v-for="r in c.replies" :key="r.id" class="comment-nested" :data-comment-id="r.id">
-                  <!-- ⚠️ 这一行必须是 `div` 不能是 `p`：里面放了 `<div class="comment-actions">`，
-                       而 `<p>` 只能装行内内容——浏览器遇到 div 会**提前闭合 p**，
-                       操作区被甩出头部（Vue 编译期也会警告 "div cannot be child of p"）。 -->
-                  <div class="comment-nested-head">
-                    <span class="comment-nested-nick">{{ r.nick }}</span>
-                    <!-- 只有"回复的是楼内的另一条回复"才带这个前缀（回复楼主本身不用重复说） -->
-                    <span v-if="r.parentId !== c.id" class="comment-nested-to">
-                      {{ r.replyTo ? `回复 @${r.replyTo.nick}` : '回复的那条消息已不可见' }}
-                    </span>
-                    <span v-if="ownedIds.has(r.parentId)" class="comment-reply-you">回复你</span>
-                    <time class="comment-time" :datetime="isoTime(r.createdAt)">{{ formatTime(r.createdAt) }}</time>
+        <div v-else-if="nestedView && locateNotFound" class="comment-locate-miss" role="status">
+          <span>那条评论已不存在或已被隐藏</span>
+          <button
+            type="button"
+            class="comment-locate-close"
+            aria-label="关闭提示"
+            @click="clearLocatedPinned"
+          >
+            ×
+          </button>
+        </div>
+
+        <ul v-if="chatRows.length" class="comments-list">
+          <template v-for="row in chatRows" :key="row.comment.id">
+            <li
+              v-if="row.showDateDivider"
+              class="comment-date-divider"
+              role="separator"
+            >
+              <span>{{ row.dateLabel }}</span>
+            </li>
+            <li
+              class="comment-item"
+              :class="{
+                'is-chat': variant === 'chat',
+                'is-mine': row.isMine,
+                'is-grouped': row.grouped,
+                'is-confirming-delete': deletingConfirmId === row.comment.id
+              }"
+              :data-comment-id="row.comment.id"
+            >
+              <template v-if="variant === 'chat' && row.grouped">
+                <div class="comment-avatar-spacer" aria-hidden="true"></div>
+              </template>
+              <template v-else>
+                <img
+                  v-if="avatarOf(row.comment)"
+                  class="comment-avatar"
+                  :src="avatarOf(row.comment)"
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div v-else class="comment-avatar comment-avatar-fallback" aria-hidden="true">
+                  {{ (row.comment.nick || '?').slice(0, 1) }}
+                </div>
+              </template>
+
+              <div class="comment-main">
+                <div v-if="!(variant === 'chat' && row.grouped)" class="comment-head">
+                  <span class="comment-nick">{{ row.comment.nick }}</span>
+                  <span v-if="row.isMine" class="comment-mine-badge">我</span>
+                  <!-- 「回复你」：这条回复的是本机发过的评论（本机有它的删除令牌）。不依赖账号系统 -->
+                  <span v-if="row.comment.parentId && ownedIds.has(row.comment.parentId)" class="comment-reply-you">回复你</span>
+                  <time
+                    class="comment-time"
+                    :datetime="isoTime(row.comment.createdAt)"
+                    :title="variant === 'chat' ? formatFullDateTime(row.comment.createdAt) : undefined"
+                  >
+                    {{ variant === 'chat' ? formatChatTime(row.comment.createdAt) : formatTime(row.comment.createdAt) }}
+                  </time>
+                  <!-- 操作区整块推到行尾：**不能给每个按钮各自 margin-left:auto**，
+                       那样「回复」会被推到中间、与「删除」之间空出一大截（实测被指出） -->
+                  <div class="comment-actions">
+                    <button v-if="replyable" type="button" class="comment-reply" @click="requestReply(row.comment)">回复</button>
+                    <template v-if="props.deletable && ownedIds.has(row.comment.id)">
+                      <span v-if="deletingConfirmId === row.comment.id" class="comment-del-confirm-group">
+                        <span class="comment-del-prompt">确定删除？</span>
+                        <button
+                          type="button"
+                          class="comment-delete comment-del-btn is-yes"
+                          :disabled="deletingId === row.comment.id"
+                          @click="handleDelete(row.comment)"
+                        >
+                          {{ deletingId === row.comment.id ? '…' : '确认' }}
+                        </button>
+                        <button
+                          type="button"
+                          class="comment-delete comment-del-btn is-no"
+                          @click="deletingConfirmId = null"
+                        >
+                          取消
+                        </button>
+                      </span>
+                      <button
+                        v-else
+                        type="button"
+                        class="comment-delete"
+                        :disabled="deletingId === row.comment.id"
+                        @click="deletingConfirmId = row.comment.id"
+                      >
+                        删除
+                      </button>
+                    </template>
+                  </div>
+                </div>
+
+                <div v-if="variant === 'chat'" class="comment-bubble-row">
+                  <div class="comment-bubble">
+                    <!--
+                      引用行（回复）：点在父评论还在当前列表里时滚过去。
+                      `replyTo` 为空但 `parentId` 有值 = 父评论已被删除/隐藏，
+                      这时只说"已不可见"，不显示内容（服务端也只关联 status=1 的父评论）。
+                    -->
+                    <button
+                      v-if="row.comment.parentId"
+                      type="button"
+                      class="comment-quote"
+                      @click="scrollToComment(row.comment.parentId)"
+                    >
+                      <template v-if="row.comment.replyTo">
+                        <span class="comment-quote-nick">回复 @{{ row.comment.replyTo.nick }}</span>
+                        <span class="comment-quote-body"><EmoticonText :text="row.comment.replyTo.body" /></span>
+                      </template>
+                      <span v-else class="comment-quote-gone">回复的那条消息已不可见</span>
+                    </button>
+                    <p class="comment-body"><EmoticonText :text="row.comment.body" /></p>
+                  </div>
+                  <div v-if="row.grouped" class="comment-grouped-meta">
+                    <time
+                      class="comment-time"
+                      :datetime="isoTime(row.comment.createdAt)"
+                      :title="formatFullDateTime(row.comment.createdAt)"
+                    >
+                      {{ formatChatTime(row.comment.createdAt) }}
+                    </time>
                     <div class="comment-actions">
-                      <button v-if="replyable" type="button" class="comment-reply" @click="requestReply(r)">回复</button>
-                      <template v-if="props.deletable && ownedIds.has(r.id)">
-                        <span v-if="deletingConfirmId === r.id" class="comment-del-confirm-group">
+                      <button v-if="replyable" type="button" class="comment-reply" @click="requestReply(row.comment)">回复</button>
+                      <template v-if="props.deletable && ownedIds.has(row.comment.id)">
+                        <span v-if="deletingConfirmId === row.comment.id" class="comment-del-confirm-group">
                           <span class="comment-del-prompt">确定删除？</span>
                           <button
                             type="button"
                             class="comment-delete comment-del-btn is-yes"
-                            :disabled="deletingId === r.id"
-                            @click="handleDelete(r)"
+                            :disabled="deletingId === row.comment.id"
+                            @click="handleDelete(row.comment)"
                           >
-                            {{ deletingId === r.id ? '…' : '确认' }}
+                            {{ deletingId === row.comment.id ? '…' : '确认' }}
                           </button>
                           <button
                             type="button"
@@ -147,41 +218,119 @@
                           v-else
                           type="button"
                           class="comment-delete"
-                          :disabled="deletingId === r.id"
-                          @click="deletingConfirmId = r.id"
+                          :disabled="deletingId === row.comment.id"
+                          @click="deletingConfirmId = row.comment.id"
                         >
                           删除
                         </button>
                       </template>
                     </div>
                   </div>
-                  <p class="comment-nested-body"><EmoticonText :text="r.body" /></p>
                 </div>
+                <template v-else>
+                  <!--
+                    引用行（回复）：点在父评论还在当前列表里时滚过去。
+                    `replyTo` 为空但 `parentId` 有值 = 父评论已被删除/隐藏，
+                    这时只说"已不可见"，不显示内容（服务端也只关联 status=1 的父评论）。
+                  -->
+                  <button
+                    v-if="row.comment.parentId"
+                    type="button"
+                    class="comment-quote"
+                    @click="scrollToComment(row.comment.parentId)"
+                  >
+                    <template v-if="row.comment.replyTo">
+                      <span class="comment-quote-nick">回复 @{{ row.comment.replyTo.nick }}</span>
+                      <span class="comment-quote-body"><EmoticonText :text="row.comment.replyTo.body" /></span>
+                    </template>
+                    <!-- 父评论已被删除/隐藏：只说"不可见"，不渲染 @谁（否则会读成"回复 @该消息 该消息已不可见"） -->
+                    <span v-else class="comment-quote-gone">回复的那条消息已不可见</span>
+                  </button>
+                  <!-- 纯文本渲染：不解析 HTML，评论里的标签按原文显示；
+                       正文里的 `[e:包:名]` 表情 token 由 EmoticonText 换成图片（其余仍是纯文本） -->
+                  <p class="comment-body"><EmoticonText :text="row.comment.body" /></p>
+
+                  <!--
+                    楼中楼（详情页形态）：一串回复收在楼主下面，只显示前几条 +
+                    「全部 N 条回复」/「收起」。站内讨论区是平铺的（`nestedView` 为 false），
+                    那里回复与普通消息一样按时间排，靠上面的引用行表示"在回应谁"。
+                  -->
+                  <div v-if="nestedView && row.comment.replyCount > 0" class="comment-thread">
+                    <div v-for="r in row.comment.replies" :key="r.id" class="comment-nested" :data-comment-id="r.id">
+                      <!-- ⚠️ 这一行必须是 `div` 不能是 `p`：里面放了 `<div class="comment-actions">`，
+                           而 `<p>` 只能装行内内容——浏览器遇到 div 会**提前闭合 p**，
+                           操作区被甩出头部（Vue 编译期也会警告 "div cannot be child of p"）。 -->
+                      <div class="comment-nested-head">
+                        <span class="comment-nested-nick">{{ r.nick }}</span>
+                        <span v-if="ownedIds.has(r.id)" class="comment-mine-badge">我</span>
+                        <!-- 只有"回复的是楼内的另一条回复"才带这个前缀（回复楼主本身不用重复说） -->
+                        <span v-if="r.parentId !== row.comment.id" class="comment-nested-to">
+                          {{ r.replyTo ? `回复 @${r.replyTo.nick}` : '回复的那条消息已不可见' }}
+                        </span>
+                        <span v-if="ownedIds.has(r.parentId)" class="comment-reply-you">回复你</span>
+                        <time class="comment-time" :datetime="isoTime(r.createdAt)">{{ formatTime(r.createdAt) }}</time>
+                        <div class="comment-actions">
+                          <button v-if="replyable" type="button" class="comment-reply" @click="requestReply(r)">回复</button>
+                          <template v-if="props.deletable && ownedIds.has(r.id)">
+                            <span v-if="deletingConfirmId === r.id" class="comment-del-confirm-group">
+                              <span class="comment-del-prompt">确定删除？</span>
+                              <button
+                                type="button"
+                                class="comment-delete comment-del-btn is-yes"
+                                :disabled="deletingId === r.id"
+                                @click="handleDelete(r)"
+                              >
+                                {{ deletingId === r.id ? '…' : '确认' }}
+                              </button>
+                              <button
+                                type="button"
+                                class="comment-delete comment-del-btn is-no"
+                                @click="deletingConfirmId = null"
+                              >
+                                取消
+                              </button>
+                            </span>
+                            <button
+                              v-else
+                              type="button"
+                              class="comment-delete"
+                              :disabled="deletingId === r.id"
+                              @click="deletingConfirmId = r.id"
+                            >
+                              删除
+                            </button>
+                          </template>
+                        </div>
+                      </div>
+                      <p class="comment-nested-body"><EmoticonText :text="r.body" /></p>
+                    </div>
+                    <button
+                      v-if="row.comment.expanded || row.comment.replyCount > row.comment.preview.length"
+                      type="button"
+                      class="comment-thread-toggle"
+                      :disabled="row.comment.loadingReplies"
+                      @click="toggleThread(row.comment)"
+                    >
+                      {{ row.comment.loadingReplies ? '加载中...' : row.comment.expanded ? '收起' : `全部 ${row.comment.replyCount} 条回复` }}
+                      <span v-if="!row.comment.loadingReplies" aria-hidden="true">{{ row.comment.expanded ? '▲' : '▼' }}</span>
+                    </button>
+                  </div>
+                </template>
+                <!-- 右栏预览里要标明"这条来自哪个页面"，否则一串消息没有上下文 -->
                 <button
-                  v-if="c.expanded || c.replyCount > c.preview.length"
+                  v-if="showPage && (row.comment.pageLabel || row.comment.pageKey)"
                   type="button"
-                  class="comment-thread-toggle"
-                  :disabled="c.loadingReplies"
-                  @click="toggleThread(c)"
+                  class="comment-page-link"
+                  :title="row.comment.pageKey"
+                  @click="emit('open-page', row.comment)"
                 >
-                  {{ c.loadingReplies ? '加载中...' : c.expanded ? '收起' : `全部 ${c.replyCount} 条回复` }}
-                  <span v-if="!c.loadingReplies" aria-hidden="true">{{ c.expanded ? '▲' : '▼' }}</span>
+                  {{ row.comment.pageLabel || row.comment.pageKey }}
                 </button>
               </div>
-              <!-- 右栏预览里要标明"这条来自哪个页面"，否则一串消息没有上下文 -->
-              <button
-                v-if="showPage && (c.pageLabel || c.pageKey)"
-                type="button"
-                class="comment-page-link"
-                :title="c.pageKey"
-                @click="emit('open-page', c)"
-              >
-                {{ c.pageLabel || c.pageKey }}
-              </button>
-            </div>
-          </li>
+            </li>
+          </template>
         </ul>
-        <UiEmptyState v-else :text="readOnly ? '还没有讨论' : '还没有人讨论，来说两句吧'" />
+        <UiEmptyState v-else class="comments-empty" :text="readOnly ? '还没有讨论' : '还没有人讨论，来说两句吧'" />
 
         <!--
           分页入口：**没有按钮**。往上/往下翻到边界就自动加载（见 listRoot 上的滚动监听）——
@@ -204,6 +353,7 @@
         ref="composerRef"
         :page-key="props.pageKey"
         :page-label="props.pageLabel"
+        :variant="props.variant"
         @posted="onPosted"
       />
     </template>
@@ -216,7 +366,8 @@ import { UiButton, UiEmptyState, UiSection } from './ui/index.js'
 import CommentComposer from './CommentComposer.vue'
 import EmoticonText from './EmoticonText.vue'
 import { getImageUrl } from '../utils/env.js'
-import { deleteOwnComment, fetchCommentReplies, fetchComments } from '../utils/commentApi.js'
+import { deleteOwnComment, fetchCommentContext, fetchCommentReplies, fetchComments } from '../utils/commentApi.js'
+import { consumePendingCommentLocate, hasPendingCommentLocate, setPendingCommentLocate } from '../utils/commentRoute.js'
 import { commentDeletedAt, commentDeletedId, notifyCommentDeleted } from '../utils/commentEvents.js'
 import { avatarCatalogState, avatarPath, loadAvatarCatalog } from '../utils/avatarCatalog.js'
 
@@ -270,7 +421,13 @@ const props = defineProps({
    * 因为图鉴详情里的讨论区是"列表"形态（最新的在最上面更符合翻阅习惯），
    * 而聊天形态是"最新在底部、输入框就在下面"。
    */
-  reverse: { type: Boolean, default: false }
+  reverse: { type: Boolean, default: false },
+  /** 视觉形态：'card'（图鉴详情楼中楼卡片，默认）| 'chat'（站内讨论区现代聊天流） */
+  variant: {
+    type: String,
+    default: 'card',
+    validator: (v) => v === 'card' || v === 'chat'
+  }
 })
 
 const emit = defineEmits(['open-page', 'loading-earlier', 'reply'])
@@ -293,9 +450,26 @@ const nestedView = computed(() => props.nested && !props.reverse)
  *   - 讨论区：发表区在滚动容器之外（`DiscussionsView` 里）→ 抛 `reply` 事件让父组件转发。
  * 不这样做的话，讨论区页面得把整份列表项复制一遍才能挂上回复按钮。
  */
+function scrollComposerIntoView({ smooth = false } = {}) {
+  const scroller = resolveScroller()
+  const composerEl = composerRef.value?.$el
+  if (!scroller || !composerEl) return
+  const scrollerRect = scroller.getBoundingClientRect()
+  const composerRect = composerEl.getBoundingClientRect()
+  const bottomMargin = 24
+  if (composerRect.bottom + bottomMargin > scrollerRect.bottom) {
+    const delta = composerRect.bottom + bottomMargin - scrollerRect.bottom
+    scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: smooth ? 'smooth' : 'auto' })
+  }
+}
+
 function requestReply(comment) {
-  if (composerRef.value?.startReply) composerRef.value.startReply(comment)
-  else emit('reply', comment)
+  if (composerRef.value?.startReply) {
+    composerRef.value.startReply(comment)
+    nextTick(() => scrollComposerIntoView({ smooth: true }))
+  } else {
+    emit('reply', comment)
+  }
 }
 
 /**
@@ -320,10 +494,92 @@ function scrollToComment(id) {
     const top = scroller.scrollTop + offset - scroller.clientHeight / 3
     scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
   }
+  target.classList.remove('is-quote-flash')
+  void target.offsetWidth
   target.classList.add('is-quote-flash')
   clearTimeout(flashTimer)
   flashTimer = setTimeout(() => target.classList.remove('is-quote-flash'), 1200)
   return true
+}
+
+function scrollSectionIntoView() {
+  const host = scrollHost()
+  const scroller = resolveScroller()
+  if (!host || !scroller) return
+  const offset = host.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+  const top = scroller.scrollTop + offset - 16
+  scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+}
+
+const locatedPinned = ref(null)
+const locateNotFound = ref(false)
+let locateOp = 0
+
+function clearLocatedPinned() {
+  locatedPinned.value = null
+  locateNotFound.value = false
+}
+
+/**
+ * 详情页（楼中楼）定位某条评论：
+ *   1. 先试已在列表里的（首屏顶层评论或前几条预览回复）→ 滚过去闪一下；
+ *   2. 找不到就查 `/api/comments/context`：
+ *      - 若归属的楼主已在首屏但被收起，展开那一楼后滚过去；
+ *      - 若属于更早历史分页，直接在讨论区顶部显示置顶定位卡片并滚入视野；
+ *      - 若已删除或已隐藏，给出一句轻量提示并滚到讨论区，避免静默落空。
+ */
+async function locateNestedComment(id) {
+  const targetId = Number.parseInt(id, 10)
+  if (!nestedView.value || !Number.isFinite(targetId) || targetId <= 0 || !props.pageKey) {
+    return false
+  }
+  const op = ++locateOp
+  locatedPinned.value = null
+  locateNotFound.value = false
+
+  await nextTick()
+  if (scrollToComment(targetId)) return true
+
+  try {
+    const data = await fetchCommentContext(props.pageKey, targetId)
+    if (op !== locateOp) return false
+    if (!data?.found || !data.comment) {
+      locateNotFound.value = true
+      await nextTick()
+      scrollSectionIntoView()
+      return false
+    }
+
+    const c = data.comment
+    const root =
+      findThreadRoot(c.id) ||
+      (c.parentId ? findThreadRoot(c.parentId) : null) ||
+      (data.parent?.parentId ? findThreadRoot(data.parent.parentId) : null)
+
+    if (root) {
+      if (!root.allReplies) {
+        await loadThread(root)
+      } else {
+        root.replies = root.allReplies
+      }
+      if (op !== locateOp) return false
+      root.expanded = true
+      syncOwned()
+      await nextTick()
+      if (scrollToComment(targetId)) return true
+    }
+
+    locatedPinned.value = { comment: c, parent: data.parent || null }
+    await nextTick()
+    scrollSectionIntoView()
+    return true
+  } catch {
+    if (op !== locateOp) return false
+    locateNotFound.value = true
+    await nextTick()
+    scrollSectionIntoView()
+    return false
+  }
 }
 
 onBeforeUnmount(() => clearTimeout(flashTimer))
@@ -332,6 +588,67 @@ onBeforeUnmount(() => clearTimeout(flashTimer))
 const shownComments = computed(() =>
   props.limit > 0 ? comments.value.slice(0, props.limit) : comments.value
 )
+
+function localDayKey(unixSec) {
+  const d = new Date((unixSec || 0) * 1000)
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+}
+
+function formatDateDivider(unixSec) {
+  const target = new Date((unixSec || 0) * 1000)
+  const now = new Date()
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const targetStart = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime()
+  const diffDays = Math.round((todayStart - targetStart) / 86400000)
+  if (diffDays === 0) return '今天'
+  if (diffDays === 1) return '昨天'
+  const monthDay = `${target.getMonth() + 1}月${target.getDate()}日`
+  return target.getFullYear() === now.getFullYear() ? monthDay : `${target.getFullYear()}年${monthDay}`
+}
+
+function formatChatTime(unixSec) {
+  const d = new Date((unixSec || 0) * 1000)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+function formatFullDateTime(unixSec) {
+  const d = new Date((unixSec || 0) * 1000)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day} ${formatChatTime(unixSec)}`
+}
+
+function isSameAuthor(a, b) {
+  if (!a || !b) return false
+  if (a.userId && b.userId) return a.userId === b.userId
+  return !a.userId && !b.userId && a.nick === b.nick && (a.avatar || '') === (b.avatar || '')
+}
+
+const chatRows = computed(() => {
+  const list = shownComments.value
+  const isChat = props.variant === 'chat'
+  return list.map((comment, idx) => {
+    const prev = idx > 0 ? list[idx - 1] : null
+    const dayKey = isChat ? localDayKey(comment.createdAt) : ''
+    const prevDayKey = isChat && prev ? localDayKey(prev.createdAt) : ''
+    const showDateDivider = isChat && (!prev || dayKey !== prevDayKey)
+    const grouped =
+      isChat &&
+      !showDateDivider &&
+      !!prev &&
+      !comment.parentId &&
+      isSameAuthor(prev, comment) &&
+      Math.abs((comment.createdAt || 0) - (prev.createdAt || 0)) <= 300
+    return {
+      comment,
+      showDateDivider,
+      dateLabel: showDateDivider ? formatDateDivider(comment.createdAt) : '',
+      grouped,
+      isMine: ownedIds.value.has(comment.id)
+    }
+  })
+})
 
 /**
  * 已载入的条数。供父组件判断"列表是否已经来了数据"
@@ -423,9 +740,24 @@ async function addPostedComment(comment) {
       return
     }
   }
+  const shouldAnchorComposer = !props.reverse && !comment.parentId
+  const scroller = shouldAnchorComposer ? resolveScroller() : null
+  const composerEl = shouldAnchorComposer ? composerRef.value?.$el : null
+  const beforeTop = composerEl ? composerEl.getBoundingClientRect().top : null
   if (props.reverse) comments.value = [...comments.value, comment]
   else comments.value = [toThread(comment), ...comments.value]
   syncOwned()
+  if (shouldAnchorComposer) {
+    await nextTick()
+    if (scroller && composerEl && beforeTop !== null) {
+      const afterTop = composerEl.getBoundingClientRect().top
+      const diff = afterTop - beforeTop
+      if (Math.abs(diff) > 0.5) {
+        scroller.scrollTop = Math.max(0, scroller.scrollTop + diff)
+      }
+    }
+    scrollComposerIntoView({ smooth: false })
+  }
 }
 
 /** 找某条评论所属的楼（`parentId` 可能是楼主本身，也可能是楼里的一条回复） */
@@ -509,6 +841,7 @@ function toThread(root) {
 async function load({ append = false } = {}) {
   loading.value = true
   errorMessage.value = ''
+  const postLoadLocateId = !append && nestedView.value ? consumePendingCommentLocate(props.pageKey) : 0
   try {
     const data = await fetchComments(props.pageKey, {
       cursor: append ? cursor.value : undefined,
@@ -538,6 +871,11 @@ async function load({ append = false } = {}) {
     errorMessage.value = err?.message || '评论加载失败，请稍后重试'
   } finally {
     loading.value = false
+  }
+  if (postLoadLocateId > 0 && !errorMessage.value) {
+    await nextTick()
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    await locateNestedComment(postLoadLocateId)
   }
 }
 
@@ -823,7 +1161,12 @@ let loadedPageKey = ''
 let visibilityObserver = null
 
 function shouldLoadImmediately() {
-  return !nestedView.value || typeof window === 'undefined' || !('IntersectionObserver' in window)
+  return (
+    !nestedView.value ||
+    hasPendingCommentLocate(props.pageKey) ||
+    typeof window === 'undefined' ||
+    !('IntersectionObserver' in window)
+  )
 }
 
 function triggerViewportLoad() {
@@ -833,7 +1176,30 @@ function triggerViewportLoad() {
   load()
 }
 
+function onLocateEvent(e) {
+  if (!nestedView.value || !props.pageKey) return
+  const targetPageKey = String(e?.detail?.pageKey || '').trim()
+  if (targetPageKey !== props.pageKey) return
+  const id = Number.parseInt(e?.detail?.commentId, 10)
+  if (!Number.isFinite(id) || id <= 0) return
+
+  if (waitingForViewport.value || loadedPageKey !== props.pageKey) {
+    setPendingCommentLocate(props.pageKey, id)
+    triggerViewportLoad()
+    return
+  }
+  if (loading.value) {
+    setPendingCommentLocate(props.pageKey, id)
+    return
+  }
+  consumePendingCommentLocate(props.pageKey)
+  locateNestedComment(id)
+}
+
 onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('locate-comment', onLocateEvent)
+  }
   if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return
   const host = scrollHost()
   if (!host) return
@@ -849,6 +1215,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('locate-comment', onLocateEvent)
+  }
   visibilityObserver?.disconnect()
   visibilityObserver = null
 })
@@ -860,6 +1229,9 @@ watch(
     cursor.value = null
     hasMore.value = false
     actionError.value = ''
+    locatedPinned.value = null
+    locateNotFound.value = false
+    locateOp += 1
     loadedPageKey = ''
     if (!nextKey) {
       waitingForViewport.value = false
@@ -886,6 +1258,76 @@ watch(
 
 <style scoped>
 /* 只保留业务特殊布局；面板底色/描边/按钮一律来自 theme.css 与 Ui 组件 */
+.comment-locate-card {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-bright);
+  border-radius: 8px;
+  background: var(--card-comment-bg, var(--paper-solid));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.comment-locate-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.comment-locate-title {
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.comment-locate-close {
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.comment-locate-close:hover {
+  color: var(--text-main);
+}
+
+.comment-locate-parent {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  border-left: 2px solid var(--accent-bright);
+  border-radius: 4px;
+  background: var(--paper-soft);
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.comment-locate-main .comment-head {
+  margin-bottom: 2px;
+}
+
+.comment-locate-miss {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 6px 12px;
+  border: 1px dashed var(--border-color);
+  border-radius: 6px;
+  background: var(--card-comment-bg, var(--paper-solid));
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
 .comments-list {
   list-style: none;
   margin: 0 0 4px;
@@ -904,10 +1346,71 @@ watch(
 .comment-item {
   display: flex;
   gap: 10px;
-  padding: 10px 12px;
-  background: var(--paper-soft);
+  padding: 11px 13px;
+  background: var(--card-comment-bg, var(--paper-soft));
+  border: 1px solid var(--chat-bubble-other-border, var(--border-soft));
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(43, 31, 21, 0.07);
+}
+
+.comments-panel--chat .comments-list {
+  gap: 4px;
+}
+
+.comment-date-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1;
+  user-select: none;
+}
+
+.comment-date-divider:first-child {
+  margin-top: 2px;
+}
+
+.comment-date-divider::before,
+.comment-date-divider::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--border-soft);
+}
+
+.comment-date-divider span {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--chat-date-pill-bg, var(--paper-solid));
   border: 1px solid var(--border-soft);
-  border-radius: 6px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.comment-item.is-chat {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 8px;
+  padding: 2px 4px;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.comment-item.is-chat.is-mine {
+  flex-direction: row-reverse;
+}
+
+.comment-item.is-chat.is-grouped {
+  margin-top: 0;
+}
+
+.comment-avatar-spacer {
+  flex: 0 0 auto;
+  width: 34px;
 }
 
 .comment-avatar {
@@ -947,18 +1450,32 @@ watch(
   font-weight: 700;
 }
 
+.comment-mine-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--chat-mine-badge-bg, #486b6a);
+  border: 1px solid var(--chat-bubble-self-border, #3a5857);
+  color: var(--chat-mine-badge-text, #fff9ee);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
 .comment-time {
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-size: 12px;
 }
 
 .comment-delete {
   padding: 1px 6px;
-  border: 1px solid rgba(192, 57, 43, 0.35);
+  border: 1px solid rgba(166, 44, 30, 0.5);
   border-radius: 4px;
-  background: rgba(192, 57, 43, 0.08);
-  color: var(--danger, #b33927);
+  background: var(--danger-soft, rgba(139, 0, 0, 0.1));
+  color: var(--danger, #8b0000);
   font-size: 11.5px;
+  font-weight: 600;
   font-family: inherit;
   line-height: 1.4;
   text-decoration: none;
@@ -967,8 +1484,8 @@ watch(
 }
 
 .comment-delete:hover:not(:disabled) {
-  border-color: rgba(192, 57, 43, 0.7);
-  background: rgba(192, 57, 43, 0.16);
+  border-color: var(--danger, #8b0000);
+  background: rgba(166, 44, 30, 0.2);
   text-decoration: none;
 }
 
@@ -985,23 +1502,23 @@ watch(
 
 .comment-del-prompt {
   font-size: 11px;
-  color: var(--danger, #b33927);
+  color: var(--danger, #8b0000);
   font-weight: 600;
 }
 
 .comment-del-btn.is-yes {
-  border-color: rgba(192, 57, 43, 0.8);
-  background: rgba(192, 57, 43, 0.2);
+  border-color: rgba(166, 44, 30, 0.85);
+  background: rgba(166, 44, 30, 0.22);
   font-weight: 700;
 }
 
 .comment-del-btn.is-no {
-  border-color: var(--border-faint, rgba(143, 115, 81, 0.4));
+  border-color: var(--border-soft);
   background: transparent;
-  color: var(--text-faint, #7a6652);
+  color: var(--text-muted);
 }
 
-/* 操作区（回复 / 删除）整块贴行尾；间距由容器给，不给按钮各自 margin */
+/* 操作区（回复 / 删除）卡片态整块贴行尾；聊天态紧邻时间/气泡 */
 .comment-actions {
   display: flex;
   align-items: baseline;
@@ -1009,22 +1526,165 @@ watch(
   margin-left: auto;
 }
 
-/*
- * 「回复」：平时低对比（每条都有，太抢眼会很吵），悬停/键盘聚焦时提亮。
- */
 .comment-reply {
-  padding: 0;
+  padding: 1px 6px;
   border: none;
+  border-radius: 4px;
   background: none;
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-size: 12px;
+  font-weight: 600;
   font-family: inherit;
+  line-height: 1.45;
   cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
 
 .comment-reply:hover,
 .comment-reply:focus-visible {
   color: var(--accent-ink);
+  background: var(--hover-bg, rgba(85, 117, 116, 0.14));
+}
+
+.comment-item.is-chat .comment-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.comment-item.is-chat.is-mine .comment-main {
+  align-items: flex-end;
+}
+
+.comment-item.is-chat .comment-head {
+  width: auto;
+  max-width: 100%;
+  margin-bottom: 4px;
+  gap: 6px;
+}
+
+.comment-item.is-chat.is-mine .comment-head {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+}
+
+.comment-item.is-chat .comment-actions {
+  margin-left: 4px;
+  gap: 8px;
+}
+
+.comment-item.is-chat.is-mine .comment-actions {
+  margin-left: 0;
+  margin-right: 4px;
+}
+
+.comment-bubble-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.comment-item.is-chat.is-mine .comment-bubble-row {
+  flex-direction: row-reverse;
+}
+
+.comment-bubble {
+  display: inline-block;
+  width: fit-content;
+  max-width: min(100%, 620px);
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: 4px 12px 12px 12px;
+  background: var(--chat-bubble-other-bg, var(--paper-soft));
+  border: 1px solid var(--chat-bubble-other-border, var(--border-soft));
+  box-shadow: 0 1px 3px rgba(43, 31, 21, 0.08);
+}
+
+.comment-item.is-chat.is-mine .comment-bubble {
+  border-radius: 12px 4px 12px 12px;
+  background: var(--chat-bubble-self-bg, #486b6a);
+  border-color: var(--chat-bubble-self-border, #3a5857);
+  color: var(--chat-bubble-self-text, #fff9ee);
+}
+
+.comment-item.is-chat.is-grouped .comment-bubble,
+.comment-item.is-chat.is-mine.is-grouped .comment-bubble {
+  border-radius: 10px;
+}
+
+.comment-item.is-chat .comment-body {
+  margin: 0;
+}
+
+.comment-item.is-chat.is-mine .comment-body {
+  color: var(--chat-bubble-self-text, #fff9ee);
+}
+
+.comment-item.is-chat .comment-quote + .comment-body {
+  margin-top: 5px;
+}
+
+.comment-item.is-chat .comment-quote {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 4px 8px;
+  border-left: 2.5px solid var(--accent-bright);
+  border-radius: 4px;
+  background: rgba(143, 115, 81, 0.14);
+}
+
+.comment-item.is-chat.is-mine .comment-quote {
+  background: var(--chat-bubble-self-quote-bg, rgba(255, 249, 238, 0.16));
+  border-left-color: var(--chat-bubble-self-quote-border, #cde5e3);
+  color: var(--chat-bubble-self-quote-text, rgba(255, 249, 238, 0.92));
+}
+
+.comment-item.is-chat.is-mine .comment-quote-nick {
+  color: var(--chat-bubble-self-text, #fff9ee);
+}
+
+.comment-item.is-chat.is-mine .comment-quote-gone {
+  color: var(--chat-bubble-self-quote-text, rgba(255, 249, 238, 0.92));
+}
+
+.comment-item.is-chat .comment-quote-nick {
+  flex: 0 0 auto;
+}
+
+.comment-item.is-chat .comment-quote-body {
+  display: block;
+  min-width: 0;
+  margin-left: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.comment-grouped-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+
+.comment-item.is-chat.is-mine .comment-grouped-meta {
+  flex-direction: row-reverse;
+}
+
+.comment-grouped-meta .comment-actions {
+  margin-left: 0;
+  margin-right: 0;
+  gap: 6px;
+}
+
+@media (max-width: 768px) {
+  .comment-item.is-chat .comment-bubble {
+    padding: 7px 11px;
+  }
 }
 
 /* 「回复你」：本机发过的评论被回复时标一下（不依赖账号系统，靠本机删除令牌认领） */
@@ -1094,9 +1754,11 @@ watch(
  * 回复**不带头像**：整块本来就窄，再放一次头像会把正文挤成一条。
  */
 .comment-thread {
-  margin: 6px 0 0 6px;
-  padding-left: 10px;
-  border-left: 2px solid var(--border-faint, rgba(143, 115, 81, 0.25));
+  margin: 8px 0 0;
+  padding: 6px 10px 6px 12px;
+  border-left: 2.5px solid var(--border-soft);
+  border-radius: 0 6px 6px 0;
+  background: rgba(143, 115, 81, 0.08);
 }
 
 .comment-nested {
@@ -1216,6 +1878,17 @@ watch(
 .comment-page-link:hover {
   border-color: var(--accent-bright);
   color: var(--accent-ink);
+}
+
+.comments-panel .ui-empty-state.comments-empty,
+.comments-panel :deep(.ui-empty-state.comments-empty) {
+  padding: 18px 12px;
+  gap: 4px;
+}
+
+.comments-panel .ui-empty-state.comments-empty :deep(.ui-empty-state__ornament),
+.comments-panel :deep(.ui-empty-state.comments-empty .ui-empty-state__ornament) {
+  font-size: 18px;
 }
 
 .comments-error {

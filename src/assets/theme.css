@@ -128,6 +128,22 @@
   --input-border-focus: var(--accent-bright);
   --input-text: var(--text-main);
 
+  --chat-canvas-bg: #e7dcc7;
+  --chat-bubble-other-bg: #f1e6d2;
+  --chat-bubble-other-border: rgba(143, 115, 81, 0.42);
+  --chat-input-bg: #f1e6d2;
+  --chat-date-pill-bg: #ddd0b7;
+  --chat-bubble-self-bg: #edd69e;
+  --chat-bubble-self-border: #c8a25b;
+  --chat-bubble-self-text: #3b2711;
+  --chat-bubble-self-quote-bg: rgba(122, 86, 32, 0.11);
+  --chat-bubble-self-quote-border: #a1762c;
+  --chat-bubble-self-quote-text: #5e4320;
+  --chat-mine-badge-bg: #8a6a1f;
+  --chat-mine-badge-text: #fff9ee;
+  --card-comment-bg: #ece0c8;
+  --card-composer-bg: #ece0c8;
+
   --modal-bg: #efe2c4;
   --modal-text: var(--text-main);
   --modal-header-border: var(--border-faint);
@@ -241,6 +257,22 @@ html:has(.app-container.is-native-shell) {
   --input-border: rgba(143, 115, 81, 0.45);
   --input-border-focus: var(--accent-bright);
   --input-text: var(--text-main);
+
+  --chat-canvas-bg: #1e160f;
+  --chat-bubble-other-bg: #32251a;
+  --chat-bubble-other-border: rgba(176, 144, 104, 0.36);
+  --chat-input-bg: #2b2016;
+  --chat-date-pill-bg: #2a1f15;
+  --chat-bubble-self-bg: #46341d;
+  --chat-bubble-self-border: #866534;
+  --chat-bubble-self-text: #f8edd8;
+  --chat-bubble-self-quote-bg: rgba(255, 224, 168, 0.1);
+  --chat-bubble-self-quote-border: #cfa35a;
+  --chat-bubble-self-quote-text: #dec8a2;
+  --chat-mine-badge-bg: #8f6c32;
+  --chat-mine-badge-text: #fff9ee;
+  --card-comment-bg: #302419;
+  --card-composer-bg: #2b2016;
 
   --modal-bg: #261b12;
   --modal-surface: linear-gradient(180deg, #2d2015 0%, #22170f 100%);

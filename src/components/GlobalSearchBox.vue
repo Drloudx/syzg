@@ -1,11 +1,103 @@
 <template>
-  <div class="global-search-container" :class="containerClass">
+  <!-- 模式 A：偏上悬浮 Spotlight 搜索板（移动端底部快捷栏呼出） -->
+  <div v-if="variant === 'spotlight'" class="spotlight-search-box" :class="containerClass">
+    <div class="spotlight-input-row">
+      <svg class="spotlight-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="21" y1="21" x2="16.5" y2="16.5"></line>
+      </svg>
+      <input
+        ref="searchInputRef"
+        type="text"
+        v-model="query"
+        @focus="handleFocus"
+        placeholder="搜索角色、物品、装备、任务、活动..."
+        class="spotlight-input"
+      />
+      <button v-if="query" type="button" class="spotlight-clear-btn" aria-label="清空输入" @click="clearQuery">✕</button>
+      <button type="button" class="spotlight-close-btn" aria-label="关闭搜索" @click="$emit('close')">取消</button>
+    </div>
+
+    <div class="spotlight-body">
+      <template v-if="!query.trim()">
+        <div v-if="recentSearches.length" class="spotlight-section">
+          <div class="spotlight-section__head">
+            <span class="spotlight-section__title">
+              最近搜索
+              <em v-if="!isEditingHistory" class="spotlight-section__tip">（长按可单独删除）</em>
+            </span>
+            <div class="spotlight-section__actions">
+              <button v-if="isEditingHistory" type="button" class="spotlight-history-done" @click="isEditingHistory = false">完成</button>
+              <button type="button" class="spotlight-clear-history" @click="$emit('clear-history')">清空</button>
+            </div>
+          </div>
+          <div class="spotlight-chips" :class="{ 'is-editing': isEditingHistory }">
+            <span
+              v-for="term in recentSearches"
+              :key="`recent-${term}`"
+              class="spotlight-chip-wrap"
+            >
+              <button
+                type="button"
+                class="spotlight-chip"
+                @pointerdown="onHistoryPointerDown"
+                @pointermove="onHistoryPointerMove"
+                @pointerup="cancelHistoryLongPress"
+                @pointercancel="cancelHistoryLongPress"
+                @contextmenu.prevent
+                @click="onHistoryChipClick(term)"
+              >{{ term }}</button>
+              <button
+                v-if="isEditingHistory"
+                type="button"
+                class="spotlight-chip__del"
+                :aria-label="`删除 ${term}`"
+                @click.stop="$emit('remove-history', term)"
+              >✕</button>
+            </span>
+          </div>
+        </div>
+
+        <p class="spotlight-hint">支持搜角色、物品、装备、技能、任务、活动与词条 · 点空白处关闭</p>
+      </template>
+
+      <div v-else-if="loading && results.length === 0" class="search-empty spotlight-empty">
+        正在加载搜索索引...
+      </div>
+
+      <div v-else-if="results.length === 0" class="search-empty spotlight-empty">
+        未找到“{{ query }}”的相关结果
+      </div>
+
+      <div v-else class="search-result-list spotlight-results">
+        <div
+          v-for="item in results.slice(0, 20)"
+          :key="`${item.type}-${item.id}`"
+          class="search-result-item"
+          @click="handleSelect(item)"
+        >
+          <span class="item-type-badge" :class="item.type">
+            {{ typeLabel(item.type) }}
+          </span>
+          <span class="item-name" :class="`quality-text-${item.quality}`">{{ item.name }}</span>
+          <div class="item-tags-flex" v-if="item.categoryTags && item.categoryTags.length">
+            <span v-for="tag in item.categoryTags" :key="tag" class="category-tag-pill">{{ tag }}</span>
+          </div>
+          <span v-else class="item-tag">{{ subTagLabel(item) }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模式 B：默认行内搜索框（桌面顶栏 / 旧双行顶栏） -->
+  <div v-else class="global-search-container" :class="containerClass">
     <div class="global-search-box">
       <svg class="search-icon-img" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="7"></circle>
         <line x1="21" y1="21" x2="16.5" y2="16.5"></line>
       </svg>
       <input
+        ref="searchInputRef"
         type="text"
         v-model="query"
         @focus="handleFocus"
@@ -42,7 +134,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 const props = defineProps({
   containerClass: {
@@ -60,18 +152,97 @@ const props = defineProps({
   results: {
     type: Array,
     default: () => []
+  },
+  variant: {
+    type: String,
+    default: 'inline'
+  },
+  recentSearches: {
+    type: Array,
+    default: () => []
+  },
+  loading: {
+    type: Boolean,
+    default: false
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'focus', 'select'])
+const emit = defineEmits(['update:modelValue', 'focus', 'select', 'remove-history', 'clear-history', 'close'])
+
+const searchInputRef = ref(null)
+defineExpose({
+  focusInput: () => searchInputRef.value?.focus({ preventScroll: true })
+})
 
 const query = computed({
   get: () => props.modelValue,
   set: (val) => emit('update:modelValue', val)
 })
 
+const isEditingHistory = ref(false)
+let longPressTimer = 0
+let pressStartX = 0
+let pressStartY = 0
+let suppressNextClick = false
+
+const clearLongPressTimer = () => {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer)
+    longPressTimer = 0
+  }
+}
+
+const onHistoryPointerDown = (e) => {
+  clearLongPressTimer()
+  suppressNextClick = false
+  pressStartX = e.clientX || 0
+  pressStartY = e.clientY || 0
+  longPressTimer = setTimeout(() => {
+    longPressTimer = 0
+    isEditingHistory.value = true
+    suppressNextClick = true
+  }, 420)
+}
+
+const onHistoryPointerMove = (e) => {
+  if (!longPressTimer) return
+  if (Math.hypot((e.clientX || 0) - pressStartX, (e.clientY || 0) - pressStartY) > 8) {
+    clearLongPressTimer()
+  }
+}
+
+const cancelHistoryLongPress = () => {
+  clearLongPressTimer()
+}
+
+const onHistoryChipClick = (term) => {
+  if (suppressNextClick) {
+    suppressNextClick = false
+    return
+  }
+  if (isEditingHistory.value) return
+  applyQuickQuery(term)
+}
+
+watch(() => [props.modelValue, props.recentSearches.length], ([val, len]) => {
+  if (String(val || '').trim() || !len) {
+    isEditingHistory.value = false
+  }
+})
+
+onBeforeUnmount(clearLongPressTimer)
+
 const handleFocus = () => emit('focus')
 const handleSelect = (item) => emit('select', item)
+const clearQuery = () => {
+  query.value = ''
+  searchInputRef.value?.focus()
+}
+const applyQuickQuery = (term) => {
+  query.value = term
+  emit('focus')
+  searchInputRef.value?.focus()
+}
 
 const typeLabel = (type) => {
   const map = {
@@ -405,5 +576,219 @@ const subTagLabel = (item) => {
   color: var(--accent-bright);
   background: rgba(127, 174, 169, 0.15);
   border-color: rgba(127, 174, 169, 0.35);
+}
+
+/* ====== Spotlight 偏上悬浮搜索板 ====== */
+.spotlight-search-box {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.spotlight-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, var(--wood-soft, #463424), var(--wood, #2b1f15));
+  border-bottom: 2px solid var(--border-color, #8f7351);
+}
+
+.spotlight-search-icon {
+  color: rgba(235, 220, 195, 0.85);
+  flex-shrink: 0;
+}
+
+.spotlight-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--on-wood-text, #ebdcc3);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.4;
+  padding: 2px 0;
+  outline: none;
+}
+
+.spotlight-input::placeholder {
+  color: rgba(223, 206, 179, 0.62);
+  font-size: 14px;
+}
+
+.spotlight-clear-btn {
+  border: none;
+  background: rgba(255, 244, 220, 0.14);
+  color: var(--on-wood-text, #ebdcc3);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.spotlight-close-btn {
+  border: 1px solid rgba(223, 206, 179, 0.35);
+  background: rgba(70, 52, 36, 0.72);
+  color: var(--on-wood-text, #ebdcc3);
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.spotlight-body {
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.spotlight-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.spotlight-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.spotlight-section__title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted, #6b5134);
+  letter-spacing: 0.5px;
+}
+
+.spotlight-section__tip {
+  font-style: normal;
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--text-faint, #8a6d4d);
+}
+
+.spotlight-section__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spotlight-history-done,
+.spotlight-clear-history {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted, #6b5134);
+  cursor: pointer;
+}
+
+.spotlight-history-done {
+  color: var(--accent-ink, #446665);
+  font-weight: 700;
+}
+
+.spotlight-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 9px;
+  padding-top: 4px;
+}
+
+.spotlight-chip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.spotlight-chip {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
+  background: var(--paper-solid, #f4ead2);
+  color: var(--text-main, #3e2a14);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.spotlight-chips.is-editing .spotlight-chip {
+  border-style: dashed;
+}
+
+.spotlight-chip:active {
+  transform: scale(0.97);
+}
+
+.spotlight-chip__del {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 250, 240, 0.85);
+  background: rgba(90, 74, 58, 0.92);
+  color: #fff;
+  font-size: 9px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.spotlight-chip__del:active {
+  transform: scale(0.9);
+}
+
+.dark-mode .spotlight-chip,
+.dark-theme .spotlight-chip {
+  background: rgba(54, 41, 28, 0.9);
+  color: var(--text-main);
+}
+
+.dark-mode .spotlight-history-done,
+.dark-theme .spotlight-history-done {
+  color: var(--accent-bright, #93b3b2);
+}
+
+.spotlight-hint {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--text-faint, #8a6d4d);
+  text-align: left;
+  line-height: 1.5;
+}
+
+.spotlight-empty {
+  padding: 18px 8px;
+}
+
+.spotlight-results {
+  max-height: min(52vh, 380px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: -4px -6px;
+  padding: 0 4px;
 }
 </style>

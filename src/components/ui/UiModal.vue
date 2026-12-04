@@ -26,7 +26,10 @@
           :style="fullscreen || !teleportTo ? {} : { maxWidth, ...(maxHeight ? { maxHeight } : {}) }"
         >
           <!-- 顶部木质标题条 -->
-          <div class="ui-modal-header">
+          <div class="ui-modal-header" :class="{ 'has-header-left': !!$slots['header-left'] }">
+            <div v-if="$slots['header-left']" class="ui-modal-header__left">
+              <slot name="header-left" />
+            </div>
             <div class="ui-modal-header__content">
               <slot name="header">
                 <h3 class="ui-modal-title">{{ title }}</h3>
@@ -293,6 +296,20 @@ onBeforeUnmount(() => {
   border-bottom: 2px solid var(--border-color, #8f7351);
   box-shadow: inset 0 -1px 0 rgba(255, 235, 190, 0.14);
 }
+.ui-modal-window.is-teleported .ui-modal-header.has-header-left {
+  padding: 12px 76px;
+}
+.ui-modal-header__left {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+.ui-modal-window.is-teleported .ui-modal-header__left {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+}
 .ui-modal-window.is-teleported .ui-modal-close {
   position: absolute;
   right: 14px;
@@ -496,27 +513,28 @@ onBeforeUnmount(() => {
   visibility: hidden !important;
   pointer-events: none !important;
 }
-/* 页面级详情打开时把 .page-view-container 锁为视口高度（max-height + overflow:hidden）：
-   内容被裁到视口内、页面不可滚到空白，短详情恰好填满中间区、左右栏固定。 */
-:global(.page-view-container:has(> .ui-modal-host.ui-modal-open)) {
-  max-height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
-  overflow: hidden;
-}
 
 /* 全局物品详情（app-main 内）：打开时隐藏其同层的 router-view（页面列表），使详情真正覆盖中间区、
    列表不再从详情下方露出；关闭时 overlay 与 ui-modal-open 同步移除，直接恢复列表。
    用 visibility（而非 display:none）：列表保持渲染与布局高度，关闭后 app-main 高度不变、滚动恢复正确，
-   且列表在打开期间不可见、不会从详情下方透出。
-   同时把 app-main 锁为视口高度（max-height + overflow:hidden）——列表/页面内容被裁到视口内。 */
+   且列表在打开期间不可见、不会从详情下方透出。 */
 :global(.app-main:has(> .ui-modal-host.ui-modal-open) > :not(.ui-modal-host)) {
   visibility: hidden !important;
   pointer-events: none !important;
 }
-/* 任意详情弹窗打开时把 app-main 锁为视口高度（max-height + overflow:hidden）。
-   用后代选择器（.ui-modal-host）同时匹配页面内嵌详情的宿主（在 page-view-container 内）与全局物品详情的宿主（app-main 直接子级）。 */
-:global(.app-main:has(.ui-modal-host.ui-modal-open)) {
-  max-height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
-  overflow: hidden;
+
+/* 桌面端把页面容器与 app-main 锁为视口高度（- 53px 顶栏偏置），移动端外层已是 flex:1 占满剩余高，
+   若在移动端也减 53px 会在详情底部露出一截地图空白。 */
+@media (min-width: 1025px) {
+  :global(.page-view-container:has(> .ui-modal-host.ui-modal-open)) {
+    max-height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
+    overflow: hidden;
+  }
+
+  :global(.app-main:has(.ui-modal-host.ui-modal-open)) {
+    max-height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
+    overflow: hidden;
+  }
 }
 
 /* 底部 */

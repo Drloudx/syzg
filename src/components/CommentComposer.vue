@@ -1,76 +1,270 @@
 <template>
-  <form class="comment-form" @submit.prevent="submit">
-    <!--
-      身份条：**评论必须登录**（读不需要）。未登录时这里就是登录引导 ——
-      按钮点了直接开账号弹窗，不跳页。
-    -->
-    <div class="comment-identity">
-      <template v-if="isLoggedIn">
-        <img v-if="myAvatarPath" class="comment-avatar" :src="myAvatarPath" alt="" />
-        <div v-else class="comment-avatar comment-avatar-fallback" aria-hidden="true">
-          {{ (currentUser?.nick || '?').slice(0, 1) }}
-        </div>
-        <span class="comment-identity-text">
-          {{ currentUser?.nick }}
+  <form class="comment-form" :class="`comment-form--${variant}`" @submit.prevent="submit">
+    <template v-if="variant === 'chat'">
+      <!-- 回复条：聊天模式下紧贴输入条上方，占用最小高度 -->
+      <div v-if="form.replyTo" class="comment-reply-bar">
+        <span class="comment-reply-bar-text">
+          回复 <strong>@{{ form.replyTo.nick }}</strong>
+          <span v-if="replyExcerpt" class="comment-reply-bar-excerpt">：{{ replyExcerpt }}</span>
         </span>
-        <button type="button" class="comment-identity-edit" @click="openAccountModal()">修改</button>
-      </template>
-      <template v-else>
-        <div class="comment-avatar comment-avatar-fallback" aria-hidden="true">?</div>
-        <span class="comment-identity-text">登录后才能发表评论</span>
-        <button type="button" class="comment-identity-edit" @click="openAccountModal()">
-          登录 / 注册
+        <button
+          type="button"
+          class="comment-reply-bar-cancel"
+          aria-label="取消回复"
+          title="取消回复（Esc）"
+          @click="cancelReply"
+        >
+          ✕
         </button>
-      </template>
-    </div>
+      </div>
 
-    <!--
-      回复条：只有点了某条消息的「回复」才出现。
-      显示"回复 @谁 + 被引用内容的纯文字摘录"（摘录里认识的表情用中文名，
-      见 `emoticonPlainText`）——输入框里放不了图片，用文字最省地方也最不容易误读。
-    -->
-    <div v-if="form.replyTo" class="comment-reply-bar">
-      <span class="comment-reply-bar-text">
-        回复 <strong>@{{ form.replyTo.nick }}</strong>
-        <span v-if="replyExcerpt" class="comment-reply-bar-excerpt">：{{ replyExcerpt }}</span>
-      </span>
-      <button
-        type="button"
-        class="comment-reply-bar-cancel"
-        aria-label="取消回复"
-        title="取消回复（Esc）"
-        @click="cancelReply"
-      >
-        ✕
-      </button>
-    </div>
+      <!-- 超长 / 失败 / 待审 / 草稿提示：只在有状态时出现，平时零占位 -->
+      <p v-if="overLimit" class="comment-submit-error" role="alert">
+        评论最多 {{ MAX_BODY }} 字，请精简后再发
+      </p>
+      <div v-else-if="error" class="comment-submit-error-row" role="alert">
+        <p class="comment-submit-error">{{ error }}</p>
+        <button
+          v-if="lastFailed"
+          type="button"
+          class="comment-inline-action"
+          :disabled="submitting || !canSubmit"
+          @click="submit"
+        >
+          {{ submitting ? '重试中...' : '重试' }}
+        </button>
+      </div>
+      <p v-else-if="notice" class="comment-submit-notice" role="status">{{ notice }}</p>
+      <p v-else-if="draftRestored" class="comment-draft-hint" role="status">
+        已恢复上次未发送的草稿
+        <button type="button" class="comment-inline-action" @click="discardDraft">清空草稿</button>
+      </p>
 
-    <!--
-      输入区是 **contenteditable 富文本**（不是 `<textarea>`）：表情要**直接显示成图片**，
-      而 textarea 只能显示文字——那样用户看到的是 `[e:tieba:tb_yiwen]` 这种内部代号
-      （用户明确反馈过）。这里 DOM 只是"视图"，`form.body` 始终保存序列化后的 token 文本，
-      提交、计数、超长判断全都只看 `form.body`。
-    -->
-    <div
-      ref="bodyRef"
-      class="comment-textarea comment-editor"
-      :class="{ 'is-replying': form.replyTo }"
-      contenteditable="true"
-      role="textbox"
-      aria-multiline="true"
-      :aria-label="form.replyTo ? `回复 ${form.replyTo.nick}` : '说点什么…'"
-      :data-placeholder="form.replyTo ? `回复 @${form.replyTo.nick}…` : '说点什么…'"
-      @input="syncFromDom"
-      @paste="onPaste"
-      @copy="onCopy"
-      @keydown="onKeydown"
-      @compositionend="syncFromDom"
-      @keyup="rememberRange"
-      @mouseup="rememberRange"
-    ></div>
+      <div class="chat-composer-bar">
+        <button
+          type="button"
+          class="chat-account-btn"
+          :class="{ 'is-guest': !isLoggedIn }"
+          :title="isLoggedIn ? `当前身份：${currentUser?.nick || ''}（点击修改）` : '登录 / 注册'"
+          :aria-label="isLoggedIn ? `当前身份：${currentUser?.nick || ''}，点击修改` : '登录或注册'"
+          @click="openAccountModal()"
+        >
+          <template v-if="isLoggedIn">
+            <img v-if="myAvatarPath" class="comment-avatar chat-avatar" :src="myAvatarPath" alt="" />
+            <div v-else class="comment-avatar chat-avatar comment-avatar-fallback" aria-hidden="true">
+              {{ (currentUser?.nick || '?').slice(0, 1) }}
+            </div>
+          </template>
+          <span v-else class="chat-login-pill">登录</span>
+        </button>
+
+        <div class="chat-input-shell" :class="{ 'is-replying': !!form.replyTo }">
+          <div
+            ref="bodyRef"
+            class="comment-textarea comment-editor chat-editor"
+            :class="{ 'is-replying': form.replyTo }"
+            contenteditable="true"
+            role="textbox"
+            aria-multiline="true"
+            :aria-label="form.replyTo ? `回复 ${form.replyTo.nick}` : isLoggedIn ? '说点什么…' : '登录后即可参与讨论…'"
+            :data-placeholder="form.replyTo ? `回复 @${form.replyTo.nick}…` : isLoggedIn ? '说点什么…' : '登录后即可参与讨论…'"
+            @input="syncFromDom"
+            @paste="onPaste"
+            @copy="onCopy"
+            @keydown="onKeydown"
+            @compositionend="syncFromDom"
+            @keyup="rememberRange"
+            @mouseup="rememberRange"
+          ></div>
+          <span
+            v-if="displayLength >= 140 || overLimit"
+            class="chat-count-pill"
+            :class="{ 'is-over': overLimit }"
+          >
+            {{ displayLength }}/{{ MAX_BODY }}
+          </span>
+          <button
+            ref="emoticonBtn"
+            type="button"
+            class="chat-emoticon-btn"
+            :class="{ 'is-open': pickerVisible }"
+            aria-haspopup="dialog"
+            :aria-expanded="pickerVisible ? 'true' : 'false'"
+            aria-label="插入表情"
+            title="插入表情"
+            @click="togglePicker"
+          >
+            <span class="comment-emoticon-glyph" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="comment-send-group">
+          <UiSplitButton
+            ref="sendBtn"
+            class="comment-submit-btn"
+            variant="primary"
+            size="sm"
+            caret-label="发送方式"
+            :caret-title="`发送方式：${activeSendModeLabel}`"
+            :expanded="sendModeVisible"
+            :disabled="submitting || !canSubmit"
+            @click="submit"
+            @toggle="sendModeVisible = !sendModeVisible"
+          >
+            {{ submitting ? '发送中' : '发送' }}
+          </UiSplitButton>
+        </div>
+      </div>
+    </template>
+
+    <template v-else>
+      <!--
+        身份条：**评论必须登录**（读不需要）。未登录时这里就是登录引导 ——
+        按钮点了直接开账号弹窗，不跳页。
+      -->
+      <div class="comment-identity">
+        <template v-if="isLoggedIn">
+          <img v-if="myAvatarPath" class="comment-avatar" :src="myAvatarPath" alt="" />
+          <div v-else class="comment-avatar comment-avatar-fallback" aria-hidden="true">
+            {{ (currentUser?.nick || '?').slice(0, 1) }}
+          </div>
+          <span class="comment-identity-text">
+            {{ currentUser?.nick }}
+          </span>
+          <button type="button" class="comment-identity-edit" @click="openAccountModal()">修改</button>
+        </template>
+        <template v-else>
+          <div class="comment-avatar comment-avatar-fallback" aria-hidden="true">?</div>
+          <span class="comment-identity-text">登录后才能发表评论</span>
+          <button type="button" class="comment-identity-edit" @click="openAccountModal()">
+            登录 / 注册
+          </button>
+        </template>
+      </div>
+
+      <!--
+        回复条：只有点了某条消息的「回复」才出现。
+        显示"回复 @谁 + 被引用内容的纯文字摘录"（摘录里认识的表情用中文名，
+        见 `emoticonPlainText`）——输入框里放不了图片，用文字最省地方也最不容易误读。
+      -->
+      <div v-if="form.replyTo" class="comment-reply-bar">
+        <span class="comment-reply-bar-text">
+          回复 <strong>@{{ form.replyTo.nick }}</strong>
+          <span v-if="replyExcerpt" class="comment-reply-bar-excerpt">：{{ replyExcerpt }}</span>
+        </span>
+        <button
+          type="button"
+          class="comment-reply-bar-cancel"
+          aria-label="取消回复"
+          title="取消回复（Esc）"
+          @click="cancelReply"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="composer-card-box">
+        <!--
+          输入区是 **contenteditable 富文本**（不是 `<textarea>`）：表情要**直接显示成图片**，
+          而 textarea 只能显示文字——那样用户看到的是 `[e:tieba:tb_yiwen]` 这种内部代号
+          （用户明确反馈过）。这里 DOM 只是"视图"，`form.body` 始终保存序列化后的 token 文本，
+          提交、计数、超长判断全都只看 `form.body`。
+        -->
+        <div
+          ref="bodyRef"
+          class="comment-textarea comment-editor composer-card-editor"
+          :class="{ 'is-replying': form.replyTo }"
+          contenteditable="true"
+          role="textbox"
+          aria-multiline="true"
+          :aria-label="form.replyTo ? `回复 ${form.replyTo.nick}` : '说点什么…'"
+          :data-placeholder="form.replyTo ? `回复 @${form.replyTo.nick}…` : '说点什么…'"
+          @input="syncFromDom"
+          @paste="onPaste"
+          @copy="onCopy"
+          @keydown="onKeydown"
+          @compositionend="syncFromDom"
+          @keyup="rememberRange"
+          @mouseup="rememberRange"
+        ></div>
+
+        <div class="comment-form-foot composer-card-foot">
+          <!--
+            表情入口：样式复用 UiButton（羊皮纸描边钮，与右侧「发布」同一套皮肤），
+            scoped 里只改**方形尺寸与对齐**，不重复声明按钮底色/描边。
+            位置按用户要求放最左，字数计数器紧随其后。
+          -->
+          <UiButton
+            ref="emoticonBtn"
+            type="button"
+            variant="secondary"
+            size="sm"
+            class="comment-emoticon-btn"
+            :class="{ 'is-open': pickerVisible }"
+            aria-haspopup="dialog"
+            :aria-expanded="pickerVisible ? 'true' : 'false'"
+            aria-label="插入表情"
+            title="插入表情"
+            @click="togglePicker"
+          >
+            <!--
+              图标是**矢量**（`public/ui/emoticon.svg`），用 CSS mask 上色：
+              SVG 自带 `fill="white"`，直接当图片用只能白色；做成 mask 之后颜色由
+              `background-color` 决定，可以取主题变量（这里取滚动条同色 `--border-color`）。
+            -->
+            <span class="comment-emoticon-glyph" aria-hidden="true"></span>
+          </UiButton>
+          <!-- 计的是**显示字数**（一个表情算 1 字），与 `[e:包:名]` 的原始长度无关 -->
+          <span class="comment-count" :class="{ 'is-over': overLimit }">{{ displayLength }}/{{ MAX_BODY }}</span>
+          <div class="comment-send-group">
+            <!--
+              发送方式开关（用户要求）：默认「Enter 发送」，可切到「Ctrl + Enter 发送」。
+              用 `UiSplitButton` 拼成**一个按钮**的外观：左侧主操作（发布）+ 右侧细箭头，
+              点箭头开菜单、点主按钮发布；不再用"两个独立按钮"或实心三角。
+            -->
+            <UiSplitButton
+              ref="sendBtn"
+              class="comment-submit-btn"
+              variant="primary"
+              size="sm"
+              caret-label="发送方式"
+              :caret-title="`发送方式：${activeSendModeLabel}`"
+              :expanded="sendModeVisible"
+              :disabled="submitting || !canSubmit"
+              @click="submit"
+              @toggle="sendModeVisible = !sendModeVisible"
+            >
+              {{ submitting ? '提交中...' : '发布' }}
+            </UiSplitButton>
+          </div>
+        </div>
+      </div>
+
+      <!-- 超长与失败提示：文案与服务端同口径（服务端也回这一句） -->
+      <p v-if="overLimit" class="comment-submit-error" role="alert">
+        评论最多 {{ MAX_BODY }} 字，请精简后再发
+      </p>
+      <div v-else-if="error" class="comment-submit-error-row" role="alert">
+        <p class="comment-submit-error">{{ error }}</p>
+        <button
+          v-if="lastFailed"
+          type="button"
+          class="comment-inline-action"
+          :disabled="submitting || !canSubmit"
+          @click="submit"
+        >
+          {{ submitting ? '重试中...' : '重试' }}
+        </button>
+      </div>
+      <p v-else-if="notice" class="comment-submit-notice" role="status">{{ notice }}</p>
+      <p v-else-if="draftRestored" class="comment-draft-hint" role="status">
+        已恢复上次未发送的草稿
+        <button type="button" class="comment-inline-action" @click="discardDraft">清空草稿</button>
+      </p>
+    </template>
 
     <!-- 蜜罐：正常用户与屏幕阅读器都感知不到，但不静默移除（display:none 会被部分机器人跳过）。
-         用 visibility+opacity 而非仅移出视口，避免键盘 Tab 落在它上面。 -->
+         用 visibility:hidden + opacity:0 + 尺寸归零，避免键盘 Tab 落在它上面。 -->
     <input
       v-model="form.hp"
       class="comment-honeypot"
@@ -80,57 +274,6 @@
       aria-hidden="true"
       @focus="onHoneypotFocus"
     />
-
-    <div class="comment-form-foot">
-      <!--
-        表情入口：样式复用 UiButton（羊皮纸描边钮，与右侧「发布」同一套皮肤），
-        scoped 里只改**方形尺寸与对齐**，不重复声明按钮底色/描边。
-        位置按用户要求放最左，字数计数器紧随其后。
-      -->
-      <UiButton
-        ref="emoticonBtn"
-        type="button"
-        variant="secondary"
-        size="sm"
-        class="comment-emoticon-btn"
-        :class="{ 'is-open': pickerVisible }"
-        aria-haspopup="dialog"
-        :aria-expanded="pickerVisible ? 'true' : 'false'"
-        aria-label="插入表情"
-        title="插入表情"
-        @click="togglePicker"
-      >
-        <!--
-          图标是**矢量**（`public/ui/emoticon.svg`），用 CSS mask 上色：
-          SVG 自带 `fill="white"`，直接当图片用只能白色；做成 mask 之后颜色由
-          `background-color` 决定，可以取主题变量（这里取滚动条同色 `--border-color`）。
-        -->
-        <span class="comment-emoticon-glyph" aria-hidden="true"></span>
-      </UiButton>
-      <!-- 计的是**显示字数**（一个表情算 1 字），与 `[e:包:名]` 的原始长度无关 -->
-      <span class="comment-count" :class="{ 'is-over': overLimit }">{{ displayLength }}/{{ MAX_BODY }}</span>
-      <div class="comment-send-group">
-        <!--
-          发送方式开关（用户要求）：默认「Enter 发送」，可切到「Ctrl + Enter 发送」。
-          用 `UiSplitButton` 拼成**一个按钮**的外观：左侧主操作（发布）+ 右侧细箭头，
-          点箭头开菜单、点主按钮发布；不再用"两个独立按钮"或实心三角。
-        -->
-        <UiSplitButton
-          ref="sendBtn"
-          class="comment-submit-btn"
-          variant="primary"
-          size="sm"
-          caret-label="发送方式"
-          :caret-title="`发送方式：${activeSendModeLabel}`"
-          :expanded="sendModeVisible"
-          :disabled="submitting || !canSubmit"
-          @click="submit"
-          @toggle="sendModeVisible = !sendModeVisible"
-        >
-          {{ submitting ? '提交中...' : '发布' }}
-        </UiSplitButton>
-      </div>
-    </div>
 
     <!-- 选择层：`UiPopover` 会 Teleport 到 body，因此不参与这里的表单布局 -->
     <EmoticonPicker v-model:visible="pickerVisible" :anchor="emoticonAnchor" @pick="insertEmoticon" />
@@ -156,28 +299,6 @@
         <span>{{ option.label }}</span>
       </button>
     </UiPopover>
-
-    <!-- 超长与失败提示：文案与服务端同口径（服务端也回这一句） -->
-    <p v-if="overLimit" class="comment-submit-error" role="alert">
-      评论最多 {{ MAX_BODY }} 字，请精简后再发
-    </p>
-    <div v-else-if="error" class="comment-submit-error-row" role="alert">
-      <p class="comment-submit-error">{{ error }}</p>
-      <button
-        v-if="lastFailed"
-        type="button"
-        class="comment-inline-action"
-        :disabled="submitting || !canSubmit"
-        @click="submit"
-      >
-        {{ submitting ? '重试中...' : '重试' }}
-      </button>
-    </div>
-    <p v-else-if="notice" class="comment-submit-notice" role="status">{{ notice }}</p>
-    <p v-else-if="draftRestored" class="comment-draft-hint" role="status">
-      已恢复上次未发送的草稿
-      <button type="button" class="comment-inline-action" @click="discardDraft">清空草稿</button>
-    </p>
   </form>
 </template>
 
@@ -219,7 +340,13 @@ const props = defineProps({
   /** 评论归属键（`item:xxx` / `site:general`） */
   pageKey: { type: String, required: true },
   /** 该页面的人话名字，随评论一起存下来（管理端与账号弹窗据此显示） */
-  pageLabel: { type: String, default: '' }
+  pageLabel: { type: String, default: '' },
+  /** 视觉形态：'card'（一体式评论卡，默认）| 'chat'（底部紧凑聊天输入栏） */
+  variant: {
+    type: String,
+    default: 'card',
+    validator: (v) => v === 'card' || v === 'chat'
+  }
 })
 
 const emit = defineEmits(['posted'])
@@ -301,7 +428,7 @@ function discardDraft() {
   nextTick(() => bodyRef.value?.focus())
 }
 
-const emoticonAnchor = computed(() => emoticonBtn.value?.$el || null)
+const emoticonAnchor = computed(() => emoticonBtn.value?.$el || emoticonBtn.value || null)
 
 /**
  * 回复条的引用摘录：纯文字、单行、截断。
@@ -699,6 +826,10 @@ watch(() => props.pageKey, (nextKey, prevKey) => {
   hydrateDraft(nextKey)
 })
 
+watch(() => props.variant, () => {
+  nextTick(() => renderInput(form.body))
+})
+
 // DOM 是视图：挂载后恢复对应页面的本地草稿，并把本机记住的发送方式读回来
 onMounted(() => {
   hydrateDraft(props.pageKey)
@@ -776,6 +907,124 @@ onBeforeUnmount(() => {
   color: var(--text-main);
 }
 
+.comment-form--chat {
+  gap: 6px;
+}
+
+.chat-composer-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.chat-account-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  margin-bottom: 3px;
+}
+
+.chat-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 13.5px;
+}
+
+.chat-login-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--paper-solid);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.chat-account-btn:hover .chat-login-pill {
+  border-color: var(--accent-bright);
+  background: var(--hover-bg, rgba(85, 117, 116, 0.14));
+}
+
+.chat-input-shell {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 5px 7px 5px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  background: var(--chat-input-bg, var(--input-bg, var(--paper-soft)));
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.chat-input-shell:focus-within {
+  border-color: var(--accent-bright);
+  box-shadow: 0 0 0 2px rgba(122, 154, 153, 0.22);
+}
+
+.chat-count-pill {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--paper-solid);
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.chat-count-pill.is-over {
+  color: var(--danger);
+  background: var(--danger-soft, rgba(139, 0, 0, 0.1));
+}
+
+.chat-emoticon-btn {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.chat-emoticon-btn:hover {
+  background: var(--hover-bg, rgba(85, 117, 116, 0.14));
+}
+
+.chat-emoticon-btn.is-open {
+  background: var(--hover-bg, rgba(85, 117, 116, 0.14));
+  outline: 1.5px solid var(--accent-bright);
+}
+
+.chat-emoticon-btn .comment-emoticon-glyph {
+  width: 21px;
+  height: 21px;
+}
+
+.comment-form--chat .comment-send-group {
+  margin-bottom: 2px;
+}
+
 .comment-identity {
   display: flex;
   align-items: center;
@@ -789,6 +1038,12 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   border: 1px solid var(--border-soft);
   object-fit: cover;
+}
+
+.comment-form--card .comment-avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
 }
 
 .comment-avatar-fallback {
@@ -821,15 +1076,36 @@ onBeforeUnmount(() => {
 
 .comment-identity-edit {
   margin-left: auto;
-  padding: 0;
-  border: none;
-  background: none;
+  padding: 2px 9px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--paper-soft);
   color: var(--accent-ink);
   font-family: inherit;
-  font-size: 13px;
-  text-decoration: underline;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
   cursor: pointer;
   flex: 0 0 auto;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.comment-identity-edit:hover {
+  border-color: var(--accent-bright);
+  background: var(--hover-bg, rgba(85, 117, 116, 0.14));
+}
+
+.composer-card-box {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--card-composer-bg, var(--input-bg, var(--paper-soft)));
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.composer-card-box:focus-within {
+  border-color: var(--accent-bright);
+  box-shadow: 0 0 0 2px rgba(122, 154, 153, 0.22);
 }
 
 .comment-textarea {
@@ -844,6 +1120,43 @@ onBeforeUnmount(() => {
   font-size: 13.5px;
   line-height: 1.6;
   min-height: 72px;
+}
+
+.composer-card-editor {
+  border: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  min-height: 58px;
+  padding: 9px 11px 6px;
+}
+
+.composer-card-editor:focus {
+  outline: none;
+}
+
+.chat-editor {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  min-height: 24px;
+  max-height: 112px;
+  padding: 3px 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.chat-editor:focus {
+  outline: none;
+}
+
+.composer-card-foot {
+  padding: 5px 8px;
+  border-top: 1px solid var(--border-faint);
+  background: rgba(143, 115, 81, 0.06);
+  border-radius: 0 0 8px 8px;
 }
 
 /*
@@ -896,6 +1209,11 @@ onBeforeUnmount(() => {
 .comment-textarea:focus {
   outline: 2px solid var(--accent-bright);
   outline-offset: 1px;
+}
+
+.comment-textarea.chat-editor:focus,
+.comment-textarea.composer-card-editor:focus {
+  outline: none;
 }
 
 .comment-textarea::placeholder {

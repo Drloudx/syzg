@@ -2,7 +2,7 @@
   <div
     ref="appScrollRoot"
     class="app-container"
-    :class="{ 'dark-mode': isDarkMode, 'dark-theme': isDarkMode, 'is-native-shell': isNative, 'is-mail-reader': route.path === '/partner-mails', 'is-gacha-stage': isGachaFullscreen, 'is-gacha-analysis': route.path.includes('/gacha/analysis') || route.path === '/gacha-analysis', 'is-privacy-page': route.path === '/privacy', 'is-not-found-page': isNotFoundPage, 'is-route-switching': routeNavigating }"
+    :class="{ 'dark-mode': isDarkMode, 'dark-theme': isDarkMode, 'is-native-shell': isNative, 'has-mobile-bottom-bar': navTriggerMode === 'bottom' && !isGachaFullscreen && !isAdminRoute, 'is-mail-reader': route.path === '/partner-mails', 'is-gacha-stage': isGachaFullscreen, 'is-gacha-analysis': route.path.includes('/gacha/analysis') || route.path === '/gacha-analysis', 'is-privacy-page': route.path === '/privacy', 'is-not-found-page': isNotFoundPage, 'is-route-switching': routeNavigating }"
     @scroll.passive="scheduleStickyClipping"
   >
     <!-- 顶部木质导航条 -->
@@ -66,7 +66,7 @@
             <!-- 讨论区入口：进入独立路由 /#/discussions（不在当前页就地替换，
                  这样链接可分享可刷新、滚动天然隔离，也不用 11 个视图各自接入聊天状态） -->
             <button
-              class="icon-btn"
+              class="icon-btn header-discussions-btn"
               :class="{ 'is-active': route.path === '/discussions' }"
               @click.stop="openDiscussions"
               :title="route.path === '/discussions' ? '返回上一页' : '讨论区'"
@@ -78,9 +78,9 @@
             <button class="icon-btn" @click.stop="isAccountOpen = true" title="账号">
               <img :src="getImageUrl('/ui/account.svg')" alt="账号" class="theme-icon-img" />
             </button>
-            <!-- 平板 / 原生壳顶部导航入口（仅 769~1024px 或原生壳，手机端在下方搜索栏旁） -->
+            <!-- 平板 / 原生壳顶部导航入口（仅 769~1024px 或原生壳，手机端在底部栏或下方搜索栏旁） -->
             <button
-              v-if="navTriggerMode === 'header' && !isGachaFullscreen"
+              v-if="navTriggerMode !== 'floating' && !isGachaFullscreen"
               type="button"
               class="icon-btn tablet-nav-btn"
               :class="{ 'is-active': isNavOpen, 'mobile-only': !isNative }"
@@ -144,7 +144,7 @@
           </div>
         </div>
 
-        <!-- 移动端搜索行 -->
+        <!-- 移动端搜索行（仅 header / floating 模式显示） -->
         <div class="mobile-search-row">
           <GlobalSearchBox
             container-class="mobile-search"
@@ -292,6 +292,68 @@
       </div>
     </div>
 
+    <!-- 手机端底部高频导航栏（<=768px 且为 bottom 模式显示） -->
+    <nav
+      v-if="navTriggerMode === 'bottom' && !isGachaFullscreen && !isAdminRoute"
+      class="mobile-bottom-bar"
+      aria-label="移动端快捷导航"
+    >
+      <button
+        type="button"
+        class="mobile-bottom-bar__btn"
+        :class="{ 'is-active': route.path === '/' && !isNavOpen && !isMobileSearchExpanded }"
+        @click.stop="goHomeFromBottomBar"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5"></path>
+          <path d="M5 9.5V20h14V9.5"></path>
+          <path d="M10 20v-6h4v6"></path>
+        </svg>
+        <span>首页</span>
+      </button>
+
+      <button
+        type="button"
+        class="mobile-bottom-bar__btn"
+        :class="{ 'is-active': isMobileSearchExpanded }"
+        :aria-expanded="isMobileSearchExpanded"
+        @click.stop="toggleMobileSearch"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="21" y1="21" x2="16.5" y2="16.5"></line>
+        </svg>
+        <span>搜索</span>
+      </button>
+
+      <button
+        type="button"
+        class="mobile-bottom-bar__btn"
+        :class="{ 'is-active': route.path === '/discussions' && !isNavOpen && !isMobileSearchExpanded }"
+        @click.stop="openDiscussionsFromBottomBar"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+        </svg>
+        <span>讨论</span>
+      </button>
+
+      <button
+        type="button"
+        class="mobile-bottom-bar__btn"
+        :class="{ 'is-active': isNavOpen }"
+        :aria-expanded="isNavOpen"
+        @click.stop="toggleNavFromBottomBar"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+          <line x1="4" y1="6.5" x2="20" y2="6.5"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17.5" x2="20" y2="17.5"></line>
+        </svg>
+        <span>导航</span>
+      </button>
+    </nav>
+
     <!-- 移动端边缘吸附可拖动快捷菜单挂件（仅悬浮球模式启用） -->
     <EdgeFloatingWidget
       v-if="navTriggerMode === 'floating'"
@@ -346,11 +408,43 @@
       accept=".json"
       @change="handleUniversalImport"
     />
+
+    <!-- 移动端偏上悬浮 Spotlight 搜索浮层 -->
+    <Teleport to="body">
+      <Transition name="spotlight-overlay">
+        <div
+          v-if="isMobileSearchExpanded"
+          class="spotlight-backdrop"
+          :class="{ 'dark-mode': isDarkMode, 'dark-theme': isDarkMode }"
+          role="dialog"
+          aria-modal="true"
+          aria-label="全站快捷搜索"
+          @click.self="closeMobileSearch"
+        >
+          <div class="spotlight-panel paper-panel">
+            <GlobalSearchBox
+              ref="mobileSearchBoxRef"
+              variant="spotlight"
+              v-model="globalQuery"
+              :is-search-open="isSearchOpen"
+              :loading="isIndexLoading"
+              :results="filteredSearchIndex"
+              :recent-searches="recentSearches"
+              @focus="handleSearchFocus"
+              @select="handleMobileSelectSearchResult"
+              @remove-history="removeRecentSearch"
+              @clear-history="clearRecentSearches"
+              @close="closeMobileSearch"
+            />
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
+import { ref, computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, Teleport, Transition, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import NavigationMenu from './components/NavigationMenu.vue'
 import GlobalSearchBox from './components/GlobalSearchBox.vue'
@@ -454,7 +548,68 @@ const isNotFoundPage = computed(() => {
 })
 
 const isNavOpen = ref(false)
-const { globalQuery, isSearchOpen, filteredSearchIndex, handleSearchFocus, handleSelectSearchResult } = useGlobalSearch(route, router)
+const isMobileSearchExpanded = ref(false)
+const mobileSearchBoxRef = ref(null)
+const {
+  globalQuery,
+  isSearchOpen,
+  isIndexLoading,
+  filteredSearchIndex,
+  recentSearches,
+  removeRecentSearch,
+  clearRecentSearches,
+  handleSearchFocus,
+  handleSelectSearchResult
+} = useGlobalSearch(route, router)
+
+function openMobileSearch() {
+  isNavOpen.value = false
+  isSettingsOpen.value = false
+  isMobileSearchExpanded.value = true
+  handleSearchFocus()
+  nextTick(() => {
+    mobileSearchBoxRef.value?.focusInput?.()
+  })
+}
+
+function closeMobileSearch() {
+  isMobileSearchExpanded.value = false
+  isSearchOpen.value = false
+  if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur()
+  }
+  if (typeof window !== 'undefined' && window.innerWidth <= 1024 && window.scrollY > 0) {
+    window.scrollTo(0, 0)
+  }
+}
+
+function toggleMobileSearch() {
+  if (isMobileSearchExpanded.value) closeMobileSearch()
+  else openMobileSearch()
+}
+
+function handleMobileSelectSearchResult(item) {
+  handleSelectSearchResult(item)
+  closeMobileSearch()
+}
+
+function goHomeFromBottomBar() {
+  isNavOpen.value = false
+  closeMobileSearch()
+  goHome()
+}
+
+function toggleNavFromBottomBar() {
+  closeMobileSearch()
+  isSettingsOpen.value = false
+  isNavOpen.value = !isNavOpen.value
+}
+
+function openDiscussionsFromBottomBar() {
+  isNavOpen.value = false
+  closeMobileSearch()
+  openDiscussions()
+}
 const { isDarkMode, toggleDarkMode } = useNativeShell()
 
 /**
@@ -714,7 +869,8 @@ loadRecentDiscussions()
 // 新增设置菜单和弹窗状态
 const isSettingsOpen = ref(false)
 useOverlay(isNavOpen, { priority: 6001, close: () => { isNavOpen.value = false } })
-useOverlay(() => isSearchOpen.value && !!globalQuery.value.trim(), {
+useOverlay(isMobileSearchExpanded, { priority: 10999, close: closeMobileSearch })
+useOverlay(() => !isMobileSearchExpanded.value && isSearchOpen.value && !!globalQuery.value.trim(), {
   priority: 11000,
   close: () => { isSearchOpen.value = false; document.activeElement?.blur() }
 })
@@ -761,7 +917,7 @@ watch(showAboutModal, (v) => { if (v) aboutMounted.value = true }, { immediate: 
  */
 const menuMode = ref(localStorage.getItem('menuMode') || 'bottom')
 const savedTriggerMode = localStorage.getItem('navTriggerMode')
-const navTriggerMode = ref(savedTriggerMode === 'floating' || savedTriggerMode === 'header' ? savedTriggerMode : 'header')
+const navTriggerMode = ref(['bottom', 'header', 'floating'].includes(savedTriggerMode) ? savedTriggerMode : 'bottom')
 const appScrollRoot = ref(null)
 let stickyClipFrame = 0
 let pendingClearRaf = 0
@@ -1068,6 +1224,7 @@ const handleRequestUpdate = (info) => {
 }
 
 watch(() => route.path, (newPath, oldPath) => {
+  isMobileSearchExpanded.value = false
   // Reset the shared page scroll before the old view is unmounted so route changes do not jump.
   resetModalScrollCoordinator()
   /*
@@ -2293,5 +2450,169 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   color: var(--text-main);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* ====== 手机端单行轻顶栏 + 底部 4 键高频栏 ====== */
+.mobile-bottom-bar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .app-container.has-mobile-bottom-bar .header-top-row {
+    height: 48px;
+  }
+
+  .app-container.has-mobile-bottom-bar .app-logo {
+    height: 28px;
+  }
+
+  .app-container.has-mobile-bottom-bar .header-brand {
+    display: none;
+  }
+
+  .app-container.has-mobile-bottom-bar .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .app-container.has-mobile-bottom-bar .header-discussions-btn {
+    display: none;
+  }
+
+  .app-container.has-mobile-bottom-bar .mobile-search-row {
+    display: none;
+    padding-bottom: 0;
+  }
+
+  .app-container.has-mobile-bottom-bar .main-layout-row {
+    padding-bottom: 0 !important;
+  }
+
+  .app-container.has-mobile-bottom-bar :deep(.ui-back-to-top),
+  .app-container.has-mobile-bottom-bar :deep(.floating-fab-dock) {
+    bottom: calc(64px + var(--safe-bottom, 0px));
+  }
+
+  .mobile-bottom-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    flex-shrink: 0;
+    background: linear-gradient(180deg, #3c2b1d, var(--wood, #2b1f15));
+    border-top: 2px solid var(--border-color, #6b5134);
+    box-shadow: 0 -3px 10px rgba(0, 0, 0, 0.34);
+    padding: 0 max(6px, env(safe-area-inset-right, 0px)) var(--safe-bottom, 0px) max(6px, env(safe-area-inset-left, 0px));
+    z-index: 499;
+    user-select: none;
+  }
+
+  .mobile-bottom-bar__btn {
+    position: relative;
+    height: 48px;
+    border: none;
+    background: transparent;
+    color: rgba(235, 220, 195, 0.72);
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.16s ease, background-color 0.16s ease;
+  }
+
+  .mobile-bottom-bar__btn:active {
+    background: rgba(255, 240, 210, 0.08);
+  }
+
+  .mobile-bottom-bar__btn.is-active {
+    color: #fff2d6;
+  }
+
+  .mobile-bottom-bar__btn.is-active::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 24%;
+    right: 24%;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+    background: var(--accent-bright, #7a9a99);
+  }
+}
+
+/* ====== Spotlight 偏上悬浮搜索遮罩与入离场动效 ====== */
+.spotlight-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 11500;
+  background: rgba(20, 12, 5, 0.54);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: calc(max(9vh, 52px) + var(--safe-top, 0px)) 14px 16px;
+  box-sizing: border-box;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+
+.spotlight-panel {
+  width: 100%;
+  max-width: 440px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-color, #8f7351);
+  background: var(--paper-soft, #efe2c4);
+  box-shadow: 0 18px 44px rgba(18, 10, 4, 0.52);
+  overflow: hidden;
+  transform-origin: top center;
+}
+
+.dark-mode .spotlight-panel,
+.dark-theme .spotlight-panel {
+  background: #251b13;
+  border-color: rgba(168, 132, 82, 0.48);
+}
+
+.spotlight-overlay-enter-active {
+  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.spotlight-overlay-leave-active {
+  transition: opacity 0.14s ease-in;
+}
+.spotlight-overlay-enter-from,
+.spotlight-overlay-leave-to {
+  opacity: 0;
+}
+
+.spotlight-overlay-enter-active .spotlight-panel {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+.spotlight-overlay-leave-active .spotlight-panel {
+  transition: transform 0.14s ease-in, opacity 0.14s ease-in;
+}
+.spotlight-overlay-enter-from .spotlight-panel {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.97);
+}
+.spotlight-overlay-leave-to .spotlight-panel {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-overlay-enter-active,
+  .spotlight-overlay-leave-active,
+  .spotlight-overlay-enter-active .spotlight-panel,
+  .spotlight-overlay-leave-active .spotlight-panel {
+    transition-duration: 0.01ms;
+    transform: none;
+  }
 }
 </style>
