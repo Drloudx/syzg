@@ -1040,6 +1040,7 @@ export function buildSummonMechanics(levelValue, summonMon, summonData = null, b
 
   /*
    * 「加成规则」只写**与属性传递有关**的结论，措辞按源码事实。
+   * 「宠物被动不作用于召唤物」依据 `BattleManager.cs:7604`（`if (unit.summonUnit) continue`）。
    *
    * 🔴 不要写「排除召唤物」这类泛化表述：`canelSummon: true` 在源码里出现 25 处，
    * 用途是**选单体治疗目标 / 清除 buff / 按血量判定队友**（如 `Hero007_Skill1` 治疗、
@@ -1050,11 +1051,13 @@ export function buildSummonMechanics(levelValue, summonMon, summonData = null, b
     ? [
       { key: 'inherited', label: '继承', value: '只继承物攻、魔攻、物防、魔防、生命（按上述比例）' },
       { key: 'elementLimit', label: '属性结算', value: '攻击自带对应元素属性，但独立结算，不继承角色装备的元素伤害加成' },
-      { key: 'teamBuff', label: '全体加成', value: '生效（召唤物计入友方单位列表）' }
+      { key: 'teamBuff', label: '全体加成', value: '生效（召唤物计入友方单位列表）' },
+      { key: 'petPassive', label: '宠物被动', value: '不作用于召唤物' }
     ]
     : [
       { key: 'noExtend', label: '独立属性', value: '不继承召唤师属性，全部取自怪物配置' },
-      { key: 'teamBuff', label: '全体加成', value: '生效（召唤物计入友方单位列表）' }
+      { key: 'teamBuff', label: '全体加成', value: '生效（召唤物计入友方单位列表）' },
+      { key: 'petPassive', label: '宠物被动', value: '不作用于召唤物' }
     ]
 
   /*
