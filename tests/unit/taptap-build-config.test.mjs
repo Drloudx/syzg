@@ -11,6 +11,7 @@ import {
   inspectZipBuffer,
   validateZipStructure
 } from '../../scripts/dev/pack-taptap.mjs'
+import { DEFAULT_TAPTAP_RELEASE_REPO, parseReleaseArgs } from '../../scripts/dev/release-taptap.mjs'
 
 test('API JSON responses expose wildcard CORS header for TapTap toolbox cross-origin requests', () => {
   assert.equal(JSON_HEADERS['access-control-allow-origin'], '*')
@@ -71,4 +72,28 @@ test('pack-taptap removes Cloudflare/dev-only files before zipping', async () =>
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
+})
+
+test('release-taptap parses positional version, prefixes, flags and default repo', () => {
+  assert.deepEqual(parseReleaseArgs([], '1.0.0'), {
+    version: '1.0.0',
+    tag: 'taptap-v1.0.0',
+    repo: DEFAULT_TAPTAP_RELEASE_REPO,
+    dryRun: false,
+    skipBuild: false
+  })
+  assert.deepEqual(parseReleaseArgs(['v1.0.1', '--dry-run', '--skip-build'], '1.0.0'), {
+    version: '1.0.1',
+    tag: 'taptap-v1.0.1',
+    repo: DEFAULT_TAPTAP_RELEASE_REPO,
+    dryRun: true,
+    skipBuild: true
+  })
+  assert.deepEqual(parseReleaseArgs(['--version=taptap-v1.2.0', '--repo', 'Drloudx/custom'], '1.0.0'), {
+    version: '1.2.0',
+    tag: 'taptap-v1.2.0',
+    repo: 'Drloudx/custom',
+    dryRun: false,
+    skipBuild: false
+  })
 })
