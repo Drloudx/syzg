@@ -31,21 +31,6 @@
         @keydown.enter.prevent="goHome"
         @keydown.space.prevent="goHome"
       >
-        <button
-          v-if="authed"
-          type="button"
-          class="admin-menu-toggle-btn"
-          :class="{ 'is-active': mobileNavOpen }"
-          title="切换管理目录"
-          aria-label="切换管理目录"
-          @click.stop="mobileNavOpen = !mobileNavOpen"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-        </button>
         <svg class="brand-symbol" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
         </svg>
@@ -130,6 +115,7 @@
         :class="{ 'is-mobile-open': mobileNavOpen }"
       >
         <div class="mobile-nav-top-wrap">
+          <div class="mobile-sheet-handle" @click="mobileNavOpen = false"></div>
           <div class="panel-header-title">
             <span>✦ 管理目录 ✦</span>
             <button type="button" class="mobile-nav-close-btn" @click="mobileNavOpen = false" aria-label="关闭目录">✕</button>
@@ -205,6 +191,62 @@
         <RouterView />
       </main>
     </div>
+
+    <!-- 移动端底部 4 键快捷导航栏（<=900px 显示，与主站底部交互一致） -->
+    <nav v-if="authed" class="admin-mobile-bottom-bar" aria-label="后台快捷导航">
+      <RouterLink
+        to="/admin"
+        class="admin-bottom-bar__btn"
+        :class="{ 'is-active': isBottomTabActive('/admin', true) }"
+        @click="mobileNavOpen = false"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+          <path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>
+        </svg>
+        <span>概览</span>
+      </RouterLink>
+
+      <RouterLink
+        to="/admin/users"
+        class="admin-bottom-bar__btn"
+        :class="{ 'is-active': isBottomTabActive('/admin/users') }"
+        @click="mobileNavOpen = false"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+          <path d="M16 5c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm-8 0c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 8c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+        </svg>
+        <span>用户</span>
+      </RouterLink>
+
+      <RouterLink
+        to="/admin/comments"
+        class="admin-bottom-bar__btn"
+        :class="{ 'is-active': isBottomTabActive('/admin/comments') }"
+        @click="mobileNavOpen = false"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+          <path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"/>
+        </svg>
+        <span>评论</span>
+      </RouterLink>
+
+      <button
+        type="button"
+        class="admin-bottom-bar__btn admin-menu-toggle-btn"
+        :class="{ 'is-active': mobileNavOpen || isSecondaryRoute }"
+        :aria-expanded="mobileNavOpen"
+        title="切换管理目录"
+        aria-label="切换管理目录"
+        @click="mobileNavOpen = !mobileNavOpen"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+          <line x1="4" y1="6.5" x2="20" y2="6.5"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17.5" x2="20" y2="17.5"></line>
+        </svg>
+        <span>目录</span>
+      </button>
+    </nav>
   </div>
 </template>
 
@@ -213,7 +255,7 @@
  * 后台外壳：权限闸门 + 顶部栏 + 左侧手造皮质缝线管理目录 + 内容区。
  */
 import { computed, ref, watch } from 'vue'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { AdminApiError, pingAdmin } from '../utils/adminApi.js'
 import { openAccountModal } from '../utils/accountModal.js'
@@ -221,6 +263,7 @@ import { currentUser, isLoggedIn } from '../utils/authSession.js'
 import { avatarPath } from '../utils/avatarCatalog.js'
 import { getImageUrl } from '../utils/env.js'
 
+const route = useRoute()
 const router = useRouter()
 
 const authed = ref(false)
@@ -230,9 +273,18 @@ const gateTitle = ref('需要管理员权限')
 const gateHint = ref('')
 
 const mobileNavOpen = ref(false)
-watch(() => router.currentRoute.value.path, () => {
+watch(() => route.path, () => {
   mobileNavOpen.value = false
 })
+
+const isSecondaryRoute = computed(() =>
+  ['/admin/audit', '/admin/settings', '/admin/home', '/admin/notices'].some((p) => route.path.startsWith(p))
+)
+
+function isBottomTabActive(prefix, exact = false) {
+  if (mobileNavOpen.value) return false
+  return exact ? route.path === prefix : route.path.startsWith(prefix)
+}
 
 const loggedIn = computed(() => isLoggedIn.value)
 /** 仅用于页签显隐的乐观判断；真正的准入由服务端请求决定 */
@@ -586,6 +638,11 @@ function goHome() {
   color: #a88452;
   border: 1px solid rgba(197, 145, 62, 0.4);
 }
+.nav-item.active .nav-tag-super {
+  background: rgba(255, 215, 140, 0.18);
+  color: #ffd78c;
+  border-color: rgba(255, 215, 140, 0.45);
+}
 
 .side-footer-actions {
   border-top: 1.5px solid var(--gold-border, rgba(143, 115, 81, 0.45));
@@ -725,29 +782,13 @@ function goHome() {
   color: #f07f7f;
 }
 
-/* ---------- 移动端专属控制 ---------- */
-.admin-menu-toggle-btn {
+/* ---------- 移动端底部快捷栏与底部目录抽屉 ---------- */
+.admin-mobile-bottom-bar {
   display: none;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 215, 140, 0.35);
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffd78c;
-  cursor: pointer;
-  padding: 0;
-  flex-shrink: 0;
-  transition: all 0.2s ease;
 }
-.admin-menu-toggle-btn:hover {
-  background: rgba(255, 215, 140, 0.2);
-  border-color: #ffd78c;
-}
-.admin-menu-toggle-btn.is-active {
-  background: #c5913e;
-  color: #2b1f15;
+
+.mobile-sheet-handle {
+  display: none;
 }
 
 .mobile-nav-top-wrap {
@@ -773,7 +814,7 @@ function goHome() {
 .admin-nav-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.56);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
   z-index: 12050;
@@ -786,11 +827,12 @@ function goHome() {
 }
 
 @media (max-width: 900px) {
-  .admin-menu-toggle-btn {
-    display: inline-flex;
-  }
   .mobile-nav-close-btn {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
   }
   .admin-head {
     height: 48px;
@@ -842,22 +884,150 @@ function goHome() {
     gap: 0;
   }
 
+  .admin-mobile-bottom-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    flex-shrink: 0;
+    background: linear-gradient(180deg, #3c2b1d, var(--wood, #2b1f15));
+    border-top: 2px solid #85653e;
+    box-shadow: 0 -3px 10px rgba(0, 0, 0, 0.34);
+    padding: 0 max(6px, env(safe-area-inset-right, 0px)) var(--safe-bottom, 0px) max(6px, env(safe-area-inset-left, 0px));
+    z-index: 12120;
+    user-select: none;
+  }
+
+  .admin-bottom-bar__btn {
+    position: relative;
+    height: 48px;
+    border: none;
+    background: transparent;
+    color: rgba(235, 220, 195, 0.72);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.16s ease, background-color 0.16s ease;
+  }
+
+  .admin-bottom-bar__btn:active {
+    background: rgba(255, 240, 210, 0.08);
+  }
+
+  .admin-bottom-bar__btn.is-active {
+    color: #ffd78c;
+  }
+
+  .admin-bottom-bar__btn.is-active::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 24%;
+    right: 24%;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+    background: linear-gradient(90deg, #c5913e, #ffd78c, #c5913e);
+  }
+
   .admin-side-nav {
     position: fixed;
-    top: 0;
+    top: auto;
     left: 0;
-    bottom: 0;
-    width: 250px;
-    max-width: 80vw;
+    right: 0;
+    bottom: calc(48px + var(--safe-bottom, 0px));
+    width: 100%;
+    max-width: none;
+    max-height: min(72vh, calc(100dvh - 104px - var(--safe-bottom, 0px)));
+    overflow-y: auto;
     z-index: 12100;
-    transform: translateX(-105%);
-    transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.5);
+    transform: translateY(calc(100% + 60px));
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.42);
     background: var(--paper, #e0cfb4);
-    border-radius: 0 8px 8px 0;
+    border-radius: 14px 14px 0 0;
+    border-bottom: none;
+    padding: 10px 14px 14px;
+    justify-content: flex-start;
   }
   .admin-side-nav.is-mobile-open {
-    transform: translateX(0);
+    transform: translateY(0);
+  }
+
+  .mobile-sheet-handle {
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(143, 115, 81, 0.45);
+    margin: 0 auto 8px;
+    cursor: pointer;
+  }
+  :deep(.dark-mode) .mobile-sheet-handle,
+  .dark-mode .mobile-sheet-handle {
+    background: rgba(212, 163, 89, 0.45);
+  }
+
+  .admin-side-nav .panel-header-title {
+    padding: 2px 4px 8px;
+    margin-bottom: 10px;
+  }
+  .admin-side-nav .panel-header-title::after {
+    display: none !important;
+  }
+
+  .admin-side-nav .nav-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .admin-side-nav .nav-item {
+    padding: 10px 10px;
+    gap: 8px;
+    font-size: 13px;
+    border-radius: 8px;
+  }
+  .admin-side-nav .nav-item:not(.active) {
+    border: 1px solid rgba(143, 115, 81, 0.3);
+    background-color: rgba(255, 250, 240, 0.48);
+    background-image: none;
+  }
+  :deep(.dark-mode) .admin-side-nav .nav-item:not(.active),
+  .dark-mode .admin-side-nav .nav-item:not(.active) {
+    background-color: rgba(34, 24, 16, 0.72);
+    border-color: rgba(143, 115, 81, 0.32);
+  }
+  .admin-side-nav .nav-item:hover {
+    transform: none;
+  }
+  .admin-side-nav .nav-item.active {
+    background: linear-gradient(135deg, #3e2613, #2b1a0d);
+    color: #ffd78c;
+    border-color: rgba(212, 163, 89, 0.78);
+    box-shadow: 0 3px 10px rgba(43, 31, 21, 0.32), inset 0 1px 1px rgba(255, 215, 140, 0.28);
+    transform: none;
+  }
+  :deep(.dark-mode) .admin-side-nav .nav-item.active,
+  .dark-mode .admin-side-nav .nav-item.active {
+    background: linear-gradient(135deg, #5c3d22, #382311);
+    color: #ffd78c;
+    border-color: #d4a359;
+  }
+  .admin-side-nav .nav-item.active::before {
+    display: none;
+  }
+
+  .admin-side-nav .side-footer-actions {
+    margin-top: 12px;
+    padding-top: 10px;
   }
 
   .admin-body {

@@ -40,19 +40,30 @@
       </UiFilterRow>
     </UiFilterPanel>
 
-    <!-- 列表区（5列大幅面卡片展示，懒加载每批 60 项） -->
-    <UiCardGrid id="monstersGridScroll" class="monsters-card-grid" data-image-fallback="custom" v-if="isDataReady">
-      <UiItemCard
-        v-for="mon in displayedMonsters"
-        :key="mon.id"
-        :img="getImageUrl(`/images/PicHandBookPanel_Atlas/${mon.icon}.webp`)"
-        :name="mon.name"
-        :quality="mon.quality"
-        @click="handleMonsterClick(mon)"
-        @img-error="e => handleImgError(e, mon)"
-      />
-      <UiEmptyState v-if="filteredMonsters.length === 0" text="无匹配怪物" />
-    </UiCardGrid>
+    <!-- 列表区（5列大幅面卡片展示，虚拟滚动） -->
+    <UiVirtualGrid
+      id="monstersGridScroll"
+      v-if="isDataReady"
+      class="monsters-card-grid"
+      data-image-fallback="custom"
+      :items="filteredMonsters"
+      item-key="id"
+      :estimate-size="155"
+      :overscan="2"
+    >
+      <template #default="{ item: mon }">
+        <UiItemCard
+          :img="getImageUrl(`/images/PicHandBookPanel_Atlas/${mon.icon}.webp`)"
+          :name="mon.name"
+          :quality="mon.quality"
+          @click="handleMonsterClick(mon)"
+          @img-error="e => handleImgError(e, mon)"
+        />
+      </template>
+      <template #empty>
+        <UiEmptyState text="无匹配怪物" />
+      </template>
+    </UiVirtualGrid>
     <UiEmptyState v-else-if="errorMessage" type="error" :text="errorMessage" @retry="loadMonstersData" />
     <UiEmptyState v-else type="loading" text="数据加载中..." />
 
@@ -73,10 +84,9 @@ import { getImageUrl, handleImageFallback } from '../utils/env'
 import { useRoute, useRouter } from 'vue-router'
 import { isBlacklisted } from '../config/blacklist.js'
 import { ELEMENT_NAMES, REGION_PROGRESSION_ORDER } from '../utils/gameMappings'
-import { useLazyList } from '../composables/useLazyList'
+import UiVirtualGrid from '../components/ui/UiVirtualGrid.vue'
 import {
   UiBackToTop,
-  UiCardGrid,
   UiEmptyState,
   UiFilterPill,
   UiFilterRow,
@@ -209,8 +219,6 @@ const filteredMonsters = computed(() => {
     .sort((a, b) => (a.r - b.r) || (a.i - b.i))
     .map(entry => entry.m)
 })
-
-const { displayedItems: displayedMonsters } = useLazyList(filteredMonsters, 60, '#monstersGridScroll')
 
 const handleMonsterClick = (mon) => {
   // 详情弹层由 App.vue 的全局实例按 `?id=` 打开，本页只负责改 URL

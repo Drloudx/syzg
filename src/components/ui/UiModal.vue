@@ -120,6 +120,9 @@ const handleParentScroll = async visible => {
     await nextTick()
     if (operation === scrollOperation && props.visible && ownsParentScrollPosition) {
       scrollModalRootToTop(scrollOwner)
+      document.querySelectorAll('.app-main, .page-view-container').forEach(el => {
+        if (el.scrollTop) el.scrollTop = 0
+      })
     }
     return
   }
@@ -529,11 +532,13 @@ onBeforeUnmount(() => {
   :global(.page-view-container:has(> .ui-modal-host.ui-modal-open)) {
     max-height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
     overflow: hidden;
+    overflow: clip;
   }
 
   :global(.app-main:has(.ui-modal-host.ui-modal-open)) {
     max-height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
     overflow: hidden;
+    overflow: clip;
   }
 }
 

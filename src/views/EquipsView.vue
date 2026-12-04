@@ -107,85 +107,85 @@
     </UiFilterPanel>
 
     <!-- 列表区：图文与图标模式统一置于羊皮纸容器内，手机端保持 5 列 -->
-    <UiCardGrid
+    <UiVirtualGrid
       id="itemsGridScroll"
       v-if="isDataReady"
+      :key="viewMode"
       class="equips-content paper-panel"
-      :class="{ 'items-card-grid': viewMode === 'grid' }"
-      :content-style="viewMode === 'detail' ? { gridTemplateColumns: 'minmax(0, 1fr)' } : null"
+      :class="viewMode === 'grid' ? 'items-card-grid' : 'is-detail-grid'"
+      :items="filteredItems"
+      item-key="typeId"
+      :estimate-size="viewMode === 'detail' ? 168 : 108"
+      :overscan="2"
     >
-      <!-- 1. 图文详情模式（仿符石图鉴） -->
-      <template v-if="viewMode === 'detail'">
-        <div v-if="filteredItems.length" class="equips-grid">
-          <article
-            v-for="item in displayedItems"
-            :key="item.typeId"
-            class="equip-entry"
-            @click="handleItemClick(item)"
-          >
-            <UiItemCard
-              :img="getImageUrl(getItemImageUrl(item))"
-              :name="item.name"
-              :quality="item.quality"
-              @img-error="handleImgError"
-            />
-            <div class="equip-entry__body">
-              <div class="equip-entry__head">
-                <h3 class="equip-entry__name" :class="`quality-text-${item.quality || 1}`">{{ item.name }}</h3>
-                <UiTag
-                  v-if="equipMetaOf(item).suitName"
-                  tone="accent"
-                  class="equip-suit-tag"
-                  :class="{ 'is-filtered': searchQuery.trim() === equipMetaOf(item).suitName }"
-                  :title="searchQuery.trim() === equipMetaOf(item).suitName ? '点击取消按此套装筛选' : `点击筛选【${equipMetaOf(item).suitName}】同套装备`"
-                  @click.stop="toggleSuitFilter(equipMetaOf(item).suitName)"
-                >{{ equipMetaOf(item).suitName }}</UiTag>
-              </div>
-              <div class="equip-entry__meta">
-                <UiTag :quality="item.quality">{{ item.equip?.equipLevel || 1 }} 阶</UiTag>
-                <span>{{ getMetaText(item) }}</span>
-              </div>
-              <p v-if="getEquipEffectHtml(item)" class="equip-entry__effect" v-html="getEquipEffectHtml(item)"></p>
-              <ul v-if="showSuitEffects && equipMetaOf(item).suitEffects.length" class="equip-entry__suits">
-                <li
-                  v-for="eff in equipMetaOf(item).suitEffects"
-                  :key="eff.num"
-                  class="equip-suit-line"
-                >
-                  <span class="equip-suit-num">{{ eff.num }}件</span>
-                  <span class="equip-suit-des" v-html="eff.desHtml"></span>
-                </li>
-              </ul>
-              <ul v-if="showSuitEffects && equipMetaOf(item).affixes.length" class="equip-entry__suits">
-                <li
-                  v-for="affix in equipMetaOf(item).affixes"
-                  :key="affix.id"
-                  class="equip-suit-line"
-                >
-                  <span v-if="affix.skillName" class="equip-suit-num equip-affix-num">{{ affix.skillName }}</span>
-                  <span class="equip-suit-des" v-html="affix.desHtml"></span>
-                </li>
-              </ul>
+      <template #default="{ item }">
+        <!-- 1. 图文详情模式（仿符石图鉴） -->
+        <article
+          v-if="viewMode === 'detail'"
+          class="equip-entry"
+          @click="handleItemClick(item)"
+        >
+          <UiItemCard
+            :img="getImageUrl(getItemImageUrl(item))"
+            :name="item.name"
+            :quality="item.quality"
+            @img-error="handleImgError"
+          />
+          <div class="equip-entry__body">
+            <div class="equip-entry__head">
+              <h3 class="equip-entry__name" :class="`quality-text-${item.quality || 1}`">{{ item.name }}</h3>
+              <UiTag
+                v-if="equipMetaOf(item).suitName"
+                tone="accent"
+                class="equip-suit-tag"
+                :class="{ 'is-filtered': searchQuery.trim() === equipMetaOf(item).suitName }"
+                :title="searchQuery.trim() === equipMetaOf(item).suitName ? '点击取消按此套装筛选' : `点击筛选【${equipMetaOf(item).suitName}】同套装备`"
+                @click.stop="toggleSuitFilter(equipMetaOf(item).suitName)"
+              >{{ equipMetaOf(item).suitName }}</UiTag>
             </div>
-          </article>
-        </div>
-        <UiEmptyState v-else text="无匹配装备" />
-      </template>
+            <div class="equip-entry__meta">
+              <UiTag :quality="item.quality">{{ item.equip?.equipLevel || 1 }} 阶</UiTag>
+              <span>{{ getMetaText(item) }}</span>
+            </div>
+            <p v-if="getEquipEffectHtml(item)" class="equip-entry__effect" v-html="getEquipEffectHtml(item)"></p>
+            <ul v-if="showSuitEffects && equipMetaOf(item).suitEffects.length" class="equip-entry__suits">
+              <li
+                v-for="eff in equipMetaOf(item).suitEffects"
+                :key="eff.num"
+                class="equip-suit-line"
+              >
+                <span class="equip-suit-num">{{ eff.num }}件</span>
+                <span class="equip-suit-des" v-html="eff.desHtml"></span>
+              </li>
+            </ul>
+            <ul v-if="showSuitEffects && equipMetaOf(item).affixes.length" class="equip-entry__suits">
+              <li
+                v-for="affix in equipMetaOf(item).affixes"
+                :key="affix.id"
+                class="equip-suit-line"
+              >
+                <span v-if="affix.skillName" class="equip-suit-num equip-affix-num">{{ affix.skillName }}</span>
+                <span class="equip-suit-des" v-html="affix.desHtml"></span>
+              </li>
+            </ul>
+          </div>
+        </article>
 
-      <!-- 2. 紧凑图标模式（7 列背包格子布局） -->
-      <template v-else>
+        <!-- 2. 紧凑图标模式（7 列背包格子布局） -->
         <UiItemCard
-          v-for="item in displayedItems"
-          :key="item.typeId"
+          v-else
           :img="getImageUrl(getItemImageUrl(item))"
           :name="item.name"
           :quality="item.quality"
           @click="handleItemClick(item)"
           @img-error="handleImgError"
         />
-        <UiEmptyState v-if="filteredItems.length === 0" text="无匹配装备" />
       </template>
-    </UiCardGrid>
+
+      <template #empty>
+        <UiEmptyState text="无匹配装备" />
+      </template>
+    </UiVirtualGrid>
 
     <UiEmptyState v-else-if="errorMessage" type="error" :text="errorMessage">
       <template #action>
@@ -226,12 +226,11 @@ import { getImageUrl } from '../utils/env'
 import { formatResourceLoadError, isResourceVersionMismatch } from '../utils/resourceClient.js'
 import { isBlacklisted, isEquipTierHidden, visibleEquipTiers } from '../config/blacklist.js'
 import { getRarityName, JOB_NAMES } from '../utils/gameMappings'
-import { useLazyList } from '../composables/useLazyList'
 import EquipRandomAttrPanel from '../components/EquipRandomAttrPanel.vue'
+import UiVirtualGrid from '../components/ui/UiVirtualGrid.vue'
 import {
   UiBackToTop,
   UiButton,
-  UiCardGrid,
   UiEmptyState,
   UiFilterPill,
   UiFilterRow,
@@ -542,8 +541,6 @@ const filteredItems = computed(() => {
   }).sort(compareItemsByCategoryQuality)
 })
 
-const { displayedItems } = useLazyList(filteredItems, 60, '#itemsGridScroll')
-
 const handleItemClick = (item) => {
   router.push({ query: { ...route.query, itemId: item.typeId } })
 }
@@ -737,12 +734,15 @@ function getEquipEffectHtml(item) {
   padding-inline: 10px;
 }
 
-.equips-grid {
-  display: grid;
+.equips-content.is-detail-grid :deep(.ui-card-grid) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   /* 行高按内容排布，不被拉伸 */
   align-content: start;
+}
+
+.equips-content.is-detail-grid :deep(.ui-virtual-grid__row) {
+  align-items: stretch;
 }
 
 .equip-entry {
@@ -885,7 +885,7 @@ function getEquipEffectHtml(item) {
 }
 
 @media (max-width: 900px) {
-  .equips-grid {
+  .equips-content.is-detail-grid :deep(.ui-card-grid) {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }

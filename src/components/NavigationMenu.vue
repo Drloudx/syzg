@@ -208,8 +208,33 @@ const emit = defineEmits(['close'])
 
 const route = useRoute()
 const router = useRouter()
+function scrollActiveSideItemIntoView({ smooth = false } = {}) {
+  const container = sideBodyRef.value
+  if (props.menuMode !== 'side' || !container) return
+  const activeEl = container.querySelector('.side-item.active')
+  if (!activeEl) return
+
+  const cRect = container.getBoundingClientRect()
+  const aRect = activeEl.getBoundingClientRect()
+  const pad = 16
+  if (aRect.top >= cRect.top + pad && aRect.bottom <= cRect.bottom - pad) return
+
+  const targetTop = container.scrollTop + (aRect.top - cRect.top) - (container.clientHeight - aRect.height) / 2
+  container.scrollTo({
+    top: Math.max(0, targetTop),
+    behavior: smooth ? 'smooth' : 'auto'
+  })
+  syncSideScrollState()
+}
+
 // 打开导航即表达跳转意图：补齐首屏空闲预取跳过的最重路由分包（/gacha）。
-watch(() => props.isOpen, open => { if (open) prefetchDeferredRouteChunks() })
+watch(() => props.isOpen, open => {
+  if (!open) return
+  prefetchDeferredRouteChunks()
+  if (props.menuMode === 'side') {
+    nextTick(() => scrollActiveSideItemIntoView({ smooth: false }))
+  }
+})
 
 const currentRoute = computed(() => route.path)
 const sideBodyRef = ref(null)
@@ -279,7 +304,7 @@ const toggleCategory = (key) => {
   })
 }
 
-// 确保当前所在路由对应的分类始终保持展开
+// 确保当前所在路由对应的分类始终保持展开，并自动把高亮项滚入左侧可视区
 watch(
   () => currentRoute.value,
   (path) => {
@@ -293,6 +318,7 @@ watch(
         break
       }
     }
+    nextTick(() => scrollActiveSideItemIntoView({ smooth: true }))
   },
   { immediate: true }
 )
@@ -312,6 +338,7 @@ const handleNavigate = (path) => {
 
 onMounted(() => {
   nextTick(() => {
+    scrollActiveSideItemIntoView({ smooth: false })
     syncSideScrollState()
     if ('ResizeObserver' in window && sideBodyRef.value) {
       sideBodyResizeObserver = new ResizeObserver(syncSideScrollState)

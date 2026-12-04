@@ -42,63 +42,76 @@
     <UiEmptyState v-if="!isDataReady" type="loading" text="正在装配成就与奖励数据..." />
     <UiEmptyState v-else-if="errorMessage" type="error" :text="errorMessage" @retry="loadAchievements" />
 
-    <!-- 列表区（懒加载每批 60 项） -->
-    <UiCardGrid v-else id="achGridScroll" class="ach-scroll-container">
-      <UiListRow
-        v-for="item in displayedAchievements"
-        :key="item.id"
-        :id="'ach-card-' + item.id"
-        class="ach-list-row"
-        :class="{ 'card-highlight-pulse': highlightedAchId === item.id, 'is-collected': isCollected(item.id) }"
-        clickable
-        @click="openDetail(item)"
-      >
-        <div class="ach-card-main">
-          <div class="ach-card-icon-wrap">
-            <img
-              :src="getCategoryIcon(item.category)"
-              :alt="getCategoryName(item.category)"
-              class="ach-category-icon"
-              loading="lazy"
-              @error="handleImgError"
-            />
-          </div>
-          <div class="ach-card-info">
-            <div class="ach-card-name-row">
-              <span class="ach-card-name">{{ item.name }}</span>
+    <!-- 列表区（虚拟滚动） -->
+    <UiVirtualGrid
+      v-else
+      ref="achVirtualGrid"
+      id="achGridScroll"
+      class="ach-scroll-container"
+      :items="filteredAchievements"
+      item-key="id"
+      :estimate-size="82"
+      :overscan="2"
+    >
+      <template #default="{ item }">
+        <UiListRow
+          :id="'ach-card-' + item.id"
+          class="ach-list-row"
+          :class="{ 'card-highlight-pulse': highlightedAchId === item.id, 'is-collected': isCollected(item.id) }"
+          clickable
+          @click="openDetail(item)"
+        >
+          <div class="ach-card-main">
+            <div class="ach-card-icon-wrap">
+              <img
+                :src="getCategoryIcon(item.category)"
+                :alt="getCategoryName(item.category)"
+                class="ach-category-icon"
+                loading="lazy"
+                decoding="async"
+                @error="handleImgError"
+              />
             </div>
-            <div class="ach-card-des">{{ item.requirementText || item.des || '（无达成条件）' }}</div>
+            <div class="ach-card-info">
+              <div class="ach-card-name-row">
+                <span class="ach-card-name">{{ item.name }}</span>
+              </div>
+              <div class="ach-card-des">{{ item.requirementText || item.des || '（无达成条件）' }}</div>
+            </div>
           </div>
-        </div>
 
-        <template #right>
-          <div class="ach-card-right">
-            <UiCollectionToggle :active="isCollected(item.id)" @toggle="toggleCollected(item.id)" />
+          <template #right>
+            <div class="ach-card-right">
+              <UiCollectionToggle :active="isCollected(item.id)" @toggle="toggleCollected(item.id)" />
 
-            <!-- 奖励图标列表（横排展示 × 数量） -->
-            <div v-if="item.rewards && item.rewards.length" class="ach-card-rewards">
-              <div
-                v-for="(rw, rIdx) in item.rewards"
-                :key="rIdx"
-                class="ach-reward-pill"
-                :title="`${rw.name || '奖励'} × ${rw.count}`"
-              >
-                <img
-                  :src="rw.icon"
-                  :alt="rw.name || '奖励'"
-                  class="ach-reward-icon"
-                  loading="lazy"
-                  @error="handleImgError"
-                />
-                <span class="ach-reward-count">× {{ rw.count }}</span>
+              <!-- 奖励图标列表（横排展示 × 数量） -->
+              <div v-if="item.rewards && item.rewards.length" class="ach-card-rewards">
+                <div
+                  v-for="(rw, rIdx) in item.rewards"
+                  :key="rIdx"
+                  class="ach-reward-pill"
+                  :title="`${rw.name || '奖励'} × ${rw.count}`"
+                >
+                  <img
+                    :src="rw.icon"
+                    :alt="rw.name || '奖励'"
+                    class="ach-reward-icon"
+                    loading="lazy"
+                    decoding="async"
+                    @error="handleImgError"
+                  />
+                  <span class="ach-reward-count">× {{ rw.count }}</span>
+                </div>
               </div>
             </div>
-          </div>
-        </template>
-      </UiListRow>
+          </template>
+        </UiListRow>
+      </template>
 
-      <UiEmptyState v-if="filteredAchievements.length === 0" type="empty" text="未找到符合条件的成就数据" />
-    </UiCardGrid>
+      <template #empty>
+        <UiEmptyState type="empty" text="未找到符合条件的成就数据" />
+      </template>
+    </UiVirtualGrid>
 
     <UiBackToTop scroll-container="#achGridScroll" />
 
@@ -199,7 +212,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAppStateStore } from '../stores/appState'
 import {
   UiBackToTop,
-  UiCardGrid,
   UiCollectionToggle,
   UiEmptyState,
   UiFilterPill,
@@ -211,10 +223,10 @@ import {
   UiFilterPanel, UiSearchInput,
   UiSection
 } from '../components/ui/index.js'
+import UiVirtualGrid from '../components/ui/UiVirtualGrid.vue'
 import { isBlacklisted } from '../config/blacklist.js'
 import { fetchWithFallback } from '../utils/request.js'
 import { getImageUrl } from '../utils/env.js'
-import { useLazyList } from '../composables/useLazyList'
 import { alignElementInScrollTarget } from '../utils/scrollTarget.js'
 
 const route = useRoute()
@@ -321,9 +333,9 @@ const getCategoryIcon = (cat) => {
   return iconMap[cat] || getImageUrl('/AchievementPanel/achv_icon_adv.webp')
 }
 
-const isCollected = (id) => {
-  return appStateStore.collectedAchievementIds.includes(id)
-}
+const achVirtualGrid = ref(null)
+const collectedIdSet = computed(() => new Set(appStateStore.collectedAchievementIds || []))
+const isCollected = (id) => collectedIdSet.value.has(id)
 
 const toggleCollected = (id) => {
   appStateStore.toggleAchievementCollected(id)
@@ -369,9 +381,12 @@ const handleLocateAchievement = async (targetId, queryQ) => {
       filterStatus.value = 'all'
     }
 
-    await nextTick()
-    const index = ensureAchievementVisible(match.id)
+    const index = filteredAchievements.value.findIndex(item => String(item.id) === String(match.id))
     if (index < 0) return
+    await nextTick()
+    if (achVirtualGrid.value?.scrollToItem) {
+      await achVirtualGrid.value.scrollToItem(index, { align: 'center' })
+    }
 
     highlightedAchId.value = match.id
 
@@ -472,12 +487,7 @@ const filteredAchievements = computed(() => {
   })
 })
 
-const { displayedItems: displayedAchievements, ensureItemVisible } = useLazyList(filteredAchievements, 20, '#achGridScroll')
-
-const ensureAchievementVisible = matcher => {
-  const index = filteredAchievements.value.findIndex(item => String(item.id) === String(matcher))
-  return ensureItemVisible(index)
-}
+// 虚拟列表直接绑定 filteredAchievements
 </script>
 
 <style scoped>

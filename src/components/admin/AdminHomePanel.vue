@@ -38,7 +38,7 @@
         <div v-for="(b, i) in banners" :key="b._key" class="home-card">
           <div class="home-card-head">
             <span class="home-card-index">{{ i + 1 }}</span>
-            <input v-model="b.title" class="admin-input home-input-flex home-title-input" type="text" placeholder="海报标题" />
+            <textarea v-model="b.title" v-auto-grow class="admin-input home-input-flex home-title-input home-title-textarea" rows="1" placeholder="海报标题" @keydown.enter.prevent />
             <div class="home-card-ops">
               <button type="button" class="admin-btn admin-btn--ghost admin-btn--sm" :disabled="i === 0" @click="moveItem(banners, i, -1)" title="上移">↑ 上移</button>
               <button type="button" class="admin-btn admin-btn--ghost admin-btn--sm" :disabled="i === banners.length - 1" @click="moveItem(banners, i, 1)" title="下移">↓ 下移</button>
@@ -296,7 +296,7 @@
         <div v-for="(l, i) in currentLinks" :key="`${linkSection}-${i}`" class="home-card">
           <div class="home-card-head">
             <span class="home-card-index">{{ i + 1 }}</span>
-            <input v-model="l.title" class="admin-input home-input-flex home-title-input" type="text" placeholder="入口标题" />
+            <textarea v-model="l.title" v-auto-grow class="admin-input home-input-flex home-title-input home-title-textarea" rows="1" placeholder="入口标题" @keydown.enter.prevent />
             <div class="home-card-ops">
               <button type="button" class="admin-btn admin-btn--ghost admin-btn--sm" :disabled="i === 0" @click="moveItem(currentLinks, i, -1)" title="上移">↑ 上移</button>
               <button type="button" class="admin-btn admin-btn--ghost admin-btn--sm" :disabled="i === currentLinks.length - 1" @click="moveItem(currentLinks, i, 1)" title="下移">↓ 下移</button>
@@ -514,11 +514,13 @@
         <div class="home-card">
           <div class="home-card-head">
             <span class="home-card-index">标题</span>
-            <input
+            <textarea
               v-model="dailyConfig.title"
-              class="admin-input home-input-flex home-title-input"
-              type="text"
+              v-auto-grow
+              class="admin-input home-input-flex home-title-input home-title-textarea"
+              rows="1"
               placeholder="看板标题（如：今日必做）"
+              @keydown.enter.prevent
             />
             <button type="button" class="admin-btn admin-btn--ghost admin-btn--sm" @click="restoreDefaultDaily">
               恢复默认 10 项
@@ -725,7 +727,7 @@
         <div v-for="blk in blocks" :key="blk.section" class="home-card">
           <div class="home-card-head">
             <span class="home-card-index">{{ blk.section === 'guide' ? '交流' : '攻略' }}</span>
-            <input v-model="blk.title" class="admin-input home-input-flex home-title-input" type="text" placeholder="栏目标题" />
+            <textarea v-model="blk.title" v-auto-grow class="admin-input home-input-flex home-title-input home-title-textarea" rows="1" placeholder="栏目标题" @keydown.enter.prevent />
           </div>
           <div class="home-field-grid">
             <label class="home-field home-field-wide">
@@ -898,8 +900,31 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import UiModal from '../ui/UiModal.vue'
+
+const vAutoGrow = {
+  mounted(el) {
+    const syncHeight = () => {
+      el.style.height = 'auto'
+      el.style.height = `${Math.max(el.scrollHeight, 36)}px`
+    }
+    el._syncAutoGrow = syncHeight
+    el.addEventListener('input', syncHeight)
+    if (typeof ResizeObserver !== 'undefined') {
+      el._autoGrowRo = new ResizeObserver(() => syncHeight())
+      el._autoGrowRo.observe(el)
+    }
+    nextTick(syncHeight)
+  },
+  updated(el) {
+    if (el._syncAutoGrow) nextTick(el._syncAutoGrow)
+  },
+  unmounted(el) {
+    if (el._syncAutoGrow) el.removeEventListener('input', el._syncAutoGrow)
+    el._autoGrowRo?.disconnect()
+  }
+}
 import {
   AdminApiError
 } from '../../utils/adminApi.js'
@@ -1873,6 +1898,19 @@ onUnmounted(() => {
   color: var(--text-main) !important;
 }
 
+textarea.home-title-textarea {
+  flex: 1 1 0% !important;
+  min-height: 36px !important;
+  height: auto;
+  resize: none !important;
+  overflow: hidden;
+  line-height: 1.45;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  box-sizing: border-box;
+  field-sizing: content;
+}
+
 .home-input-flex {
   flex: 1;
   min-width: 0;
@@ -1946,6 +1984,9 @@ onUnmounted(() => {
   background-position: right 8px center !important;
   background-size: 14px 14px !important;
   cursor: pointer;
+}
+.admin-select::picker-icon {
+  display: none;
 }
 
 .admin-select:focus {
@@ -2773,6 +2814,19 @@ onUnmounted(() => {
 
 /* 窄屏：当前值折到下一行 */
 @media (max-width: 900px) {
+  .home-card-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .home-card-ops,
+  .home-card-head > .admin-btn {
+    margin-left: auto;
+  }
+  textarea.home-title-textarea {
+    order: 3;
+    flex: 0 0 100% !important;
+    width: 100%;
+  }
   .notice-slot-row {
     grid-template-columns: 22px minmax(0, 1fr);
   }

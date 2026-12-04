@@ -186,11 +186,15 @@
               <span v-if="c.userId" class="admin-num admin-userid" title="用户 ID（内部，对照用户管理同名列）">ID:{{ c.userId }}</span>
             </td>
             <td class="admin-cell-wrap admin-comment-body">
-              <EmoticonText :text="c.body" />
-              <div v-if="c.parentId" class="admin-quote">回复 #{{ c.parentId }}</div>
-              <div v-if="c.reviewReason" class="admin-quote admin-quote--warn">命中：{{ c.reviewReason }}</div>
-              <!-- 管理员手填的转待审原因：只有「待审」档才可能有值（放行/隐藏后服务端会清空） -->
-              <div v-if="c.reviewNote" class="admin-quote admin-quote--note">待审原因：{{ c.reviewNote }}</div>
+              <div class="admin-comment-text">
+                <EmoticonText :text="c.body" />
+              </div>
+              <div v-if="c.parentId || c.reviewReason || c.reviewNote" class="admin-comment-badges">
+                <div v-if="c.parentId" class="admin-quote">回复 #{{ c.parentId }}</div>
+                <div v-if="c.reviewReason" class="admin-quote admin-quote--warn">命中：{{ c.reviewReason }}</div>
+                <!-- 管理员手填的转待审原因：只有「待审」档才可能有值（放行/隐藏后服务端会清空） -->
+                <div v-if="c.reviewNote" class="admin-quote admin-quote--note">待审原因：{{ c.reviewNote }}</div>
+              </div>
               <!-- 移动端将页面标识与发表时间整合在正文底部 -->
               <div class="col-show-mobile admin-mobile-subinfo">
                 {{ c.pageLabel || c.pageKey }} · {{ formatTime(c.createdAt) }}
@@ -411,6 +415,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import EmoticonText from '../EmoticonText.vue'
 import UiModal from '../ui/UiModal.vue'
+import { buildAdminPaginationItems, useCompactPagination } from '../../composables/useAdminPagination.js'
 import {
   AdminApiError,
   deleteCommentPermanently,
@@ -504,45 +509,13 @@ const currentPage = ref(1)
 const totalPages = ref(1)
 const totalCount = ref(0)
 const jumpPageInput = ref('')
+const isCompactPagination = useCompactPagination()
 
 const displayedPageItems = computed(() => {
-  return getPaginationItems(currentPage.value, totalPages.value, 2)
+  return buildAdminPaginationItems(currentPage.value, totalPages.value, {
+    compact: isCompactPagination.value
+  })
 })
-
-function getPaginationItems(current, total, delta = 2) {
-  if (total <= 1) return [1]
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1)
-  }
-
-  let left = current - delta
-  let right = current + delta
-
-  if (left <= 2) {
-    left = 2
-    right = 2 + delta * 2
-  }
-  if (right >= total - 1) {
-    right = total - 1
-    left = (total - 1) - delta * 2
-  }
-
-  left = Math.max(2, left)
-  right = Math.min(total - 1, right)
-
-  const items = [1]
-  if (left > 2) {
-    items.push('...')
-  }
-  for (let i = left; i <= right; i++) {
-    items.push(i)
-  }
-  if (right < total - 1) {
-    items.push('...')
-  }
-  items.push(total)
-  return items
-}
 
 // 通用确认弹窗
 const confirmModal = ref({
@@ -1439,9 +1412,22 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
   color: var(--gold-accent, #c5913e);
 }
 
+.admin-comment-text {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.admin-comment-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
 .admin-quote {
-  margin-top: 4px;
   font-size: 12px;
+  line-height: 1.4;
   color: var(--text-muted);
 }
 
@@ -1688,20 +1674,41 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     font-size: 13px !important;
   }
 
-  /* 分页栏隐藏冗余跳转框，按钮不折行 */
+  /* 分页栏总条数独立成行，隐藏冗余跳转框，按钮紧凑不溢出 */
+  .pagination-bar {
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
+  .pagination-total {
+    position: static !important;
+    width: 100% !important;
+    text-align: center !important;
+    order: -1 !important;
+    margin-bottom: 2px !important;
+  }
   .page-jumper {
     display: none !important;
   }
   .page-btn {
     white-space: nowrap !important;
     flex-shrink: 0 !important;
-    padding: 6px 12px !important;
-    height: 32px !important;
+    padding: 4px 9px !important;
+    font-size: 11.5px !important;
+    height: 28px !important;
   }
   .page-number {
     flex-shrink: 0 !important;
-    width: 30px !important;
-    height: 30px !important;
+    min-width: 26px !important;
+    width: auto !important;
+    padding: 0 5px !important;
+    height: 26px !important;
+    font-size: 11.5px !important;
+  }
+  .page-ellipsis {
+    width: 14px !important;
+    height: 26px !important;
+    font-size: 12px !important;
+    letter-spacing: 0 !important;
   }
 }
 </style>

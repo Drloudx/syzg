@@ -86,6 +86,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { UiModal, UiButton, UiTag } from './ui/index.js'
+import { saveNavPreferences } from '../utils/navPreferences.js'
 
 const props = defineProps({
   modelValue: {
@@ -180,10 +181,12 @@ const closeModal = () => {
 }
 
 const applyMode = () => {
-  localStorage.setItem('menuMode', currentMode.value)
-  localStorage.setItem('navTriggerMode', currentTrigger.value)
-  emit('update:mode', currentMode.value)
-  emit('update:triggerMode', currentTrigger.value)
+  const saved = saveNavPreferences({
+    menuMode: currentMode.value,
+    navTriggerMode: currentTrigger.value
+  })
+  emit('update:mode', saved.menuMode)
+  emit('update:triggerMode', saved.navTriggerMode)
   closeModal()
 }
 </script>

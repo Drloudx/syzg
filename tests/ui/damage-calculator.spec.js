@@ -20,7 +20,7 @@ const dismissGlobalModals = async (page) => {
 
 test('伤害计算器支持直达 URL、手填面板计算、怪物预设带入与深色模式适配', async ({ page, isMobile }) => {
   test.setTimeout(90_000)
-  await page.goto('/#/sims?tab=damage')
+  await page.goto('/#/damage')
   await dismissGlobalModals(page)
   await expect(page.locator('.dc-hero-name')).toBeVisible({ timeout: 45_000 })
   await dismissGlobalModals(page)
@@ -128,7 +128,7 @@ test('伤害计算器支持直达 URL、手填面板计算、怪物预设带入�
   await page.screenshot({ path: path.join(SCRATCH_DIR, `damage-calc-deli-${tag}.png`), animations: 'disabled' })
 
   // 用分享短码 URL 直达还原（纯客户端解码，不经服务端）
-  await page.goto('/#/sims?tab=damage&c=DC2:eyJoIjoiaGVyb18wMTkiLCJhIjp7Im1hZ2ljQXRrIjo1NTAwfX0')
+  await page.goto('/#/damage?c=DC2:eyJoIjoiaGVyb18wMTkiLCJhIjp7Im1hZ2ljQXRrIjo1NTAwfX0')
   await expect(page.locator('.dc-hero-name')).toHaveText('奇瓦', { timeout: 45_000 })
   await expect(page.locator('.dc-field', { hasText: '魔法攻击' }).locator('input')).toHaveValue('5500')
   // 重置回默认 4500 面板并选中焚火冲击供后续怪物测试

@@ -1865,11 +1865,11 @@ const handleSourceClick = (src) => {
     targetQuery = { id: src.id || '' }
   }
   else if (src.type === 'pvp') {
-    targetPath = '/misc'
+    targetPath = '/pvp'
     targetQuery = { id: src.id || '' }
   }
   else if (src.type === 'hidden') {
-    targetPath = '/misc'
+    targetPath = '/hidden'
     targetQuery = { id: `hidden-${src.id}` }
   }
   else if (src.type === 'task') {

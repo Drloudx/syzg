@@ -29,7 +29,10 @@
 
         <div class="search-input-group">
           <div class="notice-search-box">
-            <span class="notice-search-icon">🔍</span>
+            <svg class="notice-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
             <input
               v-model="keyword"
               class="admin-input notice-search-input"
@@ -178,6 +181,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { AdminApiError } from '../../utils/adminApi.js'
 import { fetchNotices } from '../../utils/adminNoticesApi.js'
+import { buildAdminPaginationItems, useCompactPagination } from '../../composables/useAdminPagination.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -203,45 +207,13 @@ const loadError = ref('')
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 const jumpPageInput = ref('')
+const isCompactPagination = useCompactPagination()
 
 const displayedPageItems = computed(() => {
-  return getPaginationItems(page.value, totalPages.value, 2)
+  return buildAdminPaginationItems(page.value, totalPages.value, {
+    compact: isCompactPagination.value
+  })
 })
-
-function getPaginationItems(current, total, delta = 2) {
-  if (total <= 1) return [1]
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1)
-  }
-
-  let left = current - delta
-  let right = current + delta
-
-  if (left <= 2) {
-    left = 2
-    right = 2 + delta * 2
-  }
-  if (right >= total - 1) {
-    right = total - 1
-    left = (total - 1) - delta * 2
-  }
-
-  left = Math.max(2, left)
-  right = Math.min(total - 1, right)
-
-  const items = [1]
-  if (left > 2) {
-    items.push('...')
-  }
-  for (let i = left; i <= right; i++) {
-    items.push(i)
-  }
-  if (right < total - 1) {
-    items.push('...')
-  }
-  items.push(total)
-  return items
-}
 
 function handleJump() {
   const target = Number(jumpPageInput.value)
@@ -489,7 +461,10 @@ onMounted(() => {
 .notice-search-icon {
   position: absolute;
   left: 10px;
-  font-size: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
   color: var(--text-muted);
   pointer-events: none;
 }
@@ -552,8 +527,13 @@ onMounted(() => {
   font-size: 13px;
   outline: none;
   cursor: pointer;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.select-dropdown::picker-icon {
+  display: none;
 }
 .select-dropdown:focus {
   border-color: #a88452;
@@ -862,18 +842,97 @@ onMounted(() => {
 
 /* 窄屏适配 */
 @media (max-width: 900px) {
+  .admin-toolbar--sub {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .notice-toolbar-left {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+  }
+  .search-input-group {
+    width: 100%;
+    min-width: 0;
+    gap: 6px;
+  }
+  .notice-search-box {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+  .notice-toolbar-right {
+    margin-left: 0;
+    width: 100%;
+  }
+  .notice-toolbar-right .admin-btn {
+    width: 100%;
+    justify-content: center;
+  }
   .notice-card-item {
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+  }
+  .notice-card-left {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex: none;
+    align-items: baseline;
+  }
+  .notice-card-title {
+    flex: 1;
+    min-width: 0;
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.45;
   }
   .notice-card-right {
     width: 100%;
     justify-content: flex-start;
     flex-wrap: wrap;
+    gap: 6px 8px;
   }
   .notice-card-arrow {
     margin-left: auto;
+  }
+  .pagination-bar {
+    gap: 4px;
+    padding-top: 10px;
+  }
+  .pagination-total {
+    width: 100%;
+    text-align: center;
+    margin-right: 0;
+    margin-bottom: 2px;
+  }
+  .page-btn {
+    height: 28px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .page-number {
+    min-width: 26px;
+    width: auto;
+    height: 26px;
+    padding: 0 5px;
+    font-size: 11.5px;
+  }
+  .page-ellipsis {
+    width: 14px;
+    height: 26px;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  .page-jumper {
+    display: none;
   }
 }
 </style>

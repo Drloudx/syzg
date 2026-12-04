@@ -332,7 +332,7 @@
                   「步骤描述」与标题重复时不显示：实测 25 条委托的 `stepName` 与 `stepDes`
                   在原表里就是同一句（「向契约官艾尔莎回报。」），标题已显示该内容，再列一遍是噪音。
                 -->
-                <UiInfoRow v-if="step.des && step.des !== step.name" label="步骤描述" :value="step.des" />
+                <UiInfoRow v-if="step.des && step.des !== step.name" stacked label="步骤描述" :value="step.des" />
 
                 <div
                   v-for="(dg, dgIdx) in step.dialogs"

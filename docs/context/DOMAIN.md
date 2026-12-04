@@ -59,8 +59,11 @@
 | 兑换 | `/exchange` | `ExchangeView.vue` | `parsed-exchange.json` |
 | 模拟招募 | `/gacha` | `GachaView.vue` | `gacha.json`、`gacha-presentation.json` |
 | 词条 | `/glossary` | `GlossaryView.vue` | `glossary.json`（百科骨架另含静态 `config/glossaryEncyclopedia.js`） |
-| 其他奖励 | `/misc` | `RewardsView.vue` | `parsed-pvp.json`、`parsed-hidden.json` |
-| 配队模拟 | `/sims` | `SimsView.vue` | `heroes.json`、`pets.json`（运行时提取，无新增产物） |
+| 挑战赛 | `/pvp` | `PvpView.vue` / `RewardsView.vue` | `parsed-pvp.json` |
+| 被隐藏的物品 | `/hidden` | `HiddenItemsView.vue` / `RewardsView.vue` | `parsed-hidden.json` |
+| 其他奖励（培育室槽位扩建消耗） | `/misc` | `RewardsView.vue` | 培育室槽位消耗表（保留 `?tab=pvp\|hidden` 与 `?id=hidden-*` 兼容跳转） |
+| 伤害计算 | `/damage` | `DamageView.vue` / `DamageCalculatorPanel.vue` | `damage-calc.json` |
+| 魔物出战 | `/monster-team` | `SimsView.vue` | `heroes.json`、`pets.json`（运行时提取，无新增产物） |
 | 货运站 | `/freight` | `FreightView.vue` | `freight.json`（`?tab=market/orders/rules`，见 [CAMP_AND_LIFE](specs/CAMP_AND_LIFE.md) §六） |
 | 日常计划 | `/daily` | `DailyView.vue` | `daily.json`（`?plan=&stage=` 三层钻取，见 [CAMP_AND_LIFE](specs/CAMP_AND_LIFE.md) §七） |
 | 讨论区 | `/discussions` | `DiscussionsView.vue` | `functions/api/[[path]].js` + D1 |
@@ -74,7 +77,7 @@
 - 源码目录不等同于运行时请求路径；定位模块沿「路由 → 页面 → parser/产物 → 构建器」。
 - 导航顺序、名称与图标由 `src/config/navRoutes.js` 维护（`NAV_ROUTES` + `NAV_CATEGORY_DEFINITIONS`），`NavigationMenu.vue` 消费 `getGroupedNavRoutes()`。三种菜单模式共用同一数据。`NavigationMenuLite.vue` 是备用精简入口。
 - `/` 是**书院首页**（不再是重定向到 `/items`）；未匹配的 hash 统一回首页。
-- 旧地址 `/team-sim` → `/sims`、`/rewards` → `/misc` 已改名，**不保留重定向**。
+- 旧地址 `/team-sim` → `/sims`、`/rewards` → `/misc`、`/sims` → 拆分为 `/damage` 与 `/monster-team` 均已改名/拆分，**不保留重定向**；`/misc` 保留旧 `?tab=pvp|hidden`、`?id=hidden-*` 兼容跳转。
 
 ---
 

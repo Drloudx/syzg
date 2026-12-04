@@ -128,25 +128,25 @@
                 🔴 两者**不同**（实测差 9975：id=711 的用户其编号是 10690）。
                 两列都显示，便于核对；内部 ID 用等宽字体 + 加粗提高可读性（原先太淡看不清）。
               -->
-              <th style="width: 84px;">用户编号</th>
-              <th class="col-hide-mobile" style="width: 74px;">用户 ID</th>
-              <th style="width: 130px;">用户</th>
-              <th class="col-hide-mobile" style="width: 150px;">邮箱</th>
-              <th class="col-hide-mobile" style="width: 60px; text-align: center;">评论</th>
+              <th style="width: 70px;">用户编号</th>
+              <th class="col-hide-mobile" style="width: 58px;">用户 ID</th>
+              <th style="width: 116px;">用户</th>
+              <th class="col-hide-mobile" style="width: 122px;">邮箱</th>
+              <th class="col-hide-mobile" style="width: 46px; text-align: center;">评论</th>
               <!-- 「超级管理员」五个字要横排放下，列宽按最长角色名给 -->
-              <th style="width: 105px;">角色</th>
+              <th style="width: 76px;">角色</th>
               <!-- 「已停用」三个字要横排放下，列宽按最长状态名给（见 .status-badge 注释） -->
-              <th style="width: 92px; text-align: center;">状态</th>
+              <th style="width: 72px; text-align: center;">状态</th>
               <!--
                 只留「最近登录」（2026-10-14）。
                 注册时间与右侧档案里的「注册时间」重复 —— 表格再列一遍是冗余，还占宽度。
               -->
-              <th class="col-hide-mobile" style="width: 115px;">最近登录</th>
+              <th class="col-hide-mobile" style="width: 128px;">最近登录</th>
               <!--
                 操作列要放得下「封禁 / 设为管理员 / 删除」三个文字链（不换行），
                 超管那档最长，故按内容给足宽度（2026-10-14）。
               -->
-              <th style="width: 185px; text-align: right;">操作</th>
+              <th style="width: 154px; text-align: right;">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -162,11 +162,11 @@
                 <div class="user-cell">
                   <img v-if="avatarUrl(u.avatar)" :src="avatarUrl(u.avatar)" class="table-avatar" alt="" />
                   <div v-else class="table-avatar table-avatar--fallback">{{ (u.nick || '用')[0] }}</div>
-                  <span class="user-name-text">{{ u.nick }}</span>
+                  <span class="user-name-text" :title="u.nick">{{ u.nick }}</span>
                 </div>
               </td>
               <td class="col-hide-mobile">
-                <div class="email-cell">{{ u.email || '（已清空）' }}</div>
+                <div class="email-cell" :title="u.email || ''">{{ u.email || '（已清空）' }}</div>
                 <div v-if="u.banNote" class="ban-note-badge">封禁：{{ u.banNote }}</div>
               </td>
               <td class="col-hide-mobile" style="text-align: center;">
@@ -607,6 +607,7 @@ import { avatarPath } from '../../utils/avatarCatalog.js'
 import { getImageUrl } from '../../utils/env.js'
 import { currentUser } from '../../utils/authSession.js'
 import { formatAbsoluteTime, formatAge, formatRelativeTime } from '../../utils/timeFormat.js'
+import { buildAdminPaginationItems, useCompactPagination } from '../../composables/useAdminPagination.js'
 import UiModal from '../ui/UiModal.vue'
 import {
   AdminApiError,
@@ -634,45 +635,13 @@ const currentPage = ref(1)
 const totalPages = ref(1)
 const totalCount = ref(0)
 const jumpPageInput = ref('')
+const isCompactPagination = useCompactPagination()
 
 const displayedPageItems = computed(() => {
-  return getPaginationItems(currentPage.value, totalPages.value, 2)
+  return buildAdminPaginationItems(currentPage.value, totalPages.value, {
+    compact: isCompactPagination.value
+  })
 })
-
-function getPaginationItems(current, total, delta = 2) {
-  if (total <= 1) return [1]
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1)
-  }
-
-  let left = current - delta
-  let right = current + delta
-
-  if (left <= 2) {
-    left = 2
-    right = 2 + delta * 2
-  }
-  if (right >= total - 1) {
-    right = total - 1
-    left = (total - 1) - delta * 2
-  }
-
-  left = Math.max(2, left)
-  right = Math.min(total - 1, right)
-
-  const items = [1]
-  if (left > 2) {
-    items.push('...')
-  }
-  for (let i = left; i <= right; i++) {
-    items.push(i)
-  }
-  if (right < total - 1) {
-    items.push('...')
-  }
-  items.push(total)
-  return items
-}
 
 const BAN_NOTE_MAX = 80
 const banTarget = ref(null)
@@ -1246,7 +1215,12 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
   font-size: 13px;
   outline: none;
   cursor: pointer;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
+}
+.select-dropdown::picker-icon {
+  display: none;
 }
 .select-dropdown:focus {
   border-color: #a88452;
@@ -1401,12 +1375,13 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 .user-cell {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
+  min-width: 0;
 }
 
 .table-avatar {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 1.5px solid #c5913e;
   object-fit: cover;
@@ -1419,13 +1394,17 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
   justify-content: center;
   background: #7a5c3d;
   color: #ffd78c;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: bold;
 }
 
 .user-name-text {
   font-weight: 700;
   color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 78px;
 }
 
 .mono-cell {
@@ -1549,7 +1528,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 .actions-chain {
   display: flex;
   flex-wrap: nowrap;
-  gap: 10px;
+  gap: 8px;
   white-space: nowrap;
 }
 
@@ -2125,8 +2104,27 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     background: rgba(0, 0, 0, 0.65);
     backdrop-filter: blur(2px);
     -webkit-backdrop-filter: blur(2px);
-    z-index: 12050;
+    z-index: 12140;
     animation: fadeIn 0.2s ease-out;
+  }
+}
+
+@media (max-width: 1480px) {
+  .admin-users-view {
+    gap: 12px;
+  }
+  .admin-detail-side {
+    width: 258px;
+  }
+  .admin-users-main {
+    padding: 16px;
+  }
+  .admin-table thead th,
+  .admin-table td {
+    padding: 8px 6px;
+  }
+  .email-cell {
+    max-width: 118px;
   }
 }
 
@@ -2183,7 +2181,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     right: 0;
     bottom: 0;
     width: min(340px, 86vw);
-    z-index: 12100;
+    z-index: 12150;
     transform: translateX(105%);
     transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
     box-shadow: -4px 0 24px rgba(0, 0, 0, 0.5);
@@ -2305,22 +2303,41 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     padding: 2px 5px !important;
   }
 
-  /* 翻页栏优化：隐藏冗余的跳页输入框，按钮不折行 */
+  /* 翻页栏优化：总条数独立成行，隐藏冗余跳页框，页码紧凑不溢出 */
+  .pagination-bar {
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
+  .pagination-total {
+    position: static !important;
+    width: 100% !important;
+    text-align: center !important;
+    order: -1 !important;
+    margin-bottom: 2px !important;
+  }
   .page-jumper {
     display: none !important;
   }
   .page-btn {
     white-space: nowrap !important;
     flex-shrink: 0 !important;
-    padding: 6px 12px !important;
-    font-size: 12px !important;
-    height: 32px !important;
+    padding: 4px 9px !important;
+    font-size: 11.5px !important;
+    height: 28px !important;
   }
   .page-number {
     flex-shrink: 0 !important;
-    width: 30px !important;
-    height: 30px !important;
+    min-width: 26px !important;
+    width: auto !important;
+    padding: 0 5px !important;
+    height: 26px !important;
+    font-size: 11.5px !important;
+  }
+  .page-ellipsis {
+    width: 14px !important;
+    height: 26px !important;
     font-size: 12px !important;
+    letter-spacing: 0 !important;
   }
 }
 </style>

@@ -46,7 +46,7 @@
         <button type="button" class="admin-btn admin-btn--ghost" :disabled="rows.length >= COUNT_MAX" @click="addRow">
           添加一项
         </button>
-        <button type="button" class="admin-btn" :disabled="saving" @click="save">
+        <button type="button" class="admin-btn admin-btn--gold" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
         </button>
         <span class="admin-preset-count">{{ rows.length }} / {{ COUNT_MAX }}</span>
@@ -146,7 +146,7 @@
         class="admin-sr-only"
         @change="onImportFile"
       />
-      <button type="button" class="admin-btn" :disabled="kwSaving" @click="saveKeywords">
+      <button type="button" class="admin-btn admin-btn--gold" :disabled="kwSaving" @click="saveKeywords">
         {{ kwSaving ? '保存中…' : '保存词表' }}
       </button>
       <span class="admin-preset-count">自定义词 {{ customKeywordCount }} / {{ KW_COUNT_MAX }}</span>
@@ -834,6 +834,13 @@ async function onImportFile(event) {
   align-items: center;
   gap: 8px;
   cursor: pointer;
+}
+
+.admin-check {
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  accent-color: #7a5c3d;
 }
 
 .admin-kw-meta {

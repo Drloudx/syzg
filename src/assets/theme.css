@@ -143,6 +143,10 @@
   --chat-mine-badge-text: #fff9ee;
   --card-comment-bg: #ece0c8;
   --card-composer-bg: #ece0c8;
+  --filter-input-bg: #efe5cf;
+  --filter-input-focus-bg: #f6eedc;
+  --filter-pill-bg: rgba(235, 224, 200, 0.72);
+  --filter-pill-hover-bg: rgba(244, 235, 214, 0.94);
 
   --modal-bg: #efe2c4;
   --modal-text: var(--text-main);
@@ -273,6 +277,10 @@ html:has(.app-container.is-native-shell) {
   --chat-mine-badge-text: #fff9ee;
   --card-comment-bg: #302419;
   --card-composer-bg: #2b2016;
+  --filter-input-bg: #2b2016;
+  --filter-input-focus-bg: #35271a;
+  --filter-pill-bg: rgba(45, 33, 22, 0.72);
+  --filter-pill-hover-bg: rgba(62, 46, 31, 0.9);
 
   --modal-bg: #261b12;
   --modal-surface: linear-gradient(180deg, #2d2015 0%, #22170f 100%);
@@ -414,10 +422,10 @@ input, textarea, select {
 [class*="-filter-sticky"],
 [class*="-filter-panel"] {
   margin: 0 0 12px 0;
-  padding: 12px 14px;
+  padding: 11px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
   flex-shrink: 0;
   max-height: 55vh;
   overflow-y: auto;

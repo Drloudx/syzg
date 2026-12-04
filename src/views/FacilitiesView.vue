@@ -68,7 +68,7 @@
       </div>
 
       <article
-        v-for="recipe in filteredRecipes"
+        v-for="recipe in displayedRecipes"
         :key="recipe.id"
         class="facility-recipe"
         :class="{ 'is-target': targetItemId === recipe.output.typeId }"
@@ -78,7 +78,7 @@
             class="facility-output__icon"
             :class="recipe.mode === 'equipment' ? 'is-equip-frame' : `quality-bg-${recipe.output.quality}`"
           >
-            <img :src="getImageUrl(recipe.output.img)" :alt="recipe.output.name" loading="lazy" />
+            <img :src="getImageUrl(recipe.output.img)" :alt="recipe.output.name" loading="lazy" decoding="async" />
           </span>
           <strong class="facility-output__name">{{ recipe.output.name }}</strong>
           <span class="facility-output__badge">{{ formatRecipeSubBadge(recipe) }}</span>
@@ -130,6 +130,7 @@ import { fetchWithFallback } from '../utils/request.js'
 import { getImageUrl } from '../utils/env.js'
 import { resolveScrollTarget } from '../utils/scrollTarget.js'
 import { isFacilityRecipeHidden } from '../config/blacklist.js'
+import { useLazyList } from '../composables/useLazyList.js'
 import CampFacilitiesPanel from '../components/facilities/CampFacilitiesPanel.vue'
 import {
   UiBackToTop,
@@ -278,6 +279,8 @@ const filteredRecipes = computed(() => {
   })
 })
 
+const { displayedItems: displayedRecipes, ensureItemVisible } = useLazyList(filteredRecipes, 15, '#facilitiesScroll')
+
 watch(section, async () => {
   // A recipe deep link has its own target alignment; ordinary tab changes start at the top.
   if (!isCamp.value && targetItemId.value) return
@@ -287,6 +290,7 @@ watch(section, async () => {
 
 watch([isDataReady, () => route.query.facility, () => route.query.mode, targetItemId], async () => {
   if (!isDataReady.value || isCamp.value || !targetItemId.value) return
+  ensureItemVisible(recipe => recipe.output?.typeId === targetItemId.value)
   await nextTick()
   document.querySelector('.facility-recipe.is-target')?.scrollIntoView({ block: 'center' })
 })

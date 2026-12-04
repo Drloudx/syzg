@@ -431,13 +431,20 @@ watch(
   { immediate: true }
 )
 
-// 2. 路由模式：在图鉴页（/monsters）根据 URL 参数加载
+// 2. 路由模式：在图鉴页（/monsters）根据 URL 参数加载；离开图鉴页时自动关闭弹窗
 watch(
   () => [route.path, route.query.id],
   ([path]) => {
     if (props.monsterId) return
     if (path === '/monsters') {
       loadMonster()
+    } else if (props.visible || monster.value) {
+      loadOperation += 1
+      monster.value = null
+      requestedFormId.value = ''
+      loading.value = false
+      loadError.value = ''
+      emit('update:visible', false)
     }
   },
   { immediate: true }

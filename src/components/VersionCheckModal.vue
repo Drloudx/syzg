@@ -8,12 +8,12 @@
   >
     <div class="version-info">
       <img :src="getImageUrl('/ui/logo.webp')" alt="Logo" class="version-logo" />
-      <h2 class="app-name">深渊之歌助手</h2>
+      <h2 class="app-name">深渊大书院</h2>
       <p class="current-version">当前版本: {{ currentVersion }}</p>
     </div>
 
     <!-- 状态盒子 -->
-    <div class="status-box paper-panel-solid">
+    <div class="status-box">
       <UiEmptyState v-if="isChecking" type="loading" text="正在检查更新..." />
       <UiEmptyState v-else-if="checkError" type="error" :text="checkError" />
       <div v-else-if="updateInfo" class="update-available">
@@ -144,7 +144,7 @@ onMounted(() => {
   margin: 0;
   font-size: 13px;
   color: var(--text-muted, #6b5134);
-  font-style: italic;
+  font-variant-numeric: tabular-nums;
 }
 
 .status-box {
@@ -153,6 +153,9 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   min-height: 76px;
+  border-radius: 10px;
+  background: var(--card-comment-bg, var(--paper-soft));
+  border: 1px solid var(--border-soft);
 }
 
 .up-to-date {
@@ -175,7 +178,7 @@ onMounted(() => {
   margin-right: 8px;
   font-size: 13px;
   font-weight: bold;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
 .update-available {
@@ -196,7 +199,7 @@ onMounted(() => {
   margin-right: 12px;
   flex-shrink: 0;
   font-weight: bold;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 .update-text {
   display: flex;

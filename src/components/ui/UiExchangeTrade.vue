@@ -723,22 +723,22 @@ const hidePackImage = () => {
 /* 礼包商店卡片：统一暖纸表面，顶部标题+限购，左侧封面/2x2拼图，右侧可点物品芯片，底部价格/消耗 */
 .ui-exchange-trade.is-pack {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  grid-template-rows: auto minmax(92px, 1fr) auto;
-  column-gap: 11px;
+  grid-template-columns: 74px minmax(0, 1fr);
+  grid-template-rows: auto minmax(76px, 1fr) auto;
+  column-gap: 9px;
   row-gap: 8px;
   align-items: stretch;
   min-height: 0;
-  padding: 10px 12px;
+  padding: 9px 10px;
 }
 .ui-exchange-trade.is-pack .ui-exchange-trade__pack-visual {
   grid-column: 1;
   grid-row: 2;
-  width: 96px;
+  width: 74px;
   height: 100%;
-  min-height: 92px;
+  min-height: 76px;
   align-self: stretch;
-  padding: 6px;
+  padding: 5px;
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.36);
   border: 1px solid rgba(139, 90, 43, 0.18);
@@ -751,21 +751,21 @@ const hidePackImage = () => {
 .ui-exchange-trade.is-pack .ui-exchange-trade__pack-visual img {
   width: 100%;
   height: 100%;
-  max-width: 84px;
-  max-height: 96px;
+  max-width: 64px;
+  max-height: 76px;
   object-fit: contain;
 }
 .ui-exchange-trade__pack-collage {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 4px;
+  gap: 3px;
   width: 100%;
   height: 100%;
   place-items: center;
 }
 .ui-exchange-trade.is-pack .ui-exchange-trade__pack-visual .ui-exchange-trade__pack-collage img {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
   filter: none;
 }
@@ -812,7 +812,7 @@ const hidePackImage = () => {
 .ui-exchange-trade.is-pack .ui-exchange-trade__items--reward {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  gap: 4px;
   width: 100%;
 }
 .ui-exchange-trade.is-pack .ui-exchange-trade__item--reward {
@@ -820,8 +820,8 @@ const hidePackImage = () => {
   min-width: 0;
   min-height: 0;
   justify-content: flex-start;
-  gap: 4px;
-  padding: 3px 6px 3px 4px;
+  gap: 3px;
+  padding: 3px 5px 3px 4px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.34);
   border: 1px solid rgba(139, 90, 43, 0.18);
@@ -838,9 +838,9 @@ const hidePackImage = () => {
   border-color: var(--accent-bright);
 }
 .ui-exchange-trade.is-pack .ui-exchange-trade__item--reward img {
-  width: 22px;
-  height: 22px;
-  flex-basis: 22px;
+  width: 20px;
+  height: 20px;
+  flex-basis: 20px;
 }
 .ui-exchange-trade__pack-item-name {
   flex: 1 1 auto;

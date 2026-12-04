@@ -9,7 +9,7 @@
       class="ui-reward-card__icon"
       :class="rule.targetQuality ? `quality-bg-${rule.targetQuality}` : ''"
     >
-      <img v-if="rule.targetImg" :src="rule.targetImg" :alt="rule.targetName" loading="lazy" @error="handleRewardImageError" />
+      <img v-if="rule.targetImg" :src="rule.targetImg" :alt="rule.targetName" loading="lazy" decoding="async" @error="handleRewardImageError" />
       <span v-else class="ui-reward-card__placeholder">✦</span>
     </div>
     <div class="ui-reward-card__info">

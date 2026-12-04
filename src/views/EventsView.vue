@@ -39,29 +39,39 @@
     <UiEmptyState v-if="!isDataReady" type="loading" text="正在装配事件数据..." />
     <UiEmptyState v-else-if="errorMessage" type="error" :text="errorMessage" @retry="loadEventsData" />
 
-    <!-- 列表区（懒加载每批 60 项） -->
-    <UiCardGrid v-else id="eventsGridScroll" :class="{ 'is-explore-grid': activeTab === 'explore' }">
-      <UiItemCard
-        v-for="item in displayedList"
-        :key="item.id"
-        :class="`is-quality-${Number(item.quality) || 0}`"
-        :img="item.imgUrl"
-        :name="item.name"
-        :quality="item.quality"
-        @click="openDetail(item)"
-        @img-error="handleImgError"
-      >
-        <template #extra>
-          <span
-            v-if="item.badgeText"
-            class="event-quality-badge"
-            :class="`quality-badge-${item.quality}`"
-          >{{ item.badgeText }}</span>
-        </template>
-      </UiItemCard>
+    <!-- 列表区（虚拟滚动） -->
+    <UiVirtualGrid
+      v-else
+      id="eventsGridScroll"
+      :class="{ 'is-explore-grid': activeTab === 'explore' }"
+      :items="filteredList"
+      item-key="id"
+      :estimate-size="148"
+      :overscan="2"
+    >
+      <template #default="{ item }">
+        <UiItemCard
+          :class="`is-quality-${Number(item.quality) || 0}`"
+          :img="item.imgUrl"
+          :name="item.name"
+          :quality="item.quality"
+          @click="openDetail(item)"
+          @img-error="handleImgError"
+        >
+          <template #extra>
+            <span
+              v-if="item.badgeText"
+              class="event-quality-badge"
+              :class="`quality-badge-${item.quality}`"
+            >{{ item.badgeText }}</span>
+          </template>
+        </UiItemCard>
+      </template>
 
-      <UiEmptyState v-if="filteredList.length === 0" text="未找到符合条件的内容" />
-    </UiCardGrid>
+      <template #empty>
+        <UiEmptyState text="未找到符合条件的内容" />
+      </template>
+    </UiVirtualGrid>
 
     <UiBackToTop scroll-container="#eventsGridScroll" />
 
@@ -97,7 +107,7 @@
 
         <!-- 随机事件信息 -->
         <UiSection v-if="activeTab === 'random'" title="事件信息">
-          <UiInfoRow label="事件描述" :value="selectedItem.des || '（无描述）'" />
+          <UiInfoRow stacked label="事件描述" :value="selectedItem.des || '（无描述）'" />
           <UiInfoRow v-if="selectedItem.buttonText" label="交互按钮" :value="selectedItem.buttonText" />
           <UiInfoRow label="出现地图">
             <div v-if="visibleMapNames.length" class="event-map-tags">
@@ -112,7 +122,7 @@
 
         <!-- 探索区域信息 -->
         <UiSection v-else title="探索信息">
-          <UiInfoRow label="区域描述" :value="selectedItem.des || '（无描述）'" />
+          <UiInfoRow stacked label="区域描述" :value="selectedItem.des || '（无描述）'" />
           <UiInfoRow label="所属地图" :value="selectedItem.mapName || '未知'" />
           <UiInfoRow label="探索等级" :value="`Lv.${selectedItem.level}`" />
           <UiInfoRow label="耗时" :value="`${selectedItem.timeMinute} 分钟`" />
@@ -169,7 +179,6 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   UiBackToTop,
-  UiCardGrid,
   UiEmptyState,
   UiFilterPill,
   UiFilterRow,
@@ -187,7 +196,7 @@ import { getImageUrl } from '../utils/env'
 import { isBlacklisted } from '../config/blacklist.js'
 import { isHiddenRegionEvent, visibleEventMapNames } from '../utils/eventData.js'
 import { getRarityName } from '../utils/gameMappings'
-import { useLazyList } from '../composables/useLazyList'
+import UiVirtualGrid from '../components/ui/UiVirtualGrid.vue'
 import CommentsPanel from '../components/CommentsPanel.vue'
 import { buildPageKey, COMMENT_PAGE_PREFIX } from '../utils/commentApi.js'
 
@@ -338,8 +347,6 @@ const filteredList = computed(() => {
   })
 })
 const listCount = computed(() => filteredList.value.length)
-
-const { displayedItems: displayedList } = useLazyList(filteredList, 60, '#eventsGridScroll')
 
 const selectTab = (key) => {
   activeTab.value = key

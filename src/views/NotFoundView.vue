@@ -106,14 +106,14 @@ const shortcutList = [
 ]
 
 const goHome = () => {
-  router.push('/items')
+  router.push('/')
 }
 
 const goBack = () => {
   if (window.history.length > 1) {
     router.back()
   } else {
-    router.push('/items')
+    router.push('/')
   }
 }
 
@@ -127,7 +127,7 @@ const navigateTo = (path) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: calc(100vh - var(--header-height, 60px) - 60px);
+  min-height: 100%;
   padding: 36px 16px;
   box-sizing: border-box;
 }
@@ -136,6 +136,7 @@ const navigateTo = (path) => {
   width: 100%;
   max-width: 640px;
   padding: 42px 36px 36px;
+  border-radius: 10px;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -146,6 +147,11 @@ const navigateTo = (path) => {
   background: var(--paper-soft, #f4ede0);
   border: 1px solid var(--border-color, #8f7351);
   box-shadow: 0 10px 30px rgba(43, 31, 21, 0.22), inset 0 0 24px rgba(135, 107, 72, 0.12);
+}
+
+.dark-mode .not-found-card,
+.dark-theme .not-found-card {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 0 24px rgba(0, 0, 0, 0.22);
 }
 
 .not-found-header {
@@ -188,6 +194,16 @@ const navigateTo = (path) => {
   filter: drop-shadow(0 1px 2px rgba(43, 31, 21, 0.2));
 }
 
+.dark-mode .not-found-emblem,
+.dark-theme .not-found-emblem {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.dark-mode .not-found-emblem-icon,
+.dark-theme .not-found-emblem-icon {
+  filter: brightness(1.35) contrast(0.95) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
 /* 古典衬线体 404 */
 .not-found-code {
   font-size: 64px;
@@ -200,7 +216,8 @@ const navigateTo = (path) => {
   user-select: none;
 }
 
-.dark-mode .not-found-code {
+.dark-mode .not-found-code,
+.dark-theme .not-found-code {
   color: #dfceb3;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
 }
@@ -264,7 +281,8 @@ const navigateTo = (path) => {
   letter-spacing: 2px;
 }
 
-.dark-mode .not-found-title {
+.dark-mode .not-found-title,
+.dark-theme .not-found-title {
   color: #dfceb3;
 }
 
@@ -276,7 +294,8 @@ const navigateTo = (path) => {
   letter-spacing: 0.3px;
 }
 
-.dark-mode .not-found-desc {
+.dark-mode .not-found-desc,
+.dark-theme .not-found-desc {
   color: #bba282;
 }
 
@@ -339,14 +358,14 @@ const navigateTo = (path) => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 10px;
+  padding: 7px 10px;
   font-size: 12px;
   font-weight: 600;
   font-family: var(--font-ui);
   color: var(--text-main, #3e2a14);
   background: var(--paper-solid, #ebe0cd);
   border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.35));
-  border-radius: 4px;
+  border-radius: 8px;
   cursor: pointer;
   transition: all 0.16s ease;
   white-space: nowrap;
@@ -361,13 +380,15 @@ const navigateTo = (path) => {
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
 }
 
-.dark-mode .shortcut-badge {
+.dark-mode .shortcut-badge,
+.dark-theme .shortcut-badge {
   background: rgba(45, 33, 23, 0.8);
   color: #dfceb3;
   border-color: rgba(143, 115, 81, 0.32);
 }
 
-.dark-mode .shortcut-badge:hover {
+.dark-mode .shortcut-badge:hover,
+.dark-theme .shortcut-badge:hover {
   background: rgba(65, 48, 33, 0.95);
   border-color: var(--accent-bright, #7a9a99);
   color: #fff;
@@ -397,19 +418,16 @@ const navigateTo = (path) => {
     display: none;
   }
   .shortcuts-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
   .shortcut-badge {
-    padding: 5px 4px;
-    font-size: 11.5px;
+    padding: 7px 10px;
+    font-size: 12px;
   }
 }
 
 @media (max-width: 400px) {
-  .shortcuts-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .not-found-actions {
     flex-direction: column;
     width: 100%;

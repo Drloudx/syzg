@@ -24,7 +24,7 @@ test('驻足聆听 / 偶遇事件隐藏已收集筛选并支持双池切换，�
   page.on('pageerror', err => errors.push(err.message))
 
   // 1. 驻足聆听 / 偶遇事件分支：不显示「状态：/已收集」，改为「事件：全部 / 驻足聆听 / 偶遇事件」切换
-  await page.goto('/#/misc?tab=hidden&type=encounter')
+  await page.goto('/#/hidden?type=encounter')
   await dismissGlobalModals(page)
   await expect(page.locator('.hidden-list-row').first()).toBeVisible({ timeout: 20_000 })
 
@@ -44,14 +44,14 @@ test('驻足聆听 / 偶遇事件隐藏已收集筛选并支持双池切换，�
   await expect(filterPanel).toContainText('共有 31 个点位')
 
   // 2. 被隐藏的物品分支：仍保留「状态：全部 / 已收集 / 未收集」与收集开关
-  await page.goto('/#/misc?tab=hidden&type=hidden')
+  await page.goto('/#/hidden?type=hidden')
   await dismissGlobalModals(page)
   await expect(filterPanel).toContainText('状态：')
   await expect(filterPanel).toContainText('已收集')
   await expect(page.locator('.hidden-list-row .ui-collection-toggle').first()).toBeVisible({ timeout: 15_000 })
 
   // 3. 魔物蛋巢分支：仅收录地图野外蛋巢，无已收集状态栏，支持稀有蛋概率展示
-  await page.goto('/#/misc?tab=hidden&type=nest')
+  await page.goto('/#/hidden?type=nest')
   await dismissGlobalModals(page)
   await expect(page.locator('.hidden-list-row').first()).toBeVisible({ timeout: 20_000 })
   await expect(filterPanel).not.toContainText('状态：')
@@ -63,7 +63,7 @@ test('驻足聆听 / 偶遇事件隐藏已收集筛选并支持双池切换，�
   await expect(page.locator('.hidden-list-row').first()).toContainText('概率 2%')
 
   // 4. 刷新机制分支：验证校准后的描述（不含副本蛋巢）
-  await page.goto('/#/misc?tab=hidden&type=rules')
+  await page.goto('/#/hidden?type=rules')
   await dismissGlobalModals(page)
   const rulesContainer = page.locator('.hidden-rules-container')
   await expect(rulesContainer).toBeVisible({ timeout: 15_000 })

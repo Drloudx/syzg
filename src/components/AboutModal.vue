@@ -1,5 +1,5 @@
 <script setup>
-import { UiModal, UiButton, UiTag } from './ui/index.js'
+import { UiModal } from './ui/index.js'
 import { getImageUrl } from '../utils/env.js'
 
 defineProps({
@@ -39,24 +39,11 @@ const close = () => {
       </div>
     </div>
 
-    <div class="credits-section paper-panel-solid">
+    <div class="credits-section">
       <div class="credits-title">—— 感谢名单 ——</div>
       <div class="credits-list">
         <div class="credit-item">
-          <span class="credit-name">测试1</span>
-          <span class="credit-desc">测试111</span>
-        </div>
-        <div class="credit-item">
-          <span class="credit-name">测试2</span>
-          <span class="credit-desc">测试222</span>
-        </div>
-        <div class="credit-item">
-          <span class="credit-name">测试3</span>
-          <span class="credit-desc">测试333</span>
-        </div>
-        <div class="credit-item">
-          <span class="credit-name">测试4</span>
-          <span class="credit-desc">测试444</span>
+          <span class="credit-name">海莹</span>
         </div>
         <div class="credit-item">
           <span class="credit-name">所有反馈问题的玩家</span>
@@ -64,10 +51,6 @@ const close = () => {
         </div>
       </div>
     </div>
-
-    <template #footer>
-      <UiButton variant="primary" @click="close">关闭</UiButton>
-    </template>
   </UiModal>
 </template>
 
@@ -79,12 +62,13 @@ const close = () => {
   margin-bottom: 18px;
 }
 .about-logo {
-  width: 64px;
-  height: 64px;
-  border-radius: 8px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
   margin-bottom: 10px;
   border: 2px solid var(--border-color, #8f7351);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 12px rgba(43, 31, 21, 0.22);
 }
 .author-name {
   margin: 0 0 10px 0;
@@ -135,10 +119,14 @@ const close = () => {
 .social-item:hover {
   text-decoration: none;
   filter: brightness(1.05);
+  transform: translateY(-1px);
 }
 
 .credits-section {
-  padding: 14px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--card-comment-bg, var(--paper-soft));
+  border: 1px solid var(--border-soft);
 }
 .credits-title {
   font-size: 13px;

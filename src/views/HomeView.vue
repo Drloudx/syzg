@@ -156,9 +156,10 @@
               </svg>
             </span>
             <span class="notice-feedback-text">
-              发现数据错误或有优化建议？前往交流群
-              <span class="notice-feedback-qq">963318625</span>
-              反馈
+              数据纠错或优化建议？前往交流群
+              <span class="notice-feedback-tail">
+                <span class="notice-feedback-qq">963318625</span> 反馈
+              </span>
             </span>
             <span class="notice-feedback-arrow" aria-hidden="true">&gt;</span>
           </a>
@@ -1788,6 +1789,10 @@ onBeforeUnmount(() => {
   color: #8f4d14;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.notice-feedback-tail {
+  white-space: nowrap;
 }
 
 .notice-feedback-arrow {

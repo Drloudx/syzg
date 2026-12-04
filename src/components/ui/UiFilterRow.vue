@@ -1,6 +1,6 @@
 <template>
   <div class="ui-filter-row" :class="{ 'has-right': $slots.right }">
-    <span v-if="label" class="ui-filter-row__label">{{ label }}</span>
+    <span v-if="displayLabel" class="ui-filter-row__label">{{ displayLabel }}</span>
     <div class="ui-filter-row__options">
       <slot />
     </div>
@@ -11,13 +11,16 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
+
 /**
  * UiFilterRow —— 筛选行（标签 + 选项容器 + 右侧附加区域）
  * 选项请放入 UiFilterPill，右侧可放置计数/操作按钮
  */
-defineProps({
+const props = defineProps({
   label: { type: String, default: '' }
 })
+const displayLabel = computed(() => String(props.label || '').replace(/[：:]\s*$/, ''))
 </script>
 
 <style scoped>
@@ -30,16 +33,17 @@ defineProps({
   width: 100%;
 }
 .ui-filter-row__label {
-  color: var(--text-muted, #6b5134);
-  font-weight: 700;
+  color: var(--text-faint, #8a6d4d);
+  font-size: 12.5px;
+  font-weight: 600;
   white-space: nowrap;
-  width: 60px;
-  min-width: 60px;
+  width: 52px;
+  min-width: 52px;
   flex-shrink: 0;
   font-family: var(--font-ui);
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
   text-align: left;
-  line-height: 25px;
+  line-height: 26px;
 }
 .ui-filter-row__options {
   display: flex;
@@ -69,7 +73,7 @@ defineProps({
   }
 
   .ui-filter-row.has-right .ui-filter-row__options {
-    flex: 1 1 calc(100% - 68px);
+    flex: 1 1 calc(100% - 60px);
   }
 
   .ui-filter-row.has-right .ui-filter-row__right {

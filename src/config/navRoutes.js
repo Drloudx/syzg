@@ -31,9 +31,12 @@ export const NAV_ROUTES = [
   { name: '神匠之塔', path: '/tower', icon: '/ui/item_25002.webp' },
   { name: '活动副本', path: '/activity-dungeons', icon: '/ui/item_20035.webp' },
   { name: '活动汇总', path: '/activities', icon: '/images/Common_ItemIcon/item_20023.webp' },
+  { name: '挑战赛', path: '/pvp', icon: '/ui/arena_dan_6_s.webp' },
+  { name: '被隐藏的物品', path: '/hidden', icon: '/ui/item_29101.webp' },
   { name: '模拟招募', path: '/gacha', icon: '/ui/item_20004.webp' },
   { name: '抽卡分析', path: '/gacha/analysis', icon: '/ui/item_20004_analysis.webp' },
-  { name: '相关模拟', path: '/sims', icon: '/ui/colect_mon_072.webp' },
+  { name: '伤害计算', path: '/damage', icon: '/ui/item_411002.webp' },
+  { name: '魔物出战', path: '/monster-team', icon: '/ui/colect_mon_077.webp' },
   { name: '词条', path: '/glossary', icon: '/ui/buff_017.webp' },
   { name: '其他', path: '/misc', icon: '/ui/map_r_fb_12.webp' }
 ]
@@ -51,14 +54,16 @@ export const NAV_CATEGORY_DEFINITIONS = [
       '/daily',
       '/tower',
       '/activity-dungeons',
-      '/activities'
+      '/activities',
+      '/pvp',
+      '/hidden'
     ]
   },
   {
     key: 'tools',
     title: '实用工具',
     adminTitle: '实用工具',
-    paths: ['/gacha', '/gacha/analysis', '/sims', '/petseggs']
+    paths: ['/gacha', '/gacha/analysis', '/damage', '/petseggs', '/monster-team']
   },
   {
     key: 'misc',

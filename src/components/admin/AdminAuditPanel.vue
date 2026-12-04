@@ -36,8 +36,8 @@
           <tr>
             <th style="width: 150px">发生时间</th>
             <th style="width: 140px">操作执行者</th>
-            <th style="width: 120px">执行动作</th>
-            <th style="width: 110px">涉及目标</th>
+            <th style="width: 130px">执行动作</th>
+            <th style="width: 158px">涉及目标</th>
             <th>详细说明与上下文</th>
           </tr>
         </thead>
@@ -68,6 +68,8 @@
 
     <!-- 翻页控制栏（主流分页：[上一页] [1] ... [7] [8] [9] [10] [11] ... [28] [下一页] + 跳转） -->
     <div v-if="totalPages > 1 || entries.length" class="pagination-bar">
+      <span v-if="totalCount > 0" class="pagination-total">共 {{ totalCount.toLocaleString() }} 条</span>
+
       <button
         type="button"
         class="page-btn"
@@ -112,7 +114,7 @@
           @keydown.enter="handleJump"
         />
         <span>页</span>
-        <button type="button" class="page-jumper-btn" :disabled="loading" @click="handleJump">
+        <button type="button" class="page-jumper-btn" :disabled="loading || !jumpPageInput" @click="handleJump">
           确定
         </button>
       </div>
@@ -127,6 +129,7 @@
 import { computed, onMounted, ref } from 'vue'
 
 import { AdminApiError, fetchAdminAudit } from '../../utils/adminApi.js'
+import { buildAdminPaginationItems, useCompactPagination } from '../../composables/useAdminPagination.js'
 
 const entries = ref([])
 const loading = ref(false)
@@ -137,41 +140,13 @@ const currentPage = ref(1)
 const totalPages = ref(1)
 const totalCount = ref(0)
 const jumpPageInput = ref('')
+const isCompactPagination = useCompactPagination()
 
 const displayedPageItems = computed(() => {
-  return getPaginationItems(currentPage.value, totalPages.value, 2)
+  return buildAdminPaginationItems(currentPage.value, totalPages.value, {
+    compact: isCompactPagination.value
+  })
 })
-
-function getPaginationItems(current, total, delta = 2) {
-  if (total <= 1) return [1]
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1)
-  }
-
-  let left = current - delta
-  let right = current + delta
-
-  if (left <= 2) {
-    left = 2
-    right = 2 + delta * 2
-  }
-  if (right >= total - 1) {
-    right = total - 1
-    left = (total - 1) - delta * 2
-  }
-
-  left = Math.max(2, left)
-  right = Math.min(total - 1, right)
-
-  const items = [1]
-  if (left > 2) items.push('...')
-  for (let i = left; i <= right; i++) {
-    items.push(i)
-  }
-  if (right < total - 1) items.push('...')
-  items.push(total)
-  return items
-}
 
 /*
  * 操作名称映射。
@@ -491,6 +466,16 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  position: relative;
+}
+
+.pagination-total {
+  position: absolute;
+  left: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .page-btn {
@@ -664,17 +649,38 @@ onMounted(() => {
     align-items: flex-start;
     gap: 8px;
   }
+  .pagination-bar {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .pagination-total {
+    position: static;
+    width: 100%;
+    text-align: center;
+    order: -1;
+    margin-bottom: 2px;
+  }
   .page-jumper {
     display: none;
   }
   .page-btn {
-    padding: 4px 10px;
+    height: 28px;
+    padding: 4px 9px;
     font-size: 11.5px;
+    white-space: nowrap;
   }
   .page-number {
-    width: 28px;
-    height: 28px;
+    min-width: 26px;
+    width: auto;
+    height: 26px;
+    padding: 0 5px;
+    font-size: 11.5px;
+  }
+  .page-ellipsis {
+    width: 14px;
+    height: 26px;
     font-size: 12px;
+    letter-spacing: 0;
   }
 }
 </style>

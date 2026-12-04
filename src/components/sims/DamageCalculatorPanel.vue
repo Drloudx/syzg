@@ -2170,7 +2170,7 @@ function deleteSavedPreset(id) {
 function buildShareUrl(code) {
   if (typeof window === 'undefined') return code
   const base = `${window.location.origin}${window.location.pathname}`
-  return `${base}#/sims?tab=damage&c=${encodeURIComponent(code)}`
+  return `${base}#/damage?c=${encodeURIComponent(code)}`
 }
 
 async function copyTextSafe(text, noticeRef) {
@@ -2199,7 +2199,7 @@ async function copyShareUrl() {
   const url = buildShareUrl(code)
   if (typeof window !== 'undefined' && window.history?.replaceState) {
     try {
-      window.history.replaceState(null, '', `#/sims?tab=damage&c=${encodeURIComponent(code)}`)
+      window.history.replaceState(null, '', `#/damage?c=${encodeURIComponent(code)}`)
     } catch {
       // 忽略部分只读宿主
     }

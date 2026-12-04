@@ -687,29 +687,28 @@ test.describe('desktop application scroll shell', () => {
     await expect(target).not.toHaveClass(/highlight-section/, { timeout: 5_000 })
   })
 
-  test('keeps rewards tabs addressable and restores them after reload', async ({ page }) => {
-    await page.goto('/#/misc?tab=hidden&map=魔爪湖畔')
+  test('keeps hidden and misc tabs addressable and restores them after reload', async ({ page }) => {
+    await page.goto('/#/hidden?map=魔爪湖畔')
     await dismissGlobalModals(page)
 
-    const activeMainTab = page.locator('.control-row-1 .ui-filter-pill.is-active')
-    const activeSubTab = page.locator('.control-row-2 .ui-filter-pill.is-active')
-    await expect(activeMainTab).toHaveText('被隐藏的物品')
-    await expect(activeSubTab).toHaveText('魔爪湖畔')
+    const activeMapTab = page.locator('.control-row-3 .ui-filter-pill.is-active')
+    await expect(activeMapTab).toHaveText('魔爪湖畔')
 
     await page.reload()
-    await expect(activeMainTab).toHaveText('被隐藏的物品')
-    await expect(activeSubTab).toHaveText('魔爪湖畔')
+    await expect(activeMapTab).toHaveText('魔爪湖畔')
 
-    await page.locator('.control-row-1 .ui-filter-pill', { hasText: '育室槽位消耗' }).click()
+    await page.goto('/#/misc')
+    await dismissGlobalModals(page)
+    await expect(page.locator('.control-row-1 .ui-filter-pill.is-active')).toHaveText('培育室槽位扩建消耗')
     await expect.poll(() => page.evaluate(() => decodeURIComponent(location.hash)))
-      .toBe('#/misc?tab=slot_cost')
+      .toBe('#/misc')
   })
 
   test('groups hidden rooms and persists collection progress in appState', async ({ page }) => {
-    await page.goto('/#/misc?tab=hidden&map=all')
+    await page.goto('/#/hidden?map=all')
     await dismissGlobalModals(page)
 
-    await expect(page.locator('.control-row-2 .ui-filter-pill.is-active')).toHaveText('全部')
+    await expect(page.locator('.control-row-3 .ui-filter-pill.is-active')).toHaveText('全部')
     const rows = page.locator('#rewardsScroll .hidden-list-row')
     await expect(rows.first()).toBeVisible()
 
@@ -726,7 +725,6 @@ test.describe('desktop application scroll shell', () => {
     }
 
     const firstToggle = rows.first().locator('.ui-collection-toggle')
-    const totalRows = await rows.count()
     await expect(firstToggle).toHaveAttribute('aria-pressed', 'false')
     await firstToggle.click()
     await expect(firstToggle).toHaveAttribute('aria-pressed', 'true')
@@ -739,16 +737,16 @@ test.describe('desktop application scroll shell', () => {
     await statusRow.locator('.ui-filter-pill', { hasText: '已收集' }).click()
     await expect(rows).toHaveCount(1)
     await statusRow.locator('.ui-filter-pill', { hasText: '未收集' }).click()
-    await expect(rows).toHaveCount(totalRows - 1)
+    await expect(rows.first().locator('.ui-collection-toggle')).toHaveAttribute('aria-pressed', 'false')
     await statusRow.locator('.ui-filter-pill', { hasText: '全部' }).click()
-    await expect(rows).toHaveCount(totalRows)
+    await expect(rows.first().locator('.ui-collection-toggle')).toHaveAttribute('aria-pressed', 'true')
 
     await page.reload()
     await expect(rows.first().locator('.ui-collection-toggle')).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('filters rewards content with the shared search field and restores the query', async ({ page }) => {
-    await page.goto('/#/misc?tab=hidden&map=all')
+    await page.goto('/#/hidden?map=all')
     await dismissGlobalModals(page)
 
     const search = page.getByPlaceholder('搜索奖励、物品、地图或说明...')

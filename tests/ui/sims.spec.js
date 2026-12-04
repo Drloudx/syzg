@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/data/notice.json*', (route) => route.fulfill({ json: { notices: [] } }))
 })
 
-const ROUTE = '/sims?tab=monster-team'
+const ROUTE = '/monster-team'
 
 async function open(page) {
   await page.setViewportSize({ width: 1600, height: 1000 })

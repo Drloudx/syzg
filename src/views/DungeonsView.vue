@@ -122,7 +122,7 @@
             </span>
             <span v-else>无</span>
           </UiInfoRow>
-          <UiInfoRow v-if="selectedBattle.des" label="关卡描述" :value="selectedBattle.des" />
+          <UiInfoRow v-if="selectedBattle.des" stacked label="关卡描述" :value="selectedBattle.des" />
         </UiSection>
 
         <UiSection v-if="selectedBattle.routes?.length" title="随机房间路线">

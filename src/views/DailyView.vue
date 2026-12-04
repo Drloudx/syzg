@@ -237,7 +237,7 @@
               </template>
               <span v-if="!activeStage.condition.links.length">{{ activeStage.condition.text || '无条件' }}</span>
             </UiInfoRow>
-            <UiInfoRow v-if="activeStage.battleDes || activeStage.des" label="关卡描述" :value="activeStage.battleDes || activeStage.des" />
+            <UiInfoRow v-if="activeStage.battleDes || activeStage.des" stacked label="关卡描述" :value="activeStage.battleDes || activeStage.des" />
           </UiSection>
 
           <!-- ② 通关掉落（完全对齐关卡图鉴：使用 RewardPools，经验、银币均有专属图标与品质框） -->

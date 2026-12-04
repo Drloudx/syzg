@@ -177,9 +177,23 @@ const routes = [
      * 板块用 `?tab=` 寻址（`?tab=pvp` / `?tab=hidden` / `?tab=slot_cost`），
      * 可直达、可前进后退。
      */
+    path: '/pvp',
+    name: 'PvpView',
+    component: () => import('../views/PvpView.vue'),
+    meta: { title: '挑战赛' }
+  },
+  {
+    path: '/hidden',
+    name: 'HiddenItemsView',
+    component: () => import('../views/HiddenItemsView.vue'),
+    meta: { title: '被隐藏的物品' }
+  },
+  {
     path: '/misc',
     name: 'MiscView',
     component: () => import('../views/RewardsView.vue'),
+    props: { fixedCategory: 'slot_cost' },
+    meta: { title: '其他' },
     /*
      * 旧地址兼容：战斗规则页已经并进**词条百科**，`?tab=combat_rules` / `?tab=ph3`
      * 应当把人送到 `/glossary`。
@@ -205,6 +219,16 @@ const routes = [
         const query = { ...to.query }
         delete query.tab
         return { path: '/glossary', query }
+      }
+      if (tab === 'pvp') {
+        const query = { ...to.query }
+        delete query.tab
+        return { path: '/pvp', query }
+      }
+      if (tab === 'hidden' || String(to.query.id || '').startsWith('hidden-')) {
+        const query = { ...to.query }
+        delete query.tab
+        return { path: '/hidden', query }
       }
       return true
     }
@@ -326,12 +350,22 @@ const routes = [
   },
   {
     /**
-     * 配队模拟器：选 4 名角色，按队伍被动的属性/职业条件推荐魔物。
-     * 纯前端计算，数据来自 heroes.json / pets.json，不新增构建产物。
+     * 伤害计算器：按 1.7.15 八步公式计算技能伤害与木桩 DPS。
      */
-    path: '/sims',
-    name: 'sims',
-    component: () => import('../views/SimsView.vue')
+    path: '/damage',
+    name: 'damage',
+    component: () => import('../views/DamageView.vue'),
+    meta: { title: '伤害计算' }
+  },
+  {
+    /**
+     * 魔物出战模拟器：选 4 名角色，按队伍被动的属性/职业条件推荐魔物。
+     * 纯前端计算，数据来自 sims.json。
+     */
+    path: '/monster-team',
+    name: 'monster-team',
+    component: () => import('../views/SimsView.vue'),
+    meta: { title: '魔物出战' }
   },
   {
     /**
@@ -489,7 +523,8 @@ const DEFERRED_PREFETCH_PATHS = new Set([
   '/gacha',
   '/gacha/analysis',
   '/admin',
-  '/sims',
+  '/damage',
+  '/monster-team',
   '/relics',
   '/dungeons',
   '/404',
@@ -499,7 +534,8 @@ const DEFERRED_PREFETCH_PATHS = new Set([
 const NAV_INTENT_PREFETCH_PATHS = new Set([
   '/gacha',
   '/gacha/analysis',
-  '/sims',
+  '/damage',
+  '/monster-team',
   '/relics',
   '/dungeons'
 ])

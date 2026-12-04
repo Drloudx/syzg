@@ -8,10 +8,10 @@
       </template>
 
       <!-- 主分类（Row 1） -->
-      <div class="control-row-1">
+      <div class="control-row-1" v-if="!isFixedCategory || currentMainCat === 'slot_cost'">
         <UiFilterRow label="板块：">
           <UiFilterPill
-            v-for="cat in mainCategories"
+            v-for="cat in visibleMainCategories"
             :key="cat.id"
             :active="currentMainCat === cat.id"
             @click="currentMainCat = cat.id"
@@ -104,9 +104,67 @@
     <!-- 加载态 -->
     <UiEmptyState v-if="loading" type="loading" text="正在装配奖励数据..." />
 
+    <!-- 被隐藏的物品列表：虚拟化渲染，避免 165 条 / 664 张卡片一次性挂载导致顿挫 -->
+    <UiVirtualGrid
+      v-else-if="hasSectionData && currentMainCat === 'hidden' && currentHiddenType !== 'rules'"
+      ref="hiddenVirtualGrid"
+      id="rewardsScroll"
+      class="hidden-virtual-grid"
+      :items="groupedHiddenRewards"
+      :item-key="hiddenItemKey"
+      :estimate-size="220"
+      :overscan="2"
+    >
+      <template #default="{ item: group }">
+        <UiListRow
+          :id="`hidden-${hiddenItemKey(group)}`"
+          class="hidden-list-row"
+          :class="{ 'is-collected': !isNonCollectibleReward(group) && isHiddenCollected(group) }"
+        >
+          <div class="hidden-row-head">
+            <div class="hidden-row-title">{{ group.areaName }} - {{ group.roomName }}</div>
+            <UiCollectionToggle
+              v-if="!isNonCollectibleReward(group)"
+              :active="isHiddenCollected(group)"
+              @toggle="toggleHiddenCollected(group)"
+            />
+          </div>
+          <div class="hidden-row-info">
+            <span class="row-title">{{ group.collectName }}</span>
+            <span v-if="group.sourceLabel && group.sourceLabel !== '场景宝箱'" class="source-label">{{ group.sourceLabel }}</span>
+            <span v-if="group.collectTip" class="collect-tip">{{ group.collectTip }}</span>
+          </div>
+          <div class="items-flex">
+            <UiRewardCard
+              v-for="card in getHiddenRewardCards(group)"
+              :key="card.key"
+              :rule="card.rule"
+              @click="openItem(card.typeId)"
+            />
+            <span v-if="!getHiddenRewardCards(group).length" class="empty-reward-text">无物品奖励</span>
+          </div>
+          <!-- 点位预览图：独占一行，放在点位信息下方 -->
+          <img
+            v-if="group.prevImg"
+            :src="getImageUrl(group.prevImg)"
+            class="hidden-prev-img"
+            alt="点位预览"
+            loading="lazy"
+            decoding="async"
+            @click="openPrevImg(group.prevImg)"
+          />
+        </UiListRow>
+      </template>
+      <template #empty>
+        <UiEmptyState
+          :text="currentHiddenType === 'encounter' ? '当前筛选下暂无驻足聆听/偶遇事件数据' : (currentHiddenType === 'nest' ? '当前筛选下暂无魔物蛋巢数据' : '当前筛选下暂无隐藏点位数据')"
+        />
+      </template>
+    </UiVirtualGrid>
+
     <!-- 主内容区 -->
     <div
-      v-else-if="pvpRewards"
+      v-else-if="hasSectionData"
       class="rewards-content"
       :class="{
         'paper-panel': currentMainCat === 'pvp' || (currentMainCat === 'hidden' && currentHiddenType === 'rules'),
@@ -382,68 +440,6 @@
           </UiSection>
         </div>
         <UiEmptyState v-else-if="currentHiddenType === 'rules'" text="未找到匹配的刷新机制说明" />
-
-        <!-- 点位列表 -->
-        <div v-else class="reward-list-container">
-          <UiListRow
-            v-for="group in groupedHiddenRewards"
-            :key="group.id || group.roomId"
-            :id="`hidden-${group.id || group.roomId}`"
-            class="hidden-list-row"
-            :class="{ 'is-collected': !isNonCollectibleReward(group) && isHiddenCollected(group) }"
-          >
-            <div class="hidden-row-head">
-              <div class="hidden-row-title">{{ group.areaName }} - {{ group.roomName }}</div>
-              <UiCollectionToggle
-                v-if="!isNonCollectibleReward(group)"
-                :active="isHiddenCollected(group)"
-                @toggle="toggleHiddenCollected(group)"
-              />
-            </div>
-            <div class="hidden-row-info">
-              <span class="row-title">{{ group.collectName }}</span>
-              <span v-if="group.sourceLabel && group.sourceLabel !== '场景宝箱'" class="source-label">{{ group.sourceLabel }}</span>
-              <span v-if="group.collectTip" class="collect-tip">{{ group.collectTip }}</span>
-            </div>
-            <div class="items-flex">
-              <template v-for="(grp, gIdx) in group.rewardItems" :key="grp.typeId || gIdx">
-                <UiRewardCard
-                  v-for="rule in grp.rules"
-                  :key="rule.typeId"
-                  :rule="{
-                    targetName: (getCachedItem(rule.typeId) || {}).name || rule.typeId,
-                    targetImg: getIcon(rule.typeId),
-                    targetQuality: (getCachedItem(rule.typeId) || {}).quality || 1,
-                    min: rule.min !== undefined ? rule.min : (rule.num !== undefined ? rule.num : undefined),
-                    max: rule.max !== undefined ? rule.max : (rule.num !== undefined ? rule.num : undefined),
-                    num: rule.num,
-                    actualProb: grp.kind === 'random' && rule.actualProb < 1 ? rule.actualProb : undefined,
-                    probText: grp.kind === 'random' && rule.actualProb < 1
-                      ? (grp.rules.length > 1 ? `随机其一 (${Math.round(rule.actualProb * 100)}%)` : `概率 ${Math.round(rule.actualProb * 100)}%`)
-                      : undefined,
-                    typeId: rule.typeId
-                  }"
-                  @click="openItem(rule.typeId)"
-                />
-              </template>
-              <span v-if="!group.rewardItems || !group.rewardItems.length" class="empty-reward-text">无物品奖励</span>
-            </div>
-            <!-- 点位预览图：独占一行，放在点位信息下方 -->
-            <img
-              v-if="group.prevImg"
-              :src="getImageUrl(group.prevImg)"
-              class="hidden-prev-img"
-              alt="点位预览"
-              loading="lazy"
-              @click="openPrevImg(group.prevImg)"
-            />
-          </UiListRow>
-
-          <UiEmptyState
-            v-if="!groupedHiddenRewards.length"
-            :text="currentHiddenType === 'encounter' ? '当前筛选下暂无驻足聆听/偶遇事件数据' : (currentHiddenType === 'nest' ? '当前筛选下暂无魔物蛋巢数据' : '当前筛选下暂无隐藏点位数据')"
-          />
-        </div>
       </template>
 
       <!-- 育室槽位消耗 -->
@@ -454,10 +450,10 @@
             旧文案曾误写「金币扩建」，部分用户可能仍按「金币」搜索。
           -->
           <UiListRow
-            v-if="slotCosts && matchesRewardQuery(slotCosts, '培育室 槽位 扩张 银币 氪金 金币 冒险等级')"
+            v-if="slotCosts && matchesRewardQuery(slotCosts, '培育室 槽位 扩建 扩张 消耗 费用 银币 氪金 金币 冒险等级')"
             class="slot-cost-row"
           >
-            <div class="slot-cost-title">培育室槽位扩张费用</div>
+            <div class="slot-cost-title">培育室槽位扩建消耗</div>
 
             <div class="slot-costs-grid-layout">
               <!-- 银币扩建 -->
@@ -531,6 +527,7 @@ import {
   UiFilterPanel, UiSearchInput,
   UiBackToTop
 } from '../components/ui/index.js'
+import UiVirtualGrid from '../components/ui/UiVirtualGrid.vue'
 import { fetchWithFallback } from '../utils/request.js'
 import { getCachedItem, fetchItemListData } from '../utils/itemParser'
 import { getImageUrl } from '../utils/env'
@@ -538,6 +535,11 @@ import { isBlacklisted } from '../config/blacklist.js'
 import { REWARD_MODE_INFO } from '../utils/gameMappings'
 import { resolveScrollTarget } from '../utils/scrollTarget.js'
 import { useAppStateStore } from '../stores/appState.js'
+
+const props = defineProps({
+  fixedCategory: { type: String, default: '' }
+})
+const isFixedCategory = computed(() => Boolean(props.fixedCategory))
 
 const route = useRoute()
 const router = useRouter()
@@ -548,25 +550,25 @@ const pvpRewards = ref(null)
 const mainCategories = [
   { id: 'pvp', name: '挑战赛' },
   { id: 'hidden', name: '被隐藏的物品' },
-  { id: 'slot_cost', name: '育室槽位消耗' }
+  { id: 'slot_cost', name: '培育室槽位扩建消耗' }
 ]
+const visibleMainCategories = computed(() => (
+  props.fixedCategory === 'slot_cost'
+    ? [{ id: 'slot_cost', name: '培育室槽位扩建消耗' }]
+    : mainCategories
+))
 const resolveMainCategory = value => {
-  /*
-   * 旧地址 `?tab=combat_rules` / `?tab=ph3` 的跳转**不在这里做**了。
-   *
-   * 这里原本有一句 `router.replace('/glossary')` —— 但这是个"解析函数"里的副作用，
-   * 而组件 `onMounted` 的 `syncTabsToRoute()` 随后又会 `router.replace({query})`，
-   * **把它覆盖掉**：实测用户点旧链接会停在
-   * `/#/misc?tab=pvp&sub=exchange&season=s1`，根本没到词条百科。
-   *
-   * 现在改由 `src/router/index.js` 里 `/misc` 的 `beforeEnter` 处理
-   * （在组件挂载前完成，谁也覆盖不了，而且会保留 `?q=` 搜索词）。
-   * 这里的 fallback 只是"万一守卫没拦住"时的兜底，不再产生任何跳转。
-   */
+  if (props.fixedCategory) return props.fixedCategory
   if (value === 'combat_rules' || value === 'ph3') return 'pvp'
   return mainCategories.some(cat => cat.id === value) ? value : 'pvp'
 }
 const currentMainCat = ref(resolveMainCategory(route.query.tab))
+const hasSectionData = computed(() => {
+  if (currentMainCat.value === 'pvp') return Boolean(pvpRewards.value)
+  if (currentMainCat.value === 'hidden') return true
+  if (currentMainCat.value === 'slot_cost') return true
+  return Boolean(pvpRewards.value)
+})
 
 const pvpSubCategories = [
   { id: 'exchange', name: '兑换奖励' },
@@ -664,15 +666,56 @@ const hiddenRulesSearchData = {
   content: '一次性收集 collectOnce 每日 04:00 重置 crossDay CrossDayHour 子区域分池轮换 caijiSeed lt_pool oy_pool WeatherEffect 昼夜周期 随机轮换 候选房间 冷却 魔物蛋巢 野外 体力 collect_white 魔物蛋 稀有蛋'
 }
 
+const hiddenVirtualGrid = ref(null)
+const hiddenItemKey = group => group.id || group.roomId
+
 const hiddenProgressId = group => {
   const relationId = [group.roomId, group.collectId, group.rewardId].filter(Boolean).join('|')
   return relationId || group.id || group.roomId
 }
 
-const isHiddenCollected = group => {
-  const collectedIds = appStateStore.collectedHiddenRewardIds
-  return Array.isArray(collectedIds) && collectedIds.includes(hiddenProgressId(group))
-}
+const collectedHiddenIdSet = computed(() => new Set(
+  Array.isArray(appStateStore.collectedHiddenRewardIds) ? appStateStore.collectedHiddenRewardIds : []
+))
+
+const isHiddenCollected = group => collectedHiddenIdSet.value.has(hiddenProgressId(group))
+
+const hiddenRewardCardsMap = computed(() => {
+  trackItemData()
+  const map = new Map()
+  for (const group of hiddenRewardsData.value) {
+    const cards = []
+    for (const [gIdx, grp] of (group.rewardItems || []).entries()) {
+      for (const [rIdx, rule] of (grp.rules || []).entries()) {
+        const cached = getCachedItem(rule.typeId) || {}
+        const min = rule.min !== undefined ? rule.min : (rule.num !== undefined ? rule.num : undefined)
+        const max = rule.max !== undefined ? rule.max : (rule.num !== undefined ? rule.num : undefined)
+        const hasProb = grp.kind === 'random' && rule.actualProb < 1
+        cards.push({
+          key: `${grp.typeId || gIdx}-${rIdx}-${rule.typeId}`,
+          typeId: rule.typeId,
+          rule: {
+            targetName: cached.name || rule.typeId,
+            targetImg: getIcon(rule.typeId),
+            targetQuality: cached.quality || 1,
+            min,
+            max,
+            num: rule.num,
+            actualProb: hasProb ? rule.actualProb : undefined,
+            probText: hasProb
+              ? (grp.rules.length > 1 ? `随机其一 (${Math.round(rule.actualProb * 100)}%)` : `概率 ${Math.round(rule.actualProb * 100)}%`)
+              : undefined,
+            typeId: rule.typeId
+          }
+        })
+      }
+    }
+    map.set(hiddenItemKey(group), cards)
+  }
+  return map
+})
+
+const getHiddenRewardCards = group => hiddenRewardCardsMap.value.get(hiddenItemKey(group)) || []
 
 const toggleHiddenCollected = group => {
   appStateStore.toggleHiddenRewardCollected(hiddenProgressId(group))
@@ -808,7 +851,12 @@ const applyTabsFromRoute = () => {
 const syncTabsToRoute = async () => {
   if (!routeTabsReady.value) return
 
-  const query = { ...route.query, tab: currentMainCat.value }
+  const query = { ...route.query }
+  if (isFixedCategory.value) {
+    delete query.tab
+  } else {
+    query.tab = currentMainCat.value
+  }
   delete query.sub
   delete query.season
   delete query.type
@@ -846,16 +894,30 @@ const syncTabsToRoute = async () => {
 }
 
 onMounted(async () => {
-  // 挑战赛与隐藏点位两张小表互相独立：并行取，不要串成一条等待链。
-  const [pvpRes, hiddenRes] = await Promise.all([
-    fetchWithFallback('data/parsed/parsed-pvp.json').catch(e => {
-      console.error('Failed to load parsed/parsed-pvp.json', e)
-      return null
-    }),
-    fetchWithFallback('data/parsed/parsed-hidden.json').catch(e => {
-      console.error('Failed to load parsed-hidden.json', e)
-      return null
-    })
+  const fixed = props.fixedCategory
+  const needPvp = !fixed || fixed === 'pvp'
+  const needHidden = !fixed || fixed === 'hidden'
+  const needSlotCost = !fixed || fixed === 'slot_cost'
+
+  const [pvpRes, hiddenRes, slotCostRes] = await Promise.all([
+    needPvp
+      ? fetchWithFallback('data/parsed/parsed-pvp.json').catch(e => {
+        console.error('Failed to load parsed/parsed-pvp.json', e)
+        return null
+      })
+      : Promise.resolve(null),
+    needHidden
+      ? fetchWithFallback('data/parsed/parsed-hidden.json').catch(e => {
+        console.error('Failed to load parsed-hidden.json', e)
+        return null
+      })
+      : Promise.resolve(null),
+    needSlotCost
+      ? fetchWithFallback('data/parsed/petSetting.json').catch(e => {
+        console.error('Failed to load petSetting for slotCosts', e)
+        return null
+      })
+      : Promise.resolve(null)
   ])
 
   if (pvpRes) {
@@ -875,11 +937,8 @@ onMounted(async () => {
     }
   }
 
-  // 育室槽位只消费 petSetting：取 3KB 的小表透传，不再为一项配置加载整张魔物图鉴表。
-  try {
-    slotCosts.value = await fetchWithFallback('data/parsed/petSetting.json')
-  } catch (e) {
-    console.error('Failed to load petSetting for slotCosts', e)
+  if (slotCostRes) {
+    slotCosts.value = slotCostRes
   }
 
   applyTabsFromRoute()
@@ -947,7 +1006,7 @@ const scrollToTarget = async () => {
 
   let targetId = ''
   if (String(id).startsWith('hidden-')) {
-    currentMainCat.value = 'hidden'
+    if (!isFixedCategory.value) currentMainCat.value = 'hidden'
     currentHiddenStatus.value = 'all'
     if (currentHiddenType.value === 'rules') {
       currentHiddenType.value = 'all'
@@ -967,7 +1026,7 @@ const scrollToTarget = async () => {
       currentEncounterKind.value = 'all'
     }
   } else {
-    currentMainCat.value = 'pvp'
+    if (!isFixedCategory.value) currentMainCat.value = 'pvp'
     if (String(id).startsWith('pvpExchange')) {
       currentSubCat.value = 'exchange'
       targetId = `pvpExchange-${id}`
@@ -986,6 +1045,19 @@ const scrollToTarget = async () => {
 
   await nextTick()
   if (!targetId) return
+
+  if (String(id).startsWith('hidden-')) {
+    await nextTick()
+    const rawKey = String(id).replace('hidden-', '')
+    const targetIndex = groupedHiddenRewards.value.findIndex(
+      h => `hidden-${hiddenItemKey(h)}` === targetId || h.id === rawKey || h.roomId === rawKey
+    )
+    if (targetIndex >= 0 && hiddenVirtualGrid.value?.scrollToItem) {
+      await hiddenVirtualGrid.value.scrollToItem(targetIndex, { align: 'center' })
+      await nextTick()
+    }
+  }
+
   const el = document.getElementById(targetId)
   if (!el || !await waitForRenderableTarget(el)) return
 
@@ -1007,7 +1079,7 @@ const scrollToTarget = async () => {
 }
 
 watch(() => route.query.id, () => {
-  if (pvpRewards.value) {
+  if (!loading.value) {
     setTimeout(scrollToTarget, 100)
   }
 })
@@ -1178,9 +1250,33 @@ const closePrevImg = () => {
   }
 }
 
-.rewards-content.is-rank-tab .reward-list-container {
+.rewards-content.is-rank-tab .hidden-virtual-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.hidden-virtual-grid :deep(.ui-card-grid) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-content: start;
+  padding-bottom: 8px;
+}
+
+.reward-list-container {
   gap: 0;
   padding-bottom: 0;
+}
+
+.hidden-virtual-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.hidden-virtual-grid :deep(.ui-card-grid) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-content: start;
+  padding-bottom: 8px;
 }
 
 .reward-list-container {

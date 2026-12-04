@@ -26,8 +26,8 @@
           </div>
           <div class="stat-info">
             <span class="stat-label">今日评论</span>
-            <span class="stat-value">{{ Number(stats.comments.today).toLocaleString() }}</span>
-            <span class="stat-sub">累计 {{ stats.comments.total }} · 回复 {{ stats.comments.replies }}</span>
+            <span class="stat-value">{{ Number(stats.comments.today || 0).toLocaleString() }}</span>
+            <span class="stat-sub">累计 {{ Number(stats.comments.total || 0).toLocaleString() }} · 回复 {{ Number(stats.comments.replies || 0).toLocaleString() }}</span>
           </div>
           <span class="stat-card-arrow">↗</span>
         </RouterLink>
@@ -46,7 +46,7 @@
           </div>
           <div class="stat-info">
             <span class="stat-label">待审核</span>
-            <span class="stat-value" :class="{ 'stat-value--alert': stats.comments.pending > 0 }">{{ stats.comments.pending }}</span>
+            <span class="stat-value" :class="{ 'stat-value--alert': stats.comments.pending > 0 }">{{ Number(stats.comments.pending || 0).toLocaleString() }}</span>
             <span class="stat-sub">
               <template v-if="stats.comments.pending > 0">
                 <span class="stat-link-text stat-link-text--alert">前往审核处理 →</span>
@@ -66,11 +66,8 @@
           </div>
           <div class="stat-info">
             <span class="stat-label">注册用户</span>
-            <span class="stat-value">{{ Number(stats.users.active).toLocaleString() }}</span>
-            <span class="stat-sub">
-              今日 +{{ stats.users.today }} · 累计 {{ stats.users.total }}
-              <template v-if="stats.users.banned"> · 停用 {{ stats.users.banned }}</template>
-            </span>
+            <span class="stat-value">{{ Number(stats.users.active || 0).toLocaleString() }}</span>
+            <span class="stat-sub">今日 +{{ Number(stats.users.today || 0).toLocaleString() }} · 累计 {{ Number(stats.users.total || 0).toLocaleString() }}<template v-if="stats.users.banned"> · 停用 {{ Number(stats.users.banned).toLocaleString() }}</template></span>
           </div>
           <span class="stat-card-arrow">↗</span>
         </RouterLink>
@@ -84,7 +81,7 @@
           </div>
           <div class="stat-info">
             <span class="stat-label">活跃会话</span>
-            <span class="stat-value">{{ stats.sessions.active }}</span>
+            <span class="stat-value">{{ Number(stats.sessions.active || 0).toLocaleString() }}</span>
             <span class="stat-sub">有效管理员与前台会话</span>
           </div>
         </div>

@@ -34,14 +34,21 @@
     <!-- 词条百科主体内容 -->
     <UiEmptyState v-if="loading" type="loading" text="正在加载游戏机制与状态词条..." />
     <UiEmptyState v-else-if="error" type="error" :text="error" @retry="loadData" />
-    <UiCardGrid v-else id="glossaryScroll" class="glossary-content paper-panel" :content-style="{ gridTemplateColumns: 'minmax(0, 1fr)' }">
-      <div v-if="displayedEntries.length" class="glossary-grid">
-        <article v-for="entry in displayedEntries" :key="entry.id || entry.name"
-          class="glossary-card" :class="{ 'is-target': openedId === (entry.id || entry.name) }">
+    <UiVirtualGrid
+      v-else
+      id="glossaryScroll"
+      class="glossary-content paper-panel"
+      :items="filteredEntries"
+      :item-key="entryKey"
+      :estimate-size="152"
+      :overscan="2"
+    >
+      <template #default="{ item: entry }">
+        <article class="glossary-card" :class="{ 'is-target': openedId === entryKey(entry) }">
           <button type="button" class="glossary-card__button"
             :aria-label="`查看 ${entry.name} 的百科详情`"
             @click="openEntry(entry)">
-            
+
             <!-- 图标或首字徽章 -->
             <img v-if="entry.icon" class="glossary-card__icon" :src="getImageUrl(entry.icon)" :alt="entry.name"
               loading="lazy" decoding="async" width="38" height="38" @error="handleImageFallback" />
@@ -69,15 +76,18 @@
               </div>
 
               <!-- 来源概览提示 -->
-              <div v-if="hasSources(entry)" class="glossary-card__source-hint">
-                <span class="source-hint-badge">{{ sourceSummaryText(entry) }}</span>
+              <div v-if="sourceSummaryMap.get(entryKey(entry))" class="glossary-card__source-hint">
+                <span class="source-hint-badge">{{ sourceSummaryMap.get(entryKey(entry)) }}</span>
               </div>
             </span>
           </button>
         </article>
-      </div>
-      <UiEmptyState v-else text="没有找到符合条件的词条，换个关键词试试" />
-    </UiCardGrid>
+      </template>
+
+      <template #empty>
+        <UiEmptyState text="没有找到符合条件的词条，换个关键词试试" />
+      </template>
+    </UiVirtualGrid>
     <UiBackToTop scroll-container="#glossaryScroll" />
 
     <!-- 词条百科详情弹窗 -->
@@ -317,9 +327,9 @@ import { fetchWithFallback } from '../utils/request.js'
 import { getImageUrl, handleImageFallback } from '../utils/env.js'
 import { facetCountsForGroup, GLOSSARY_SECTIONS } from '../utils/glossaryData.js'
 import { resolveScrollTarget } from '../utils/scrollTarget.js'
-import { useLazyList } from '../composables/useLazyList.js'
+import UiVirtualGrid from '../components/ui/UiVirtualGrid.vue'
 import {
-  UiTabs, UiFilterPanel, UiSearchInput, UiFilterRow, UiFilterPill, UiCardGrid, UiTag,
+  UiTabs, UiFilterPanel, UiSearchInput, UiFilterRow, UiFilterPill, UiTag,
   UiButton, UiEmptyState, UiBackToTop, UiSection, UiInfoRow, UiModal
 } from '../components/ui/index.js'
 import { isBlacklisted } from '../config/blacklist.js'
@@ -618,9 +628,17 @@ const filteredEntries = computed(() => {
   })
 })
 
-const { displayedItems: displayedEntries } = useLazyList(filteredEntries, 60, '#glossaryScroll')
+const entryKey = entry => entry.id || entry.name
 
-// 来源摘要显示
+// 来源摘要显示（按词条缓存，避免虚拟列表滚动或渲染时重复跑黑名单统计）
+const sourceSummaryMap = computed(() => {
+  const map = new Map()
+  for (const entry of entries.value) {
+    const text = sourceSummaryText(entry)
+    if (text) map.set(entryKey(entry), text)
+  }
+  return map
+})
 function countEntrySources(entry) {
   const s = entry?.sources || {}
   const items = (s.items || []).filter(i => !isBlacklisted(i))
@@ -852,10 +870,13 @@ onMounted(() => {
 }
 
 /* 网格与卡片 */
-.glossary-grid {
-  display: grid;
+.glossary-content :deep(.ui-card-grid) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-content: start;
+}
+
+.glossary-content :deep(.ui-virtual-grid__row) {
   align-items: stretch;
 }
 
@@ -979,15 +1000,15 @@ img.glossary-card__icon {
 }
 
 .glossary-card__source-hint {
-  margin-top: 2px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-faint, rgba(143, 115, 81, 0.25));
   font-size: 12px;
+  line-height: 1.5;
 }
 .source-hint-badge {
-  display: inline-block;
-  padding: 1px 6px;
-  background: var(--paper-solid);
-  border-radius: 3px;
-  color: var(--text-muted);
+  display: block;
+  color: var(--text-faint, #8a6d4d);
 }
 
 /* 详情弹窗内部 */
@@ -1442,7 +1463,7 @@ img.detail-header__icon {
 }
 
 @media (max-width: 860px) {
-  .glossary-grid {
+  .glossary-content :deep(.ui-card-grid) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { NAV_ROUTES, getGroupedNavRoutes, navNameOf } from '../../src/config/navRoutes.js'
+import { buildGlobalPageEntries } from '../../src/composables/app/useGlobalSearch.js'
 import { buildItemRelations } from '../../src/utils/relationData.js'
 import {
   COMMENT_DRAFTS_KEY,
@@ -25,7 +26,10 @@ function createMemoryStorage() {
 }
 
 test('导航分组覆盖全部路由并保持原有分组结构', () => {
-  assert.equal(navNameOf('/sims'), '相关模拟')
+  assert.equal(navNameOf('/damage'), '伤害计算')
+  assert.equal(navNameOf('/monster-team'), '魔物出战')
+  assert.equal(navNameOf('/pvp'), '挑战赛')
+  assert.equal(navNameOf('/hidden'), '被隐藏的物品')
   assert.equal(navNameOf('/misc'), '其他')
 
   const groups = getGroupedNavRoutes()
@@ -36,6 +40,17 @@ test('导航分组覆盖全部路由并保持原有分组结构', () => {
   assert.deepEqual(
     groups.map(g => g.label),
     ['图鉴资料', '实用工具', '其他功能']
+  )
+  const encyclopediaGroup = groups.find(g => g.key === 'encyclopedia')
+  const encyclopediaPaths = encyclopediaGroup.items.map(i => i.path)
+  const actIdx = encyclopediaPaths.indexOf('/activities')
+  assert.ok(actIdx >= 0)
+  assert.equal(encyclopediaPaths[actIdx + 1], '/pvp')
+  assert.equal(encyclopediaPaths[actIdx + 2], '/hidden')
+  const toolsGroup = groups.find(g => g.key === 'tools')
+  assert.deepEqual(
+    toolsGroup.items.map(i => i.path),
+    ['/gacha', '/gacha/analysis', '/damage', '/petseggs', '/monster-team']
   )
   const groupedPaths = groups.flatMap(g => g.items.map(i => i.path))
   assert.equal(groupedPaths.length, NAV_ROUTES.length)
@@ -146,4 +161,27 @@ test('commentDrafts 支持按 pageKey 读写、清空与上限裁剪', () => {
   }
   const rawStore = JSON.parse(storage.getItem(COMMENT_DRAFTS_KEY))
   assert.equal(Object.keys(rawStore).length, MAX_COMMENT_DRAFT_PAGES)
+})
+
+test('全局搜索页面入口覆盖全站导航路由及培育室槽位等别名词', () => {
+  const pageEntries = buildGlobalPageEntries()
+  const byPath = new Set(pageEntries.map(e => e.targetPath))
+  for (const r of NAV_ROUTES) {
+    assert.ok(byPath.has(r.path), `全局搜索页面入口缺少路由 ${r.path}`)
+  }
+
+  const slotCost = pageEntries.find(e => e.id === 'page-slot-cost')
+  assert.ok(slotCost)
+  assert.equal(slotCost.name, '培育室槽位扩建消耗')
+  assert.equal(slotCost.targetPath, '/misc')
+  assert.ok(slotCost.keywords.includes('培育室') && slotCost.keywords.includes('槽位消耗') === false ? slotCost.keywords.includes('槽位') && slotCost.keywords.includes('消耗') : true)
+
+  const matchAll = q => {
+    const parts = q.trim().toLowerCase().split(/\s+/)
+    return pageEntries.filter(e => parts.every(p => e.keywords.includes(p)))
+  }
+  assert.ok(matchAll('培育室').some(e => e.targetPath === '/misc'))
+  assert.ok(matchAll('槽位 消耗').some(e => e.targetPath === '/misc'))
+  assert.ok(matchAll('dps').some(e => e.targetPath === '/damage'))
+  assert.ok(matchAll('pvp').some(e => e.targetPath === '/pvp'))
 })

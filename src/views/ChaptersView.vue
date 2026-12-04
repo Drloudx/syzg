@@ -188,7 +188,7 @@
           </UiInfoRow>
           <UiInfoRow v-if="difficulty.time > 0" label="限时" :value="formatDuration(difficulty.time)" />
           <UiInfoRow v-if="difficulty.unlock" label="解锁条件" :value="difficulty.unlock.text" />
-          <UiInfoRow v-if="stageDetail.des" label="关卡描述" :value="stageDetail.des" />
+          <UiInfoRow v-if="stageDetail.des" stacked label="关卡描述" :value="stageDetail.des" />
         </UiSection>
 
         <UiSection v-if="difficulty.firstReward.length" title="首次通关奖励">

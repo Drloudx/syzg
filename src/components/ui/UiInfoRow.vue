@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-info-row">
+  <div class="ui-info-row" :class="{ 'is-stacked': stacked }">
     <span class="ui-info-row__label"><slot name="label">{{ label }}</slot></span>
     <span class="ui-info-row__value"><slot>{{ value }}</slot></span>
   </div>
@@ -11,7 +11,8 @@
  */
 defineProps({
   label: { type: String, default: '' },
-  value: { type: [String, Number], default: '' }
+  value: { type: [String, Number], default: '' },
+  stacked: { type: Boolean, default: false }
 })
 </script>
 
@@ -42,5 +43,14 @@ defineProps({
   min-width: 0;
   overflow-wrap: break-word;
   word-break: normal;
+}
+.ui-info-row.is-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.ui-info-row.is-stacked .ui-info-row__value {
+  text-align: left;
+  line-height: 1.65;
 }
 </style>

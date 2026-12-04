@@ -464,6 +464,7 @@ import { rewardModalState } from './utils/rewardModalState.js'
 import { fetchItemListData } from './utils/itemParser'
 import { formatResourceLoadError } from './utils/resourceClient.js'
 import { resetModalScrollCoordinator } from './utils/modalScrollCoordinator.js'
+import { loadNavPreferences } from './utils/navPreferences.js'
 import { prefetchRouteChunks, routeLoading, routeLoadingText, routeNavigating } from './router/index.js'
 
 const UpdateModal = defineAsyncComponent(() => import('./components/UpdateModal.vue'))
@@ -477,6 +478,7 @@ const MonsterDetailModal = defineAsyncComponent(() => import('./components/Monst
 const RewardProbabilityModal = defineAsyncComponent(() => import('./components/RewardProbabilityModal.vue'))
 
 import { isBlacklisted } from './config/blacklist.js'
+import { navRouteOf } from './config/navRoutes.js'
 import { getImageUrl, handleImageFallback, isNative } from './utils/env.js'
 import { useBackupData } from './composables/app/useBackupData.js'
 import { useGlobalSearch } from './composables/app/useGlobalSearch.js'
@@ -507,6 +509,7 @@ const PAGE_TITLES = {
   '/facilities': '设施功能',
   '/equip': '装备图鉴',
   '/runes': '符石图鉴',
+  '/relics': '遗器图鉴',
   '/heroes': '角色图鉴',
   '/partner-mails': '伙伴邮件',
   '/pets': '魔物图鉴',
@@ -518,6 +521,8 @@ const PAGE_TITLES = {
   '/tasks': '任务图鉴',
   '/events': '事件图鉴',
   '/exchange': '兑换商店',
+  '/freight': '货运站',
+  '/daily': '日常计划',
   '/petseggs': '魔物收益',
   '/dungeons': '副本图鉴',
   '/chapters': '关卡图鉴',
@@ -525,10 +530,13 @@ const PAGE_TITLES = {
   '/tower': '神匠之塔',
   '/activity-dungeons': '活动副本',
   '/activities': '活动汇总',
+  '/pvp': '挑战赛',
+  '/hidden': '被隐藏的物品',
   '/glossary': '词条',
   '/gacha': '模拟招募',
   '/gacha/analysis': '抽卡分析',
-  '/sims': '相关模拟',
+  '/damage': '伤害计算',
+  '/monster-team': '魔物出战',
   '/admin': '后台',
   '/privacy': '隐私协议',
   '/discussions': '讨论区',
@@ -536,7 +544,7 @@ const PAGE_TITLES = {
 }
 
 const pageTitle = computed(() => {
-  return PAGE_TITLES[route.path] || route.meta?.title || '资源库'
+  return PAGE_TITLES[route.path] || navRouteOf(route.path)?.name || route.meta?.title || '资源库'
 })
 
 /** 模拟招募是整页游戏画面：隐藏 Wiki 顶栏与左右栏，画布独占视口（背板由页面自己提供）。 */
@@ -915,9 +923,9 @@ watch(showAboutModal, (v) => { if (v) aboutMounted.value = true }, { immediate: 
  * 底部抽屉从下方升起、宽度铺满，更适合竖屏阅读与单手操作。
  * 用户改过之后以 `localStorage.menuMode` 为准（设置 → 切换菜单模式）。
  */
-const menuMode = ref(localStorage.getItem('menuMode') || 'bottom')
-const savedTriggerMode = localStorage.getItem('navTriggerMode')
-const navTriggerMode = ref(['bottom', 'header', 'floating'].includes(savedTriggerMode) ? savedTriggerMode : 'bottom')
+const initialNavPrefs = loadNavPreferences()
+const menuMode = ref(initialNavPrefs.menuMode)
+const navTriggerMode = ref(initialNavPrefs.navTriggerMode)
 const appScrollRoot = ref(null)
 let stickyClipFrame = 0
 let pendingClearRaf = 0
@@ -1597,12 +1605,18 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 }
 .settings-dropdown {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 6px);
   right: 0;
-  width: 176px;
+  width: 172px;
   z-index: 1001;
   padding: 6px;
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background-color: var(--modal-bg, #efe2c4);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(24, 14, 6, 0.36), 0 2px 6px rgba(24, 14, 6, 0.16);
   animation: dropdownIn 0.2s ease-out;
 }
 @keyframes dropdownIn {
@@ -1619,21 +1633,17 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 9px 10px;
+  padding: 8px 10px;
   cursor: pointer;
   color: var(--text-main, #3e2a14);
   font-size: 13px;
   font-weight: 600;
-  border-radius: 3px;
-  border-bottom: 1px dashed var(--border-faint, rgba(143, 115, 81, 0.25));
-  transition: all 0.15s ease;
-}
-.dropdown-item:last-child {
-  border-bottom: none;
+  border-radius: 7px;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 .dropdown-item:hover {
   background-color: var(--hover-bg, rgba(85, 117, 116, 0.14));
-  color: var(--accent-ink, #557574);
+  color: var(--accent-ink, #2f4a49);
 }
 .dropdown-item .item-icon {
   width: 17px;

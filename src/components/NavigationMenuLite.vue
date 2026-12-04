@@ -39,7 +39,8 @@ const liteNavList = [
   { name: '食谱查询', path: '/recipes', icon: '/ui/item_30047.webp' },
   { name: '魔物收益', path: '/petseggs', icon: '/ui/pet_079.webp' },
   { name: '模拟招募', path: '/gacha', icon: '/ui/item_20004.webp' },
-  { name: '相关模拟', path: '/sims', icon: '/ui/colect_mon_072.webp' },
+  { name: '伤害计算', path: '/damage', icon: '/ui/item_411002.webp' },
+  { name: '魔物出战', path: '/monster-team', icon: '/ui/colect_mon_077.webp' },
   { name: '成就查询', path: '/achievement', icon: '/ui/achv_icon_adv.webp' }
 ]
 </script>

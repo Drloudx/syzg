@@ -1,27 +1,15 @@
 <template>
   <div class="page-view-container sim-page">
     <!--
-      顶部筛选面板：与 `/misc` 同构（UiFilterPanel + 搜索框 + 板块行）。
-      「板块：」下先只有「魔物出战」一个模拟，后续加新模拟时并列成多个 pill 即可。
+      顶部筛选面板：与 `/misc` 同构（UiFilterPanel + 搜索框 + 筛选行）。
       这里只筛「推荐哪些魔物」，不筛角色 —— 角色由下方出战槽位点弹窗选择。
     -->
     <UiFilterPanel class="sim-filter-panel paper-panel">
       <template #search>
-        <UiSearchInput v-if="board === 'monster-team'" v-model="petQuery" placeholder="搜索魔物名称或被动..." />
+        <UiSearchInput v-model="petQuery" placeholder="搜索魔物名称或被动..." />
       </template>
 
-      <UiFilterRow label="板块：">
-        <UiFilterPill
-          v-for="b in BOARDS"
-          :key="b.id"
-          :active="board === b.id"
-          :title="b.title"
-          :aria-pressed="board === b.id"
-          @click="selectBoard(b.id)"
-        >{{ b.name }}</UiFilterPill>
-      </UiFilterRow>
-
-      <div v-if="board === 'monster-team'" class="sim-filters">
+      <div class="sim-filters">
           <UiFilterRow label="角色加权：">
             <template v-if="team.length">
               <UiFilterPill
@@ -41,6 +29,15 @@
               @click="togglePreferStat(s)"
             >{{ s }}</UiFilterPill>
           </UiFilterRow>
+          <UiFilterRow label="排除词条：">
+            <UiFilterPill
+              v-for="s in allStats"
+              :key="s"
+              class="sim-exclude-pill"
+              :active="excludeStats.includes(s)"
+              @click="toggleExcludeStat(s)"
+            >{{ s }}</UiFilterPill>
+          </UiFilterRow>
           <UiFilterRow label="其他：">
             <UiSegmentedToggle
               :model-value="excludeGeneric"
@@ -52,8 +49,8 @@
       </div>
     </UiFilterPanel>
 
-    <UiEmptyState v-if="board === 'monster-team' && loading" type="loading" text="正在装配模拟数据..." />
-    <UiEmptyState v-else-if="board === 'monster-team' && errorMessage" type="error" :text="errorMessage" @retry="load" />
+    <UiEmptyState v-if="loading" type="loading" text="正在装配模拟数据..." />
+    <UiEmptyState v-else-if="errorMessage" type="error" :text="errorMessage" @retry="load" />
 
     <!--
       🔴 正文滚动容器必须带 data-main-scroll（UI_COMPONENT_LIBRARY §3 第 9 条）。
@@ -61,13 +58,11 @@
       不再自建 div —— 自建容器漏标会让内容滚到筛选框上方，且失败是静默的。
     -->
     <UiCardGrid v-else id="simsScroll" class="sim-content" :content-style="{ gridTemplateColumns: 'minmax(0, 1fr)' }">
-      <DamageCalculatorPanel v-if="board === 'damage'" />
-
       <!--
         出战队伍 + 魔物搭配 放在**同一张面板**里：
         上半是出战队伍（可折叠），下半是魔物搭配。
       -->
-      <section v-else class="sim-board-body paper-panel">
+      <section class="sim-board-body paper-panel">
         <!-- 出战队伍：标题右侧带展开/收起 -->
         <UiSection
           class="sim-team-section"
@@ -175,7 +170,10 @@
         <!-- 魔物搭配：接在出战队伍下面 -->
         <div class="sim-pets-section">
           <div class="sim-section__head">
-            <h3 class="sim-section__title">魔物搭配</h3>
+            <h3 class="sim-section__title">
+              <span class="sim-section__diamond" aria-hidden="true"></span>
+              魔物搭配
+            </h3>
             <UiSegmentedToggle
               v-model="mode"
               class="sim-mode"
@@ -223,7 +221,10 @@
                 </template>
               </div>
             </div>
-            <UiEmptyState v-else text="请先选择角色" />
+            <UiEmptyState
+              v-else
+              :text="team.length ? '当前筛选/排除条件下可用魔物不足 3 只，请放宽条件' : '请先选择角色'"
+            />
           </template>
 
           <!-- 自组查看：列全部魔物，按命中人数排，支持手动选 3 只出战 -->
@@ -367,8 +368,7 @@
 </template>
 
 <script setup>
-import { ref, shallowRef, computed, onMounted, watch, defineAsyncComponent } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, shallowRef, computed, onMounted } from 'vue'
 import { getImageUrl } from '../utils/env'
 import { fetchWithFallback } from '../utils/request'
 import { matchesPassive, isGenericPassive, ELEMENTS, JOBS, formatPassiveHtml } from '../utils/simsData'
@@ -386,14 +386,8 @@ import UiModal from '../components/ui/UiModal.vue'
 import UiSegmentedToggle from '../components/ui/UiSegmentedToggle.vue'
 import HeroPickCard from '../components/heroes/HeroPickCard.vue'
 
-const DamageCalculatorPanel = defineAsyncComponent(() => import('../components/sims/DamageCalculatorPanel.vue'))
-
-/** 游戏原素材：队伍被动点亮/未点亮标记（来自 PetPanel_Atlas） */
 const TEAM_BUFF_ON = getImageUrl('/images/PetPanel_Atlas/team_buff_on.webp')
 const TEAM_BUFF_OFF = getImageUrl('/images/PetPanel_Atlas/team_buff.webp')
-
-const route = useRoute()
-const router = useRouter()
 
 const heroes = shallowRef([])
 const pets = ref([])
@@ -421,53 +415,6 @@ const GENERIC_OPTIONS = [
 ]
 
 /**
- * 板块列表。
- *
- * 「相关模拟」是**容器页**，`/sims` 本身不代表任何单个模拟；
- * 每个模拟是一个板块，用 `?tab=` 寻址（与 `/misc?tab=pvp` 同构）。
- * 新增模拟时往这里加一项即可，筛选行的 pill 自动出现。
- */
-const BOARDS = [
-  { id: 'monster-team', name: '魔物出战', title: '按队伍被动推荐 3 只出战魔物' },
-  { id: 'damage', name: '伤害计算', title: '手动填写面板，按 1.7.15 八步公式计算技能伤害' },
-]
-
-/** 板块 id 白名单；非法值一律回落到第一个（与 RewardsView 的 resolveMainCategory 同策略） */
-const resolveBoard = (value) => (BOARDS.some((b) => b.id === value) ? value : BOARDS[0].id)
-
-/** 顶部「板块」当前选中项 —— 由 URL `?tab=` 决定，不是组件私有状态 */
-const board = ref(resolveBoard(route.query.tab))
-
-/**
- * 板块切换：写回组件状态并同步 URL。
- *
- * 用 `router.replace` 而不是 `push`：板块切换属于页内导航，
- * 不该在浏览器历史里堆一层（否则按后退会一个个退板块，退不出本页）。
- *
- * 🔴 不要因为「值没变」就提前 return：那样首次进入（URL 上没有 `?tab=`）
- * 时点板块什么都不写，地址栏始终缺参数，用户复制到的链接无法指示当前板块。
- */
-const selectBoard = async (id) => {
-  const next = resolveBoard(id)
-  board.value = next
-  if (route.query.tab === next) return
-  await router.replace({ query: { ...route.query, tab: next } })
-}
-
-/**
- * URL → 状态：支持前进/后退、直接粘贴 `?tab=xxx` 冷链接。
- *
- * 不在 `resolveBoard` 里做跳转：那是"解析函数里的副作用"，
- * 会被随后的 replace 覆盖掉（`RewardsView` 踩过这个坑，见其注释）。
- */
-watch(
-  () => route.query.tab,
-  (tab) => {
-    board.value = resolveBoard(tab)
-  }
-)
-
-/**
  * 切换「加成筛选」。
  *
  * ## 为什么不做滚动位置补偿
@@ -486,21 +433,6 @@ const selectStat = (value) => {
   statFilter.value = value
 }
 
-/**
- * 进入页面时把规范化后的板块写进 URL。
- *
- * 覆盖两种情况：地址上没有 `?tab=`；或 `?tab=` 是非法值（已回落到首个板块）。
- * 这样「相关模拟」的每个板块都有可复制、可直达的地址，
- * 与 `/misc?tab=pvp` 的行为一致。
- * 仅在参数确实不同时才 replace，避免与路由守卫互相触发。
- */
-const normalizeBoardQuery = async () => {
-  const raw = typeof route.query.tab === 'string' ? route.query.tab : ''
-  // 地址上没有 tab，或 tab 是非法值 → 一律写成规范化后的板块 id
-  if (raw === board.value) return
-  await router.replace({ query: { ...route.query, tab: board.value } })
-}
-
 /** 顶部搜索：筛魔物（名称 / 被动描述） */
 const petQuery = ref('')
 
@@ -513,6 +445,8 @@ const mode = ref('smart')
 const boostHeroIds = ref([])
 /** 智能推荐：优先的加成类型 */
 const preferStats = ref([])
+/** 排除的词条类型（两种模式均过滤掉命中魔物） */
+const excludeStats = ref([])
 /**
  * 排除「通用」被动（不限属性/职业，对任何角色都生效）。
  * 默认开 —— 不排除的话 3 个位置会被通用被动占满，推荐失去意义。
@@ -547,20 +481,8 @@ async function load() {
   }
 }
 
-onMounted(async () => {
-  // 先规范化板块参数（地址上没有 `?tab=` 时补上当前板块），再按需拉数据
-  await normalizeBoardQuery()
-  if (board.value === 'monster-team') {
-    await load()
-  } else {
-    loading.value = false
-  }
-})
-
-watch(board, (next) => {
-  if (next === 'monster-team' && !heroes.value.length && !loading.value) {
-    load()
-  }
+onMounted(() => {
+  load()
 })
 
 /**
@@ -712,8 +634,25 @@ function toggleBoost(id) {
 
 function togglePreferStat(stat) {
   const i = preferStats.value.indexOf(stat)
-  if (i >= 0) preferStats.value.splice(i, 1)
-  else preferStats.value.push(stat)
+  if (i >= 0) {
+    preferStats.value.splice(i, 1)
+  } else {
+    preferStats.value.push(stat)
+    const exIdx = excludeStats.value.indexOf(stat)
+    if (exIdx >= 0) excludeStats.value.splice(exIdx, 1)
+  }
+}
+
+function toggleExcludeStat(stat) {
+  const i = excludeStats.value.indexOf(stat)
+  if (i >= 0) {
+    excludeStats.value.splice(i, 1)
+  } else {
+    excludeStats.value.push(stat)
+    const prefIdx = preferStats.value.indexOf(stat)
+    if (prefIdx >= 0) preferStats.value.splice(prefIdx, 1)
+    if (statFilter.value === stat) statFilter.value = ''
+  }
 }
 
 /** 全部魔物的加成类型（智能推荐筛选用，不受队伍限制） */
@@ -737,6 +676,7 @@ const bestSolution = computed(() => {
   const { best } = solveBestTeam(team.value, pool, {
     boostHeroIds: boostHeroIds.value,
     preferStats: preferStats.value,
+    excludeStats: excludeStats.value,
     excludeGeneric: excludeGeneric.value,
   })
   return best
@@ -760,7 +700,11 @@ const candidatePetCount = computed(() => {
 /** 当前队伍可吃的加成类型（用于筛选） */
 const availableStats = computed(() => {
   const set = new Set()
-  for (const h of team.value) for (const p of slotMarks(h)) if (p.passive.stat) set.add(p.passive.stat)
+  for (const h of team.value) {
+    for (const p of slotMarks(h)) {
+      if (p.passive.stat && !excludeStats.value.includes(p.passive.stat)) set.add(p.passive.stat)
+    }
+  }
   return [...set].sort()
 })
 
@@ -780,6 +724,7 @@ const rankedPets = computed(() => {
      * 判定与求解器共用 `isGenericPassive()`。
      */
     if (excludeGeneric.value && isGenericPassive(r.pet.passive)) return false
+    if (excludeStats.value.length && r.pet.passive?.stat && excludeStats.value.includes(r.pet.passive.stat)) return false
     if (statFilter.value && r.pet.passive.stat !== statFilter.value) return false
     if (q) {
       const hay = `${r.pet.name} ${r.pet.passive.raw}`.toLowerCase()
@@ -816,10 +761,31 @@ function onImgError(event) {
  * 参照 `/misc`：它的子元素合计 528 < 787，所以不会撑破。
  */
 .sim-page {
+  --sim-card-bg: rgba(255, 250, 240, 0.48);
+  --sim-card-hover-bg: rgba(255, 250, 240, 0.72);
+  --sim-slot-empty-bg: rgba(143, 115, 81, 0.06);
+  --sim-accent-panel-bg: rgba(143, 115, 81, 0.08);
+  --sim-accent-panel-border: var(--border-soft);
+  --sim-pick-active-bg: linear-gradient(135deg, #3e2613, #2b1a0d);
+  --sim-pick-active-text: #f7e6c4;
+  --sim-pick-active-border: #c5913e;
+
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-height: 0;
+}
+
+.dark-mode .sim-page,
+.dark-theme .sim-page {
+  --sim-card-bg: rgba(42, 31, 21, 0.85);
+  --sim-card-hover-bg: rgba(54, 40, 28, 0.92);
+  --sim-slot-empty-bg: rgba(24, 17, 11, 0.32);
+  --sim-accent-panel-bg: rgba(24, 17, 11, 0.36);
+  --sim-accent-panel-border: var(--border-soft);
+  --sim-pick-active-bg: linear-gradient(135deg, #52361f, #382312);
+  --sim-pick-active-text: #ffd78c;
+  --sim-pick-active-border: #d4a359;
 }
 
 /* 筛选面板固定高度，不参与伸缩 */
@@ -841,6 +807,21 @@ function onImgError(event) {
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+}
+
+.sim-filters .sim-exclude-pill.is-active {
+  background: #7c2d24;
+  border-color: #5c1e17;
+  color: #fdf2ee;
+  box-shadow: 0 1px 4px rgba(92, 30, 23, 0.28);
+}
+
+.dark-mode .sim-page .sim-filters .sim-exclude-pill.is-active,
+.dark-theme .sim-page .sim-filters .sim-exclude-pill.is-active {
+  background: linear-gradient(180deg, #742c24, #521d17) !important;
+  border-color: #c96b5e !important;
+  color: #ffd9d2 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 190, 178, 0.25) !important;
 }
 
 /* 正文区吃掉剩余高度；内部自己滚动，不再把整页撑高 */
@@ -897,6 +878,16 @@ function onImgError(event) {
   display: flex;
   flex-direction: column;
 }
+.sim-board-body.paper-panel {
+  background: var(--paper-soft);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+}
+.dark-mode .sim-board-body.paper-panel,
+.dark-theme .sim-board-body.paper-panel {
+  background: var(--paper-soft);
+  border-color: var(--border-soft);
+}
 
 /* 出战队伍区块：UiSection 默认 body 无内边距，这里补上 */
 .sim-team-section {
@@ -928,7 +919,7 @@ function onImgError(event) {
   box-sizing: border-box;
 }
 .sim-team-collapsed-bar:hover {
-  background: rgba(122, 154, 153, 0.08);
+  background: var(--sim-accent-panel-bg);
 }
 .sim-team-collapsed-bar__chips {
   display: grid;
@@ -943,7 +934,7 @@ function onImgError(event) {
   gap: 6px;
   padding: 5px 8px;
   border-radius: 6px;
-  background: var(--paper-soft);
+  background: var(--sim-card-bg);
   border: 1px solid var(--border-soft);
   font-size: 12px;
   color: var(--text-main);
@@ -972,10 +963,6 @@ function onImgError(event) {
   font-weight: 700;
   flex-shrink: 0;
 }
-.collapsed-elem.elem--火 { color: #b91c1c; background: rgba(220, 38, 38, 0.1); }
-.collapsed-elem.elem--水 { color: #0284c7; background: rgba(2, 132, 199, 0.1); }
-.collapsed-elem.elem--风 { color: #047857; background: rgba(16, 149, 106, 0.1); }
-.collapsed-elem.elem--地 { color: #92400e; background: rgba(180, 83, 9, 0.1); }
 
 /* 出战队伍底部：合计说明 + 清空按钮 */
 .sim-team__foot {
@@ -1030,7 +1017,25 @@ function onImgError(event) {
   gap: 10px;
   padding: 14px;
 }
-.sim-section__title { margin: 0; font-size: 14px; color: var(--text-main); }
+.sim-section__title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--text-main);
+}
+.sim-section__diamond {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  background: var(--accent-bright, #7a9a99);
+  transform: rotate(45deg);
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
 .sim-section__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .sim-section__head .sim-section__title { margin: 0; }
 
@@ -1047,26 +1052,28 @@ function onImgError(event) {
   align-items: center;
   padding: 10px 8px 10px;
   border-radius: 8px;
-  border: 1px dashed var(--border-color);
-  background: rgba(43, 31, 21, 0.02);
+  border: 1px dashed var(--border-soft);
+  background: var(--sim-slot-empty-bg);
   min-height: 204px;
   box-sizing: border-box;
   cursor: pointer;
   transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 .sim-slot:hover {
-  border-color: var(--accent);
+  border-color: var(--gold, #c5913e);
+  background: var(--sim-card-bg);
 }
 .sim-slot.is-filled {
   border-style: solid;
   border-color: var(--border-soft);
-  background: var(--paper-soft);
+  background: var(--sim-card-bg);
   box-shadow: 0 1px 3px rgba(43, 31, 21, 0.04);
 }
 .sim-slot.is-filled:hover {
   transform: translateY(-2px);
+  background: var(--sim-card-hover-bg);
   box-shadow: 0 4px 10px rgba(43, 31, 21, 0.08);
-  border-color: var(--accent);
+  border-color: var(--gold, #c5913e);
 }
 
 /* 卡片立绘包装 */
@@ -1136,44 +1143,48 @@ function onImgError(event) {
   font-weight: 600;
 }
 .elem--火, .collapsed-elem.elem--火 {
-  background: rgba(220, 38, 38, 0.1);
-  color: #dc2626;
-  border: 1px solid rgba(220, 38, 38, 0.2);
+  background: rgba(166, 58, 43, 0.11);
+  color: #a63a2b;
+  border: 1px solid rgba(166, 58, 43, 0.24);
 }
 .elem--水, .collapsed-elem.elem--水 {
-  background: rgba(37, 99, 235, 0.1);
-  color: #2563eb;
-  border: 1px solid rgba(37, 99, 235, 0.2);
+  background: rgba(43, 99, 143, 0.11);
+  color: #2b638f;
+  border: 1px solid rgba(43, 99, 143, 0.24);
 }
 .elem--风, .collapsed-elem.elem--风 {
-  background: rgba(16, 185, 129, 0.1);
-  color: #059669;
-  border: 1px solid rgba(16, 185, 129, 0.2);
+  background: rgba(43, 115, 88, 0.11);
+  color: #2b7358;
+  border: 1px solid rgba(43, 115, 88, 0.24);
 }
 .elem--地, .collapsed-elem.elem--地 {
-  background: rgba(180, 83, 9, 0.1);
-  color: #b45309;
-  border: 1px solid rgba(180, 83, 9, 0.2);
+  background: rgba(140, 86, 26, 0.12);
+  color: #8c561a;
+  border: 1px solid rgba(140, 86, 26, 0.26);
 }
-.dark-mode .elem--火, .dark-mode .collapsed-elem.elem--火 {
-  background: rgba(220, 38, 38, 0.22);
-  color: #f87171;
-  border-color: rgba(248, 113, 113, 0.35);
+.dark-mode .elem--火, .dark-mode .collapsed-elem.elem--火,
+.dark-theme .elem--火, .dark-theme .collapsed-elem.elem--火 {
+  background: rgba(214, 92, 76, 0.2);
+  color: #f08b7e;
+  border-color: rgba(240, 139, 126, 0.34);
 }
-.dark-mode .elem--水, .dark-mode .collapsed-elem.elem--水 {
-  background: rgba(2, 132, 199, 0.22);
-  color: #38bdf8;
-  border-color: rgba(56, 189, 248, 0.35);
+.dark-mode .elem--水, .dark-mode .collapsed-elem.elem--水,
+.dark-theme .elem--水, .dark-theme .collapsed-elem.elem--水 {
+  background: rgba(74, 148, 204, 0.2);
+  color: #7ec2ee;
+  border-color: rgba(126, 194, 238, 0.34);
 }
-.dark-mode .elem--风, .dark-mode .collapsed-elem.elem--风 {
-  background: rgba(16, 149, 106, 0.22);
-  color: #34d399;
-  border-color: rgba(52, 211, 153, 0.35);
+.dark-mode .elem--风, .dark-mode .collapsed-elem.elem--风,
+.dark-theme .elem--风, .dark-theme .collapsed-elem.elem--风 {
+  background: rgba(66, 168, 128, 0.2);
+  color: #6dd0a8;
+  border-color: rgba(109, 208, 168, 0.34);
 }
-.dark-mode .elem--地, .dark-mode .collapsed-elem.elem--地 {
-  background: rgba(180, 83, 9, 0.22);
-  color: #fbbf24;
-  border-color: rgba(251, 191, 36, 0.35);
+.dark-mode .elem--地, .dark-mode .collapsed-elem.elem--地,
+.dark-theme .elem--地, .dark-theme .collapsed-elem.elem--地 {
+  background: rgba(204, 142, 56, 0.22);
+  color: #e6b368;
+  border-color: rgba(230, 179, 104, 0.34);
 }
 
 /* 槽位被动点亮概览 */
@@ -1211,12 +1222,17 @@ function onImgError(event) {
   color: var(--text-muted);
 }
 .sim-slot__buff-badge.is-full {
-  background: #d49e3526;
-  color: #b45309;
+  background: rgba(197, 145, 62, 0.18);
+  color: #8c561a;
   font-weight: 800;
 }
+.dark-mode .sim-slot__buff-badge.is-full,
+.dark-theme .sim-slot__buff-badge.is-full {
+  background: rgba(212, 163, 89, 0.22);
+  color: #ffd78c;
+}
 .sim-slot__buff-badge.is-partial {
-  background: rgba(122, 154, 153, 0.18);
+  background: rgba(122, 154, 153, 0.16);
   color: var(--accent-ink);
 }
 .sim-slot__buff-badge.is-zero {
@@ -1240,8 +1256,8 @@ function onImgError(event) {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: rgba(43, 31, 21, 0.04);
-  border: 1px dashed var(--border-color);
+  background: rgba(143, 115, 81, 0.08);
+  border: 1px dashed var(--border-soft);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1250,9 +1266,13 @@ function onImgError(event) {
 }
 .sim-slot:hover .sim-slot__add-icon {
   transform: scale(1.1);
-  border-color: var(--accent);
-  color: var(--accent);
-  background: rgba(122, 154, 153, 0.14);
+  border-color: var(--gold, #c5913e);
+  color: #9a6522;
+  background: rgba(197, 145, 62, 0.14);
+}
+.dark-mode .sim-slot:hover .sim-slot__add-icon,
+.dark-theme .sim-slot:hover .sim-slot__add-icon {
+  color: #ffd78c;
 }
 .sim-slot__add-title {
   font-size: 12.5px;
@@ -1272,11 +1292,11 @@ function onImgError(event) {
   margin-top: 10px;
   padding: 12px 14px;
   border-radius: 8px;
-  border: 1px solid var(--accent-bright);
-  background: rgba(122, 154, 153, 0.08);
+  border: 1px solid var(--sim-accent-panel-border);
+  background: var(--sim-accent-panel-bg);
 }
 .sim-best__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 10px; }
-.sim-best__title { font-size: 13.5px; font-weight: 700; color: var(--accent-ink); }
+.sim-best__title { font-size: 13.5px; font-weight: 700; color: var(--text-main); }
 .sim-best__sum { font-size: 12px; color: var(--text-muted); }
 .sim-best__sum strong { color: var(--accent-ink); font-size: 14px; }
 
@@ -1297,7 +1317,7 @@ function onImgError(event) {
   align-items: flex-start;
   padding: 12px;
   border-radius: 8px;
-  background: var(--paper-soft);
+  background: var(--sim-card-bg);
   border: 1px solid var(--border-soft);
   box-shadow: 0 1px 3px rgba(43, 31, 21, 0.04);
 }
@@ -1355,8 +1375,8 @@ function onImgError(event) {
   margin: 6px 0 12px;
   padding: 10px 14px;
   border-radius: 8px;
-  border: 1px dashed var(--accent-bright);
-  background: rgba(122, 154, 153, 0.08);
+  border: 1px dashed var(--sim-accent-panel-border);
+  background: var(--sim-accent-panel-bg);
 }
 .sim-manual-roster__head {
   display: flex;
@@ -1384,7 +1404,7 @@ function onImgError(event) {
   gap: 8px;
   padding: 6px 10px;
   border-radius: 6px;
-  background: var(--paper-soft);
+  background: var(--sim-card-bg);
   border: 1px solid var(--border-soft);
   box-shadow: 0 1px 2px rgba(43, 31, 21, 0.03);
   height: 48px;
@@ -1458,18 +1478,20 @@ function onImgError(event) {
   padding: 12px;
   border-radius: 8px;
   border: 1px solid var(--border-soft);
-  background: var(--paper-soft);
+  background: var(--sim-card-bg);
   box-shadow: 0 1px 3px rgba(43, 31, 21, 0.04);
   transition: border-color .15s ease, background .15s ease, transform .15s ease, box-shadow .15s ease;
 }
 .sim-pet:hover {
-  border-color: var(--accent);
+  border-color: var(--gold, #c5913e);
+  background: var(--sim-card-hover-bg);
   transform: translateY(-1px);
   box-shadow: 0 3px 8px rgba(43, 31, 21, 0.08);
 }
 .sim-pet.is-manual-picked {
-  border-color: var(--accent);
-  background: var(--paper-soft);
+  border-color: #c5913e;
+  box-shadow: 0 0 0 1px rgba(197, 145, 62, 0.35), 0 2px 6px rgba(43, 31, 21, 0.08);
+  background: var(--sim-card-hover-bg);
 }
 .sim-pet img {
   width: 46px;
@@ -1493,36 +1515,45 @@ function onImgError(event) {
   padding: 1px 7px;
   border-radius: 10px;
 }
-.sim-pet__count.lv0 { background: rgba(0, 0, 0, 0.05); color: var(--text-muted); }
-.sim-pet__count.lv1 { background: rgba(107, 81, 52, 0.1); color: var(--text-muted); }
-.sim-pet__count.lv2 { background: rgba(180, 83, 9, 0.12); color: #92400e; }
+.sim-pet__count.lv0 { background: rgba(143, 115, 81, 0.08); color: var(--text-muted); }
+.sim-pet__count.lv1 { background: rgba(143, 115, 81, 0.14); color: var(--text-muted); }
+.sim-pet__count.lv2 { background: rgba(140, 86, 26, 0.13); color: #8c561a; }
+.dark-mode .sim-pet__count.lv2,
+.dark-theme .sim-pet__count.lv2 { background: rgba(204, 142, 56, 0.22); color: #e6b368; }
 .sim-pet__count.lv3, .sim-pet__count.lv4 {
   background: rgba(47, 74, 73, 0.12);
   color: var(--accent-ink);
-  border: 1px solid rgba(47, 74, 73, 0.2);
+  border: 1px solid rgba(47, 74, 73, 0.22);
+}
+.dark-mode .sim-pet__count.lv3,
+.dark-mode .sim-pet__count.lv4,
+.dark-theme .sim-pet__count.lv3,
+.dark-theme .sim-pet__count.lv4 {
+  background: rgba(122, 154, 153, 0.2);
+  border-color: rgba(122, 154, 153, 0.34);
 }
 .sim-pet__pick-btn {
   margin-left: auto;
-  border: 1px solid var(--border-color);
-  background: var(--paper);
+  border: 1px solid var(--border-soft);
+  background: var(--filter-pill-bg, rgba(143, 115, 81, 0.11));
   color: var(--text-main);
   font-size: 11px;
   font-weight: 600;
   padding: 2px 9px;
-  border-radius: 12px;
+  border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
   transition: all .14s ease;
 }
 .sim-pet__pick-btn:hover {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  background: var(--filter-pill-hover-bg, rgba(143, 115, 81, 0.2));
+  border-color: #c5913e;
+  color: var(--text-main);
 }
 .sim-pet__pick-btn.is-picked {
-  background: var(--accent-ink);
-  border-color: var(--accent-ink);
-  color: #fff;
+  background: var(--sim-pick-active-bg);
+  border-color: var(--sim-pick-active-border);
+  color: var(--sim-pick-active-text);
   font-weight: 700;
 }
 .sim-pet__desc { margin: 6px 0 0; font-size: 12px; line-height: 1.55; color: var(--text-main); }
@@ -1536,24 +1567,26 @@ function onImgError(event) {
 
 /* 魔物被动高亮：职业、属性、数值 */
 :deep(.pv-val) {
-  color: #b45309;
+  color: #9a4e12;
   font-weight: 700;
   margin: 0 1px;
 }
-.dark-mode :deep(.pv-val) {
-  color: #f59e0b;
+.dark-mode :deep(.pv-val),
+.dark-theme :deep(.pv-val) {
+  color: #f0b865;
 }
 :deep(.pv-job) {
   display: inline-block;
   padding: 0 5px;
   margin: 0 2px;
   border-radius: 3px;
-  background: rgba(47, 74, 73, 0.12);
+  background: rgba(47, 74, 73, 0.11);
   color: var(--accent-ink, #2f4a49);
   font-weight: 600;
   font-size: 0.95em;
 }
-.dark-mode :deep(.pv-job) {
+.dark-mode :deep(.pv-job),
+.dark-theme :deep(.pv-job) {
   background: rgba(189, 228, 224, 0.16);
   color: #bde4e0;
 }
@@ -1564,29 +1597,33 @@ function onImgError(event) {
   border-radius: 3px;
   font-weight: 600;
   font-size: 0.95em;
-  background: rgba(180, 83, 9, 0.12);
-  color: #92400e;
+  background: rgba(140, 86, 26, 0.12);
+  color: #8c561a;
 }
 :deep(.pv-elem--火) {
-  background: rgba(220, 38, 38, 0.12);
-  color: #b91c1c;
+  background: rgba(166, 58, 43, 0.11);
+  color: #a63a2b;
 }
 :deep(.pv-elem--水) {
-  background: rgba(2, 132, 199, 0.12);
-  color: #0284c7;
+  background: rgba(43, 99, 143, 0.11);
+  color: #2b638f;
 }
 :deep(.pv-elem--风) {
-  background: rgba(16, 149, 106, 0.12);
-  color: #047857;
+  background: rgba(43, 115, 88, 0.11);
+  color: #2b7358;
 }
 :deep(.pv-elem--地) {
-  background: rgba(180, 83, 9, 0.12);
-  color: #92400e;
+  background: rgba(140, 86, 26, 0.12);
+  color: #8c561a;
 }
-.dark-mode :deep(.pv-elem--火) { color: #f87171; background: rgba(220, 38, 38, 0.22); }
-.dark-mode :deep(.pv-elem--水) { color: #38bdf8; background: rgba(2, 132, 199, 0.22); }
-.dark-mode :deep(.pv-elem--风) { color: #34d399; background: rgba(16, 149, 106, 0.22); }
-.dark-mode :deep(.pv-elem--地) { color: #fbbf24; background: rgba(180, 83, 9, 0.22); }
+.dark-mode :deep(.pv-elem--火),
+.dark-theme :deep(.pv-elem--火) { color: #f08b7e; background: rgba(214, 92, 76, 0.2); }
+.dark-mode :deep(.pv-elem--水),
+.dark-theme :deep(.pv-elem--水) { color: #7ec2ee; background: rgba(74, 148, 204, 0.2); }
+.dark-mode :deep(.pv-elem--风),
+.dark-theme :deep(.pv-elem--风) { color: #6dd0a8; background: rgba(66, 168, 128, 0.2); }
+.dark-mode :deep(.pv-elem--地),
+.dark-theme :deep(.pv-elem--地) { color: #e6b368; background: rgba(204, 142, 56, 0.22); }
 
 /* 选人弹窗搜索栏 */
 .sim-picker-search {

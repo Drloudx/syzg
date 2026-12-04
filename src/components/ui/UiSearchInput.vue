@@ -89,18 +89,21 @@ const clear = () => emit('update:modelValue', '')
   justify-content: center;
   gap: 4px;
   min-width: 68px;
-  min-height: 38px;
-  padding: 0 9px;
+  min-height: 36px;
+  padding: 0 11px;
   flex-shrink: 0;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  background: var(--paper-soft);
-  color: var(--text-main);
-  font: 700 13px var(--font-ui);
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
+  border-radius: 8px;
+  background: var(--filter-pill-bg, rgba(235, 224, 200, 0.72));
+  color: var(--text-muted, #6b5134);
+  font: 600 13px var(--font-ui);
   cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .ui-search__toggle:hover {
-  background: var(--paper-solid);
+  background: var(--filter-pill-hover-bg, rgba(244, 235, 214, 0.94));
+  border-color: var(--border-color);
+  color: var(--text-main);
 }
 .ui-search__toggle:focus-visible {
   outline: 2px solid var(--accent-bright);
@@ -119,34 +122,26 @@ const clear = () => emit('update:modelValue', '')
 }
 .ui-search__input {
   width: 100%;
-  height: 38px;
+  height: 36px;
   padding: 6px 34px 6px 38px;
-  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
-  border-radius: 4px;
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.42));
+  border-radius: 8px;
   font-size: 14px;
-  background: var(--input-bg, #f3ead5);
+  background: var(--filter-input-bg, #efe5cf);
   color: var(--input-text, #3e2a14);
   box-sizing: border-box;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-  box-shadow: inset 0 2px 4px rgba(43, 31, 21, 0.12);
+  box-shadow: inset 0 1px 2px rgba(43, 31, 21, 0.08);
   font-family: var(--font-ui);
 }
 .ui-search__input::placeholder {
   color: var(--text-faint, #8a6d4d);
-  font-style: italic;
 }
 .ui-search__input:focus {
   outline: none;
   border-color: var(--accent-bright, #7a9a99);
-  background: #f8f1df;
-  box-shadow: inset 0 2px 4px rgba(43, 31, 21, 0.12), 0 0 0 2px rgba(122, 154, 153, 0.25);
-}
-:deep(.dark-mode) .ui-search__input:focus,
-:deep(.dark-theme) .ui-search__input:focus,
-.dark-mode .ui-search__input:focus,
-.dark-theme .ui-search__input:focus {
-  background: #38291c;
-  color: var(--text-main);
+  background: var(--filter-input-focus-bg, #f6eedc);
+  box-shadow: inset 0 1px 2px rgba(43, 31, 21, 0.08), 0 0 0 2px rgba(122, 154, 153, 0.22);
 }
 .ui-search__clear {
   position: absolute;
@@ -157,7 +152,7 @@ const clear = () => emit('update:modelValue', '')
   cursor: pointer;
   font-size: 13px;
   padding: 4px 6px;
-  border-radius: 3px;
+  border-radius: 6px;
   transition: all 0.15s ease;
 }
 .ui-search__clear:hover {

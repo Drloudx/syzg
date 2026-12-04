@@ -21,7 +21,7 @@
  * **512 种（1.1%）会踩这个坑**。
  */
 
-import { matchesPassive, isGenericPassive } from './simsData'
+import { matchesPassive, isGenericPassive } from './simsData.js'
 
 /** 出战魔物位数量 —— 游戏固定 3 个 */
 export const TEAM_SLOTS = 3
@@ -63,6 +63,7 @@ function combinations(pets, k) {
  *   heroWeights     Object<id, number>  各角色权重，缺省为 DEFAULT_HERO_WEIGHT
  *   boostHeroIds    Array<string>       要提权的角色 id（等价于把权重设为 BOOSTED_HERO_WEIGHT）
  *   preferStats     Array<string>       优先的加成类型
+ *   excludeStats    Array<string>       排除的加成类型（命中这些词条的魔物不参与组合）
  *   excludeGeneric  boolean             排除「通用」被动，默认 true
  *   slots           number              出战位数量，默认 3
  * @returns {{ best: Object|null, all: Array }}
@@ -72,6 +73,7 @@ export function solveBestTeam(team, pets, options = {}) {
     heroWeights = {},
     boostHeroIds = [],
     preferStats = [],
+    excludeStats = [],
     excludeGeneric = true,
     slots = TEAM_SLOTS,
   } = options
@@ -86,7 +88,12 @@ export function solveBestTeam(team, pets, options = {}) {
    *
    * 判定统一走 `isGenericPassive()`，与自组查看列表共用同一口径。
    */
-  const pool = excludeGeneric ? pets.filter(p => !isGenericPassive(p.passive)) : pets
+  const excludedSet = excludeStats.length ? new Set(excludeStats) : null
+  const pool = pets.filter(p => {
+    if (excludeGeneric && isGenericPassive(p.passive)) return false
+    if (excludedSet && p.passive?.stat && excludedSet.has(p.passive.stat)) return false
+    return true
+  })
 
   if (pool.length < slots) return { best: null, all: [] }
 

@@ -6,7 +6,10 @@
           <span class="privacy-diamond" aria-hidden="true"></span>
           深渊大书院隐私政策
         </h1>
-        <p class="privacy-meta">版本生效日期：2026-10-07</p>
+        <div class="privacy-meta-row">
+          <span class="privacy-badge">版本生效日期：2026-10-07</span>
+          <span class="privacy-badge privacy-badge--muted">非官方资料站</span>
+        </div>
       </header>
 
       <div class="privacy-body">
@@ -18,25 +21,27 @@
         <p>
           在您使用本站服务的过程中，我们仅基于合法、合理、必要的原则，收集为您提供服务所必需的信息：
         </p>
-        <table class="privacy-table">
-          <thead>
-            <tr><th>信息类型</th><th>使用场景与目的</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>电子邮箱</td>
-              <td>用作账号唯一登录凭证，以及接收身份验证码（注册、找回密码、换绑邮箱）</td>
-            </tr>
-            <tr>
-              <td>用户昵称、个人头像</td>
-              <td>用于社区交流及公开发表评论时的身份标识（昵称全站唯一）</td>
-            </tr>
-            <tr>
-              <td>评论内容、互动回复及时间戳</td>
-              <td>用于展示社区公开发表内容与维护交流互动链路</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="privacy-table-wrap">
+          <table class="privacy-table">
+            <thead>
+              <tr><th>信息类型</th><th>使用场景与目的</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>电子邮箱</td>
+                <td>用作账号唯一登录凭证，以及接收身份验证码（注册、找回密码、换绑邮箱）</td>
+              </tr>
+              <tr>
+                <td>用户昵称、个人头像</td>
+                <td>用于社区交流及公开发表评论时的身份标识（昵称全站唯一）</td>
+              </tr>
+              <tr>
+                <td>评论内容、互动回复及时间戳</td>
+                <td>用于展示社区公开发表内容与维护交流互动链路</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <h2>二、我们如何保护您的个人信息安全</h2>
         <p>我们严格遵循合法、正当、必要的原则保护您的个人信息，并采取多重安全防护措施：</p>
@@ -108,9 +113,17 @@
           为反映业务发展、技术演进或法规调整，我们可能会适时修订本政策。对于政策的实质性变更，我们将在本站以公告或弹窗等醒目方式进行通知。如您对本隐私协议有任何疑问、意见、建议或数据权利诉求，均可通过本站「站内讨论区」与管理员取得联系。
         </p>
 
-        <p class="privacy-foot">
-          <RouterLink to="/" class="privacy-back" @click="handleBack">← 返回首页</RouterLink>
-        </p>
+        <div class="privacy-foot">
+          <UiButton v-if="hasHistory" variant="secondary" size="sm" @click="goBack">
+            ← 返回上一页
+          </UiButton>
+          <UiButton v-if="hasHistory" variant="primary" size="sm" @click="goHome">
+            前往首页
+          </UiButton>
+          <UiButton v-else variant="secondary" size="sm" @click="goHome">
+            ← 返回首页
+          </UiButton>
+        </div>
       </div>
     </div>
   </div>
@@ -121,15 +134,23 @@
  * 隐私协议页。
  * 规范化主流法律风格，单栏居中收纳于羊皮纸面板内。
  */
-import { RouterLink, useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { UiButton } from '../components/ui/index.js'
 
 const router = useRouter()
+const hasHistory = computed(() => typeof window !== 'undefined' && window.history.length > 1)
 
-function handleBack(e) {
-  if (window.history.length > 1) {
-    e.preventDefault()
+function goBack() {
+  if (typeof window !== 'undefined' && window.history.length > 1) {
     router.back()
+  } else {
+    router.push('/')
   }
+}
+
+function goHome() {
+  router.push('/')
 }
 </script>
 
@@ -191,10 +212,43 @@ function handleBack(e) {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
-.privacy-meta {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-muted, #7c6853);
+.privacy-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.privacy-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-ink, #2f4a49);
+  background: rgba(122, 154, 153, 0.14);
+  border: 1px solid rgba(122, 154, 153, 0.34);
+}
+
+.privacy-badge--muted {
+  color: var(--text-muted, #6b5134);
+  background: rgba(143, 115, 81, 0.11);
+  border-color: rgba(143, 115, 81, 0.28);
+}
+
+.dark-mode .privacy-badge,
+.dark-theme .privacy-badge {
+  color: #bde4e0;
+  background: rgba(122, 154, 153, 0.2);
+  border-color: rgba(122, 154, 153, 0.38);
+}
+
+.dark-mode .privacy-badge--muted,
+.dark-theme .privacy-badge--muted {
+  color: #cbb699;
+  background: rgba(212, 163, 89, 0.12);
+  border-color: rgba(212, 163, 89, 0.28);
 }
 
 .privacy-body {
@@ -204,17 +258,37 @@ function handleBack(e) {
 }
 
 .privacy-lead {
-  margin: 0 0 16px;
+  margin: 0 0 18px;
+  padding: 12px 15px;
+  border-radius: 8px;
+  border-left: 3px solid var(--accent, #7a9a99);
+  background: rgba(143, 115, 81, 0.08);
   color: var(--text-main, #3e2a14);
 }
 
+.dark-mode .privacy-lead,
+.dark-theme .privacy-lead {
+  background: rgba(212, 163, 89, 0.08);
+}
+
 .privacy-body h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 24px 0 10px;
   font-size: 15.5px;
   font-weight: 700;
-  color: var(--accent-ink, #8f4b1e);
-  border-bottom: 1px dashed var(--border-faint, rgba(143, 115, 81, 0.25));
-  padding-bottom: 4px;
+  color: var(--text-main, #3e2a14);
+  border-bottom: 1px dashed var(--border-faint, rgba(143, 115, 81, 0.28));
+  padding-bottom: 6px;
+}
+
+.privacy-body h2::before {
+  content: '◆';
+  font-size: 11px;
+  line-height: 1;
+  color: var(--accent, #7a9a99);
+  flex-shrink: 0;
 }
 
 .privacy-body p {
@@ -230,44 +304,81 @@ function handleBack(e) {
   margin-bottom: 6px;
 }
 
+.privacy-body li::marker {
+  color: var(--accent, #7a9a99);
+}
+
+.privacy-table-wrap {
+  margin: 0 0 18px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.38));
+  background: rgba(255, 250, 240, 0.42);
+  overflow: hidden;
+}
+
+.dark-mode .privacy-table-wrap,
+.dark-theme .privacy-table-wrap {
+  background: rgba(24, 17, 11, 0.36);
+  border-color: rgba(143, 115, 81, 0.32);
+}
+
 .privacy-table {
   width: 100%;
-  margin: 0 0 16px;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 13.5px;
+  line-height: 1.65;
 }
 
 .privacy-table th,
 .privacy-table td {
-  padding: 8px 12px;
+  padding: 10px 14px;
   text-align: left;
   vertical-align: top;
-  border: 1px solid var(--border-color, #8f7351);
+  border-bottom: 1px dashed var(--border-faint, rgba(143, 115, 81, 0.28));
+}
+
+.privacy-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.privacy-table th:first-child,
+.privacy-table td:first-child {
+  width: 32%;
+  min-width: 96px;
+  font-weight: 600;
 }
 
 .privacy-table th {
-  background: rgba(0, 0, 0, 0.06);
-  color: var(--text-muted, #7c6853);
-  font-weight: 600;
+  background: rgba(143, 115, 81, 0.14);
+  color: var(--text-main, #3e2a14);
+  font-weight: 700;
   white-space: nowrap;
+  border-bottom-style: solid;
+  border-bottom-color: var(--border-soft, rgba(143, 115, 81, 0.34));
+}
+
+.dark-mode .privacy-table th,
+.dark-theme .privacy-table th {
+  background: rgba(212, 163, 89, 0.14);
+  color: #e8dbc3;
 }
 
 .privacy-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   margin-top: 28px;
-  padding-top: 14px;
+  padding-top: 18px;
   border-top: 1px solid var(--border-faint, rgba(143, 115, 81, 0.25));
 }
 
-.privacy-back {
-  display: inline-block;
-  color: var(--accent-ink, #8f4b1e);
-  text-decoration: none;
-  font-weight: 600;
-  transition: opacity 0.2s;
-}
-
-.privacy-back:hover {
-  opacity: 0.8;
-  text-decoration: underline;
+@media (max-width: 640px) {
+  .privacy-table th,
+  .privacy-table td {
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
 }
 </style>

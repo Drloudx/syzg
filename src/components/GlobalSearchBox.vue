@@ -58,7 +58,7 @@
           </div>
         </div>
 
-        <p class="spotlight-hint">支持搜角色、物品、装备、技能、任务、活动与词条 · 点空白处关闭</p>
+        <p class="spotlight-hint">支持搜角色、物品、装备、技能、任务、活动、词条与站内页面 · 点空白处关闭</p>
       </template>
 
       <div v-else-if="loading && results.length === 0" class="search-empty spotlight-empty">
@@ -246,6 +246,7 @@ const applyQuickQuery = (term) => {
 
 const typeLabel = (type) => {
   const map = {
+    page: '页面',
     role: '角色',
     equip: '装备',
     achievement: '成就',
@@ -280,6 +281,7 @@ const typeLabel = (type) => {
 }
 
 const subTagLabel = (item) => {
+  if (item.type === 'page') return item.category || '页面直达'
   if (item.type === 'pet') return '魔物'
   if (item.type === 'pet_egg') return '魔物蛋'
   if (item.type === 'achievement') return item.category
@@ -444,6 +446,7 @@ const subTagLabel = (item) => {
 .item-type-badge.skin { background: rgba(176, 60, 128, 0.16); color: #96286a; }
 .item-type-badge.diary { background: rgba(138, 88, 42, 0.16); color: #7a4a1b; }
 .item-type-badge.activity { background: rgba(188, 114, 24, 0.16); color: #9c5210; }
+.item-type-badge.page { background: rgba(138, 106, 31, 0.16); color: #6e4e10; }
 
 .item-name {
   font-size: 14px;
@@ -568,6 +571,9 @@ const subTagLabel = (item) => {
 
 :deep(.dark-mode) .item-type-badge.activity,
 .dark-mode .item-type-badge.activity { background: rgba(235, 165, 68, 0.2); color: #f5c36c; }
+
+:deep(.dark-mode) .item-type-badge.page,
+.dark-mode .item-type-badge.page { background: rgba(216, 175, 86, 0.2); color: #f0cf82; }
 
 :deep(.dark-mode) .category-tag-pill,
 :deep(.dark-mode) .item-tag,
