@@ -1155,6 +1155,26 @@ function onImgError(event) {
   color: #b45309;
   border: 1px solid rgba(180, 83, 9, 0.2);
 }
+.dark-mode .elem--火, .dark-mode .collapsed-elem.elem--火 {
+  background: rgba(220, 38, 38, 0.22);
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+.dark-mode .elem--水, .dark-mode .collapsed-elem.elem--水 {
+  background: rgba(2, 132, 199, 0.22);
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.35);
+}
+.dark-mode .elem--风, .dark-mode .collapsed-elem.elem--风 {
+  background: rgba(16, 149, 106, 0.22);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+.dark-mode .elem--地, .dark-mode .collapsed-elem.elem--地 {
+  background: rgba(180, 83, 9, 0.22);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+}
 
 /* 槽位被动点亮概览 */
 .sim-slot__buff-row {

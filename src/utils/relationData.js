@@ -5,9 +5,11 @@
  * 纯函数设计，既可在 Node 构建脚本中使用，也可在前端运行时使用。
  */
 
-import { isBlacklisted, isEquipTierHidden } from '../config/blacklist.js'
+import { isBlacklisted, isEquipTierHidden, isHiddenHero } from '../config/blacklist.js'
 
 const EXCLUDE_GLOBAL_CURRENCY_IDS = new Set(['item_00001', 'item_00002', 'item_00004'])
+// 主角（希尔）游戏内无法送礼，hero.json 中的 itemFavor（300）为无效占位值
+const NON_GIFTABLE_HERO_IDS = new Set(['hero_001'])
 
 function isTestOrDeprecatedItem(it) {
   if (!it || it.hide) return true
@@ -318,19 +320,41 @@ export function buildItemRelations({
     }
   }
 
+  // 8. 角色好感赠礼偏好（物品 -> 喜爱该物品的角色，按好感加成从高到低排）
+  for (const hero of heroList) {
+    if (!hero || !hero.id || NON_GIFTABLE_HERO_IDS.has(hero.id) || isHiddenHero(hero.id) || isBlacklisted(hero)) continue
+    for (const favor of hero.itemFavor || []) {
+      const itemId = favor?.id || favor?.typeId
+      const points = Number(favor?.points ?? favor?.value) || 0
+      if (!itemId || points <= 0) continue
+      addRelation(itemId, {
+        relationType: 'hero_favor',
+        relationLabel: `+${points} 好感`,
+        extra: `+${points} 好感`,
+        points,
+        targetType: 'hero',
+        id: hero.id,
+        name: hero.name,
+        icon: hero.icon,
+        quality: Number(hero.rare) || 3
+      })
+    }
+  }
+
   // 关系排序权重（让最重要的关系排在前面：角色与怪物第一梯队）
   const TYPE_ORDER = {
     hero_link: 1,
-    monster_drop: 2,
-    harvest_source: 3,
-    harvest_product: 4,
-    smithing_product: 5,
-    smithing_material: 6,
-    craft_product: 7,
-    craft_material: 8,
-    recipe_product: 9,
-    recipe_material: 10,
-    pet_link: 11
+    hero_favor: 2,
+    monster_drop: 3,
+    harvest_source: 4,
+    harvest_product: 5,
+    smithing_product: 6,
+    smithing_material: 7,
+    craft_product: 8,
+    craft_material: 9,
+    recipe_product: 10,
+    recipe_material: 11,
+    pet_link: 12
   }
 
   for (const itemId of Object.keys(relations)) {
@@ -338,6 +362,10 @@ export function buildItemRelations({
       const orderA = TYPE_ORDER[a.relationType] || 99
       const orderB = TYPE_ORDER[b.relationType] || 99
       if (orderA !== orderB) return orderA - orderB
+      if (a.relationType === 'hero_favor' && b.relationType === 'hero_favor') {
+        const diff = (Number(b.points) || 0) - (Number(a.points) || 0)
+        if (diff !== 0) return diff
+      }
       return (Number(b.quality) || 0) - (Number(a.quality) || 0)
     })
   }

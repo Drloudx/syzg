@@ -217,7 +217,7 @@
             </UiTag>
           </button>
           <UiTag tone="accent" class="badge element-badge">
-            <img :src="getImageUrl(`/images/HeroGachaShowPanel_Atlas/spGachaTag${getSpGachaElementSlug(selectedHero.element)}03.webp`)" class="badge-icon" />
+            <img :src="getImageUrl(`/images/HeroGachaShowPanel_Atlas/spGachaTag${getSpGachaElementSlug(selectedHero.element)}03.webp`)" class="badge-icon badge-icon--element" />
             {{ selectedHero.elementName }}属性
           </UiTag>
           <UiTag :quality="selectedHero.rare" class="badge rare-badge">
@@ -1786,6 +1786,11 @@ const handleGiftClick = (giftId) => {
   object-fit: contain;
   margin-right: 2px;
 }
+.badge-icon--element {
+  width: 26px;
+  height: 26px;
+  margin: -5px -2px -5px -4px;
+}
 .hero-fav-gifts-inline {
   display: flex;
   align-items: center;
@@ -2284,6 +2289,11 @@ const handleGiftClick = (giftId) => {
   font-weight: 700;
   background: rgba(138, 106, 31, 0.22);
   color: #634607;
+}
+.dark-mode .cost-range-badge,
+.dark-theme .cost-range-badge {
+  background: rgba(212, 168, 72, 0.22);
+  color: #f3ca6b;
 }
 .cost-plan-tabs {
   display: flex;

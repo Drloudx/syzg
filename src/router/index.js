@@ -245,6 +245,18 @@ const routes = [
     component: () => import('../views/ChaptersView.vue')
   },
   {
+    path: '/skins',
+    name: 'skins',
+    component: () => import('../views/SkinsView.vue'),
+    meta: { title: '角色皮肤' }
+  },
+  {
+    path: '/diary',
+    name: 'diary',
+    component: () => import('../views/DiaryView.vue'),
+    meta: { title: '冒险日记' }
+  },
+  {
     path: '/glossary',
     name: 'glossary',
     component: () => import('../views/GlossaryView.vue')
@@ -293,6 +305,12 @@ const routes = [
     name: 'activity-dungeons',
     component: () => import('../views/ActivityDungeonsView.vue'),
     meta: { title: '活动副本' }
+  },
+  {
+    path: '/activities',
+    name: 'activities',
+    component: () => import('../views/ActivitiesView.vue'),
+    meta: { title: '活动汇总' }
   },
   {
     path: '/gacha',

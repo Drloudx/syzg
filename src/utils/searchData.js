@@ -139,6 +139,8 @@ function buildHiddenSearchList(hiddenList = []) {
     const extraKeywords = label === '魔物蛋' ? '魔物蛋巢 魔物蛋' : label
     return {
       id: `${h.roomId || ''}:${h.collectName || ''}`,
+      hiddenId: h.id || h.roomId || '',
+      bigMapName: h.bigMapName || '',
       type: 'hidden',
       name: h.collectName || h.roomName || '',
       quality: 3,
@@ -410,6 +412,308 @@ function buildGlossarySearchList(glossaryJson) {
   return list
 }
 
+function stripBracesText(value) {
+  return String(value ?? '').replace(/\{([^}]*)\}/g, '$1').replace(/\s+/g, ' ').trim()
+}
+
+function buildSkinSearchList(heroesJson) {
+  const heroList = heroesJson?.heroes || (Array.isArray(heroesJson) ? heroesJson : [])
+  const list = []
+  for (const h of heroList) {
+    if (!h || isHiddenHero(h.id) || isBlacklisted(h)) continue
+    for (const skin of h.skins || []) {
+      const skinId = skin?.id || skin?.typeId
+      if (!skinId || skinId === 'default' || !skin?.name) continue
+      const attrText = (skin.attributes || []).map(a => a.key).filter(Boolean).join(' ')
+      list.push({
+        id: skinId,
+        heroId: h.id,
+        type: 'skin',
+        name: skin.name,
+        quality: Number(skin.quality) || Number(h.rare) || 4,
+        category: '皮肤',
+        subTag: h.name || '',
+        categoryTags: ['皮肤', h.name].filter(Boolean),
+        keywords: `${skin.name} ${h.name || ''} 皮肤 时装 ${skin.from || ''} ${attrText}`.toLowerCase()
+      })
+    }
+  }
+  return list
+}
+
+function buildRelicSearchList(relicsJson) {
+  const relics = relicsJson?.relics || []
+  return relics
+    .filter(r => r && r.id && r.name && !isBlacklisted({ id: r.id, name: r.name, desc: r.tip }))
+    .map(r => {
+      const typeLabel = r.type === 'core' ? '核心遗器' : '基础遗器'
+      const levelText = (r.levels || []).map(lv => stripBracesText(lv.text)).filter(Boolean).slice(0, 2).join(' ')
+      const resonanceText = (r.resonances || []).map(res => stripBracesText(res.text)).filter(Boolean).join(' ')
+      return {
+        id: r.id,
+        type: 'relic',
+        name: r.name,
+        quality: r.type === 'core' ? 5 : 3,
+        category: '遗器',
+        subTag: typeLabel,
+        categoryTags: ['遗器', r.type === 'core' ? '核心' : '基础', r.categoryName || r.attributeName].filter(Boolean),
+        keywords: `${r.name} 遗器 ${typeLabel} ${r.categoryName || ''} ${r.attributeName || ''} ${stripBracesText(r.tip)} ${levelText} ${resonanceText}`.toLowerCase()
+      }
+    })
+}
+
+function buildRuneSearchList(runesJson) {
+  const runes = runesJson?.runes || []
+  return runes
+    .filter(r => r && r.id && r.name && !isBlacklisted({ id: r.id, name: r.name, desc: r.desc }))
+    .map(r => {
+      const eff = r.effect || {}
+      const positions = Array.isArray(eff.positionLabels) ? eff.positionLabels : []
+      return {
+        id: r.id,
+        type: 'rune',
+        name: r.name,
+        quality: Number(r.quality) || 1,
+        category: '符石',
+        subTag: eff.skillName || '符石',
+        categoryTags: ['符石', eff.skillName, ...positions.slice(0, 2)].filter(Boolean),
+        keywords: `${r.name} 符石 附魔 ${eff.skillName || ''} ${positions.join(' ')} ${stripBracesText(eff.description)}`.toLowerCase()
+      }
+    })
+}
+
+function buildTowerSearchList(towerJson) {
+  const layers = towerJson?.layers || []
+  return layers
+    .filter(l => l && l.layer)
+    .map(l => {
+      const elements = (l.elements || []).map(e => e.name).filter(Boolean)
+      const monsterNames = [...new Set(
+        (l.rounds || []).flat().map(m => m?.name).filter(Boolean)
+      )]
+      const bossLabel = l.isBoss ? '首领层' : '普通层'
+      return {
+        id: `layer-${l.layer}`,
+        layer: l.layer,
+        type: 'tower',
+        name: `神匠之塔 ${l.name || `第 ${l.layer} 层`}`,
+        quality: l.isBoss ? 5 : 3,
+        category: '神匠之塔',
+        subTag: bossLabel,
+        categoryTags: ['神匠之塔', l.isBoss ? '首领' : '常规', ...elements.slice(0, 2)].filter(Boolean),
+        keywords: `神匠之塔 爬塔 第${l.layer}层 ${l.layer}层 ${l.name || ''} ${bossLabel} ${elements.join(' ')} ${monsterNames.join(' ')} ${l.des || ''} ${l.bossRule || ''}`.toLowerCase()
+      }
+    })
+}
+
+function buildActivityDungeonSearchList(activityDungeonsJson) {
+  const dungeons = activityDungeonsJson?.dungeons || []
+  const list = []
+  for (const d of dungeons) {
+    if (!d || !d.id || isBlacklisted({ id: d.id, name: d.name })) continue
+    const title = d.name || d.activityName || d.id
+    list.push({
+      id: d.id,
+      dungeonId: d.id,
+      type: 'activity_dungeon',
+      name: title,
+      quality: 5,
+      category: '活动副本',
+      subTag: d.activityName || '活动副本',
+      categoryTags: ['活动副本', d.activityName].filter(Boolean),
+      keywords: `${title} ${d.activityName || ''} 活动副本 秘境 ${d.pointItem?.name || ''}`.toLowerCase()
+    })
+    for (const ev of d.events || []) {
+      if (!ev || !ev.id || !ev.title) continue
+      list.push({
+        id: `${d.id}:${ev.id}`,
+        dungeonId: d.id,
+        eventId: ev.id,
+        type: 'activity_dungeon',
+        name: ev.title,
+        quality: 4,
+        category: '活动副本',
+        subTag: `${title} · 事件`,
+        categoryTags: ['活动副本', title, '随机事件'],
+        keywords: `${ev.title} ${title} ${d.activityName || ''} 活动副本 随机事件`.toLowerCase()
+      })
+    }
+  }
+  return list
+}
+
+function buildFreightSearchList(freightJson) {
+  const list = []
+  for (const o of freightJson?.orders || []) {
+    if (!o || !o.name) continue
+    const reqItems = (o.items || []).map(it => it.name).filter(Boolean).join(' ')
+    list.push({
+      id: `order:${o.orderTypeId || o.name}`,
+      type: 'freight',
+      name: o.name,
+      quality: Number(o.orderValue) >= 3 ? 4 : 3,
+      category: '货运站',
+      subTag: '货运订单',
+      categoryTags: ['货运站', '订单'],
+      freightTab: 'orders',
+      keywords: `${o.name} 货运站 货运 订单 ${o.tip || ''} ${o.charaText || ''} ${reqItems}`.toLowerCase()
+    })
+  }
+  for (const g of freightJson?.goods || []) {
+    if (!g || !g.name) continue
+    list.push({
+      id: `good:${g.typeId || g.name}`,
+      type: 'freight',
+      name: g.name,
+      quality: Number(g.quality) || 2,
+      category: '货运站',
+      subTag: '贸易货品',
+      categoryTags: ['货运站', '市场'],
+      freightTab: 'market',
+      keywords: `${g.name} 货运站 货运 市场 贸易 货品 ${g.tip || ''}`.toLowerCase()
+    })
+  }
+  return list
+}
+
+function buildDailySearchList(dailyJson) {
+  const plans = dailyJson?.plans || []
+  return plans
+    .filter(p => p && p.typeId && p.name && !isBlacklisted({ id: p.typeId, name: p.name }))
+    .map(p => {
+      const stageNames = (p.stages || []).map(s => s.name).filter(Boolean).join(' ')
+      return {
+        id: p.typeId,
+        type: 'daily',
+        name: p.name,
+        quality: p.special ? 4 : 3,
+        category: '日常计划',
+        subTag: p.special ? '限时计划' : '常驻计划',
+        categoryTags: ['日常计划', p.special ? '限时' : '常驻'],
+        keywords: `${p.name} 日常计划 日常 计划书 ${p.des || ''} ${stageNames}`.toLowerCase()
+      }
+    })
+}
+
+function buildDiarySearchList(adventureDiaryJson) {
+  if (!adventureDiaryJson) return []
+  // 词条/序章支线正文中偶现远期地名（如「大书院」提及霜烬平原），从搜索关键词摘录中剔除以免误触发全局黑名单隐藏词条本身
+  const cleanSnippet = text => String(text || '').replace(/黑森林|霜烬平原/g, '').trim()
+  const list = []
+  for (const ch of adventureDiaryJson.mainChapters || []) {
+    const body = cleanSnippet((ch.parts || []).map(p => p.text).join(' ').slice(0, 120))
+    list.push({
+      id: ch.id,
+      type: 'diary',
+      name: ch.title,
+      quality: 4,
+      category: '冒险日记',
+      subTag: '主线章节',
+      categoryTags: ['冒险日记', '主线'],
+      diaryTab: 'main',
+      diaryId: ch.id,
+      keywords: `${ch.title} 冒险日记 主线 ${body}`.toLowerCase()
+    })
+  }
+  for (const sub of adventureDiaryJson.subStories || []) {
+    list.push({
+      id: sub.id,
+      type: 'diary',
+      name: sub.title,
+      quality: 3,
+      category: '冒险日记',
+      subTag: '支线章节',
+      categoryTags: ['冒险日记', '支线'],
+      diaryTab: 'sub',
+      diaryId: sub.id,
+      keywords: `${sub.title} 冒险日记 支线 ${sub.chapterLabel || ''} ${cleanSnippet(sub.excerpt)}`.toLowerCase()
+    })
+  }
+  for (const w of adventureDiaryJson.words || []) {
+    list.push({
+      id: w.id,
+      type: 'diary',
+      name: w.title,
+      quality: 2,
+      category: '冒险日记',
+      subTag: '词条',
+      categoryTags: ['冒险日记', '词条'],
+      diaryTab: 'word',
+      diaryId: w.id,
+      keywords: `${w.title} 冒险日记 世界观 词条 ${cleanSnippet(String(w.text || '').slice(0, 100))}`.toLowerCase()
+    })
+  }
+  for (const b of adventureDiaryJson.books || []) {
+    list.push({
+      id: b.id,
+      type: 'diary',
+      name: b.title,
+      quality: 4,
+      category: '冒险日记',
+      subTag: '书籍',
+      categoryTags: ['冒险日记', '书籍'],
+      diaryTab: 'book',
+      diaryId: b.id,
+      keywords: `${b.title} 冒险日记 书籍 典籍 ${b.excerpt || ''}`.toLowerCase()
+    })
+  }
+  for (const cg of adventureDiaryJson.cgs || []) {
+    list.push({
+      id: cg.id,
+      type: 'diary',
+      name: cg.title,
+      quality: 5,
+      category: '冒险日记',
+      subTag: '剧情CG',
+      categoryTags: ['冒险日记', 'CG'],
+      diaryTab: 'cg',
+      diaryId: cg.id,
+      keywords: `${cg.title} 冒险日记 cg 剧情插画`.toLowerCase()
+    })
+  }
+  for (const board of adventureDiaryJson.tipBoards || []) {
+    for (const tip of board.tips || []) {
+      list.push({
+        id: tip.id,
+        type: 'diary',
+        name: tip.title,
+        quality: 2,
+        category: '冒险日记',
+        subTag: '告示板',
+        categoryTags: ['冒险日记', board.name],
+        diaryTab: 'board',
+        diaryId: tip.id,
+        keywords: `${tip.title} 冒险日记 告示板 ${board.name} ${tip.sign || ''} ${tip.taskName || ''}`.toLowerCase()
+      })
+    }
+  }
+  return list
+}
+
+function buildActivitiesSearchList(activitiesJson) {
+  const cleanSnippet = text => String(text || '').replace(/测试|黑森林|霜烬平原/g, '').trim()
+  const list = []
+  for (const act of activitiesJson?.activities || []) {
+    if (!act?.id || !act?.name) continue
+    const rewardNames = cleanSnippet([
+      ...(act.previewRewards || []).map(r => r.name),
+      ...(act.totalRewards || []).map(r => r.name)
+    ].filter(Boolean).join(' '))
+    const summaryText = cleanSnippet(act.summary)
+    list.push({
+      id: act.id,
+      type: 'activity',
+      name: act.name,
+      quality: act.category === 'pass' || act.category === 'limited' ? 5 : 4,
+      category: '活动汇总',
+      subTag: act.categoryLabel || '活动',
+      categoryTags: ['活动汇总', act.categoryLabel || '活动'],
+      keywords: `${act.name} 活动汇总 活动 ${act.categoryLabel || ''} ${summaryText} ${rewardNames}`.toLowerCase()
+    })
+  }
+  return list
+}
+
 export function buildSearchData(maps) {
   const officialExchangeIndex = buildOfficialExchangeIndex({
     shopRes: maps.shopJson,
@@ -422,23 +726,50 @@ export function buildSearchData(maps) {
     heroJson, itemJson, monJson, fileMonJson, petJson, achievementJson, rewardJson,
     menuJson, buffJson, gameSettingJson,
     randomEventInfoJson, randomEventAreaJson, exploreAreaJson, itemExchangeJson,
+    heroesJson, petsJson, relicsJson, runesJson, parsedTowerJson, activityDungeonsJson, freightJson, dailyJson, adventureDiaryJson, activitiesJson,
     pvpSources = {}, hiddenSources = {}, hiddenList = [], dungeonSources = {}
   } = maps
+
+  const parsedHeroMap = new Map(
+    (heroesJson?.heroes || (Array.isArray(heroesJson) ? heroesJson : []))
+      .filter(h => h && h.id)
+      .map(h => [h.id, h])
+  )
+  const parsedPetMap = new Map(
+    (petsJson?.pets || (Array.isArray(petsJson) ? petsJson : []))
+      .filter(p => p && p.id)
+      .map(p => [p.id, p])
+  )
 
   // ---------- 1. Roles ----------
   const heroDatas = heroJson?.datas || {}
   const rawRoles = Object.values(heroDatas)
     .filter(h => h.hide !== true && !isHiddenHero(h.typeId))
-    .map(h => ({
-      id: h.typeId,
-      type: 'role',
-      name: h.name,
-      quality: h.rare || 3,
-      class: JOB_NAMES[h.job] || '未知职业',
-      element: ELEMENT_NAMES[h.element] || '无',
-      desc: h.name2 || h.des || '',
-      skillName: h.normalAttack || ''
-    }))
+    .map(h => {
+      const parsed = parsedHeroMap.get(h.typeId)
+      const skillNames = parsed
+        ? [
+            ...(parsed.skills || []).map(s => s.name),
+            ...(parsed.starSkills || []).map(s => s.name),
+            ...(parsed.talentSkills || []).map(s => s.name),
+            ...(parsed.skins || []).map(s => s.name)
+          ].filter(Boolean).join(' ')
+        : ''
+      return {
+        id: rId(h),
+        type: 'role',
+        name: h.name,
+        quality: h.rare || 3,
+        class: JOB_NAMES[h.job] || '未知职业',
+        element: ELEMENT_NAMES[h.element] || '无',
+        desc: h.name2 || h.des || '',
+        skillName: skillNames || h.normalAttack || ''
+      }
+    })
+
+  function rId(h) {
+    return h.typeId
+  }
 
   // ---------- 2. 角色碎片映射 ----------
   const roleNameById = {}
@@ -460,22 +791,28 @@ export function buildSearchData(maps) {
   const rawPetData = petJson || {}
   const petList = []
   Object.values(rawPetData.datas || {}).forEach(p => {
+    const petId = p.monId || p.typeId
     // 手工隐藏魔物（blacklist.js HIDDEN_PET_IDS）不进搜索
-    if (isHiddenPet(p.monId || p.typeId)) return
+    if (isHiddenPet(petId)) return
     const star = p.star || 1
     const starDisplay = star + 2
+    const parsedPet = parsedPetMap.get(petId)
+    const petSkillNames = (parsedPet?.skills || []).map(s => s.name).filter(Boolean).join(' ')
+    const petTraitText = parsedPet?.trait?.name
+      ? `${parsedPet.trait.name} ${stripBracesText(parsedPet.trait.maxText)}`
+      : ''
     petList.push({
-      id: p.monId || p.typeId,
+      id: petId,
       type: 'pet',
       name: p.name,
       quality: p.star >= 3 ? 5 : (p.star === 2 ? 4 : 3),
       category: '魔物',
       categoryTags: ['魔物'],
       subTag: `${starDisplay}星`,
-      keywords: `${p.name} 魔物 魔物图鉴 ${p.des || ''}`.toLowerCase()
+      keywords: `${p.name} 魔物 魔物图鉴 ${petSkillNames} ${petTraitText} ${p.des || ''}`.toLowerCase()
     })
     petList.push({
-      id: p.monId || p.typeId,
+      id: petId,
       type: 'pet_egg',
       name: `${p.name}的蛋`,
       quality: p.star >= 3 ? 5 : (p.star === 2 ? 4 : 3),
@@ -666,7 +1003,16 @@ export function buildSearchData(maps) {
     ...buildPartnerMailSearchList(maps),
     ...buildDungeonSearchList(maps.dungeonsJson),
     ...buildChapterSearchList(maps.chaptersJson),
-    ...buildGlossarySearchList(maps.glossaryJson)
+    ...buildGlossarySearchList(maps.glossaryJson),
+    ...buildSkinSearchList(heroesJson),
+    ...buildRelicSearchList(relicsJson),
+    ...buildRuneSearchList(runesJson),
+    ...buildTowerSearchList(parsedTowerJson || (maps.towerJson?.layers ? maps.towerJson : null)),
+    ...buildActivityDungeonSearchList(activityDungeonsJson),
+    ...buildFreightSearchList(freightJson),
+    ...buildDailySearchList(dailyJson),
+    ...buildDiarySearchList(adventureDiaryJson),
+    ...buildActivitiesSearchList(activitiesJson)
   ]
 
   // ---------- 8. Item Sources ----------
@@ -799,6 +1145,11 @@ export function buildSearchData(maps) {
   })
 
   for (const [itemId, sources] of Object.entries(buildSupplementalItemSources(maps))) {
+    const shopIds = new Set(sources.filter(source => source.type === 'shop').map(source => source.id))
+    if (shopIds.size > 0) {
+      itemSources[itemId] = ensureSourceList(itemId).filter(source =>
+        !(source.type === 'exchange' && source.category === 'shop' && shopIds.has(source.id)))
+    }
     ensureSourceList(itemId).push(...sources)
   }
 

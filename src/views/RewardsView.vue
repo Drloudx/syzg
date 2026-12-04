@@ -1421,6 +1421,24 @@ const closePrevImg = () => {
   color: #216e43;
 }
 
+.dark-mode .rule-badge--once,
+.dark-theme .rule-badge--once {
+  background: rgba(235, 180, 60, 0.2);
+  color: #f3ca6b;
+}
+
+.dark-mode .rule-badge--daily,
+.dark-theme .rule-badge--daily {
+  background: rgba(86, 176, 255, 0.2);
+  color: #82c4fa;
+}
+
+.dark-mode .rule-badge--hide,
+.dark-theme .rule-badge--hide {
+  background: rgba(185, 130, 255, 0.2);
+  color: #d0a8ff;
+}
+
 .dark-mode .rule-badge--nest {
   background: rgba(68, 178, 116, 0.2);
   color: #7ee0a8;

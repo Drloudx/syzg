@@ -951,8 +951,10 @@ const loadTasks = async () => {
         if (item.close) {
           errorMessage.value = '该任务已下架，无法查看'
         } else {
-          await nextTick()
-          await taskGrid.value?.scrollToItem(item.id)
+          if (typeof window !== 'undefined' && window.innerWidth < 1025) {
+            await nextTick()
+            await taskGrid.value?.scrollToItem(item.id)
+          }
           if (operation === loadOperation && route.query.task === taskId) openDetail(item)
         }
       }

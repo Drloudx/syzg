@@ -1,5 +1,5 @@
 import { isBlacklisted } from '../config/blacklist.js'
-import { buildOfficialExchangeIndex, isVisibleExchange } from './exchangeData.js'
+import { buildOfficialExchangeIndex, getExchangeSourceMeta, isVisibleExchange } from './exchangeData.js'
 import { getMapName } from './gameMappings.js'
 import { parseRewardGroups, getObtainableRewardRules } from './acquisitionRules.js'
 
@@ -306,15 +306,19 @@ export function buildSupplementalItemSources(maps) {
     } else if (hasShopIndex && !isVisibleExchange(entry, officialShopIndex)) {
       continue
     }
+    const meta = hasShopIndex ? getExchangeSourceMeta(entry, officialShopIndex) : null
     const catLabel = cats.filter(c => c !== '商城').join(' · ')
     const packName = isPack ? (text(packInfo[entry.id]?.name) || text(entry.name)) : ''
     const detail = [catLabel, packName && packName !== catLabel ? packName : ''].filter(Boolean).join(' · ')
-    addReward(entry.reward, {
+    const sourceEntry = {
       type: 'shop',
       id: entry.id,
-      name: catLabel || '商城',
+      name: meta?.subLabel ? `${meta.categoryLabel} · ${meta.subLabel}` : (catLabel || '商城'),
       des: `商城购买${detail ? ` · ${detail}` : ''}`
-    })
+    }
+    if (meta?.category) sourceEntry.category = meta.category
+    if (meta?.sub) sourceEntry.sub = meta.sub
+    addReward(entry.reward, sourceEntry)
   }
 
   /*

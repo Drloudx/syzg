@@ -420,14 +420,17 @@ const PAGE_TITLES = {
   '/recipes': '食谱查询',
   '/misc': '其他',
   '/achievement': '成就查询',
+  '/diary': '冒险日记',
   '/tasks': '任务图鉴',
   '/events': '事件图鉴',
   '/exchange': '兑换商店',
   '/petseggs': '魔物收益',
   '/dungeons': '副本图鉴',
   '/chapters': '关卡图鉴',
+  '/skins': '角色皮肤',
   '/tower': '神匠之塔',
   '/activity-dungeons': '活动副本',
+  '/activities': '活动汇总',
   '/glossary': '词条',
   '/gacha': '模拟招募',
   '/gacha/analysis': '抽卡分析',
@@ -736,7 +739,13 @@ const aboutMounted = ref(false)
 const updateModalMounted = ref(isNative)
 
 watch(() => itemModalState.visible, (v) => { if (v) itemModalMounted.value = true }, { immediate: true })
-watch(() => monsterModalState.visible, (v) => { if (v) monsterModalMounted.value = true }, { immediate: true })
+watch(
+  [() => monsterModalState.visible, () => route.path === '/monsters' && Boolean(route.query.id)],
+  ([visible, hasRouteMonster]) => {
+    if (visible || hasRouteMonster) monsterModalMounted.value = true
+  },
+  { immediate: true }
+)
 watch(isAccountOpen, (v) => { if (v) accountModalMounted.value = true }, { immediate: true })
 watch(() => rewardModalState.visible, (v) => { if (v) rewardModalMounted.value = true }, { immediate: true })
 watch(showMenuModeModal, (v) => { if (v) menuModeMounted.value = true }, { immediate: true })

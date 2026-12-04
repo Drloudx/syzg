@@ -112,7 +112,7 @@
 
     <!-- 使用效果 / 料理效果 / 内容展示 -->
     <UiSection
-      v-if="displayUseDes || recipeInfo || bookContent || isRecipeItem"
+      v-if="displayUseDes || recipeInfo || bookContent || isRecipeItem || likedGiftEffectText"
       :title="effectSectionTitle"
     >
       <!-- 书籍内容 -->
@@ -129,7 +129,10 @@
           <strong>{{ recipeInfo.effectStacks }}</strong>
         </div>
       </template>
-      <p v-else-if="displayUseDes" class="use-des" v-html="formatUseDes(displayUseDes)"></p>
+      <template v-else>
+        <p v-if="displayUseDes" class="use-des" v-html="formatUseDes(displayUseDes)"></p>
+        <p v-if="likedGiftEffectText" class="use-des use-des--liked-gift" v-html="formatUseDes(likedGiftEffectText)"></p>
+      </template>
     </UiSection>
 
     <UiSection v-if="potionInfo" title="药水毒性">
@@ -710,12 +713,47 @@
       <UiInfoRow label="售价" :value="item.sellPrice + ' 银币'" />
     </UiSection>
 
-    <!-- 关联信息 -->
-    <UiSection v-if="relatedItems && relatedItems.length" title="关联信息">
+    <!-- 伙伴赠礼偏好 -->
+    <UiSection v-if="favorHeroRelations.length" title="伙伴赠礼偏好">
       <div class="related-scroll-wrapper">
         <div class="related-cards-track">
           <div
-            v-for="rel in relatedItems"
+            v-for="rel in favorHeroRelations"
+            :key="`${rel.targetType}:${rel.id}:${rel.relationType}`"
+            class="related-item-card"
+            :title="`赠送给 ${rel.name}${rel.extra ? `（${rel.extra}）` : ''}`"
+            @click="handleRelatedClick(rel)"
+          >
+            <div
+              class="related-item-card__slot"
+              :class="[`quality-border-${rel.quality || 1}`, `quality-bg-${rel.quality || 1}`]"
+            >
+              <img
+                :src="getRelatedIcon(rel)"
+                :alt="rel.name"
+                class="related-item-card__icon is-hero"
+                loading="lazy"
+                decoding="async"
+                @error="handleImageFallback"
+              />
+              <span class="related-item-card__tag tag-hero_favor">
+                {{ rel.relationLabel }}
+              </span>
+            </div>
+            <div class="related-item-card__name" :class="rel.quality ? `quality-text-${rel.quality}` : ''">
+              {{ rel.name }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </UiSection>
+
+    <!-- 关联信息 -->
+    <UiSection v-if="generalRelatedItems.length" title="关联信息">
+      <div class="related-scroll-wrapper">
+        <div class="related-cards-track">
+          <div
+            v-for="rel in generalRelatedItems"
             :key="`${rel.targetType}:${rel.id}:${rel.relationType}`"
             class="related-item-card"
             :title="`${rel.relationLabel}：${rel.name}${rel.extra ? `（${rel.extra}）` : ''}`"
@@ -1583,6 +1621,25 @@ const relatedItems = computed(() => {
   return resolveItemRelations(props.item, globalItemRelations.value)
 })
 
+const favorHeroRelations = computed(() => {
+  return relatedItems.value.filter(rel => rel.relationType === 'hero_favor')
+})
+
+const likedGiftEffectText = computed(() => {
+  const pts = [...new Set(
+    favorHeroRelations.value
+      .map(rel => Number(rel.points) || 0)
+      .filter(v => v > 0)
+  )].sort((a, b) => a - b)
+  if (!pts.length) return ''
+  const rangeText = pts.length === 1 ? String(pts[0]) : `${pts[0]}~${pts[pts.length - 1]}`
+  return `赠送给喜欢的伙伴可以提升 {${rangeText}} 好感度。`
+})
+
+const generalRelatedItems = computed(() => {
+  return relatedItems.value.filter(rel => rel.relationType !== 'hero_favor')
+})
+
 const similarItems = computed(() => {
   return resolveSimilarItems(props.item, globalSimilarItems.value)
 })
@@ -1726,8 +1783,9 @@ const groupedSources = computed(() => {
     }
   })
 
-  // 兑换来源按兑换页分类顺序排列，委托兑换内部复用地图映射顺序。
+  // 兑换与商城购买来源按兑换页分类顺序排列，委托兑换内部复用地图映射顺序。
   groups.exchange.sources.sort(compareExchangeSources)
+  groups.shop.sources.sort(compareExchangeSources)
 
   // 保留关卡首次出现顺序；同一关卡内部按金、银、铜宝箱排列。
   const dungeonBattleOrder = new Map()
@@ -1766,6 +1824,9 @@ const canNavigateToSource = (src) => {
   if (src.type === 'facility') {
     const recipe = facilityCraftingRecipes.value.find(r => r.facility === src.facility && Number(r.level) === Number(src.level))
     if (recipe && !canOpenFacilityRecipe(recipe)) return false
+  }
+  if (src.type === 'shop') {
+    return Boolean(src.category || src.sub)
   }
   return ['monster', 'achievement', 'recipe', 'pvp', 'hidden', 'task', 'exchange', 'dungeon', 'stage', 'smithing', 'facility', 'event', 'explore', 'plant', 'camp', 'container', 'gacha', 'relicFirst', 'relicClear', 'relicExplore', 'relicEvent'].includes(src.type)
 }
@@ -1815,7 +1876,7 @@ const handleSourceClick = (src) => {
     targetPath = '/tasks'
     targetQuery = { task: src.id || '' }
   }
-  else if (src.type === 'exchange') {
+  else if (src.type === 'exchange' || src.type === 'shop') {
     targetPath = '/exchange'
     targetQuery = {
       cat: src.category || 'entrust',
@@ -2256,6 +2317,9 @@ onBeforeUnmount(cancelBodyScrollRestore)
   line-height: 1.75;
   color: var(--text-main, #3e2a14);
   white-space: pre-wrap;
+}
+.use-des--liked-gift {
+  margin-top: 6px;
 }
 .book-content-box {
   margin-bottom: 12px;
@@ -3249,6 +3313,11 @@ onBeforeUnmount(cancelBodyScrollRestore)
   background: rgba(184, 115, 51, 0.92);
   color: #fff;
   border: 1px solid rgba(255, 215, 0, 0.6);
+}
+.related-item-card__tag.tag-hero_favor {
+  background: rgba(176, 48, 96, 0.92);
+  color: #fff;
+  border: 1px solid rgba(255, 168, 198, 0.7);
 }
 .related-item-card__tag.tag-harvest_product,
 .related-item-card__tag.tag-harvest_source {

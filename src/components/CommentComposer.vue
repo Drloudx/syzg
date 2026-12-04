@@ -161,8 +161,23 @@
     <p v-if="overLimit" class="comment-submit-error" role="alert">
       评论最多 {{ MAX_BODY }} 字，请精简后再发
     </p>
-    <p v-else-if="error" class="comment-submit-error" role="alert">{{ error }}</p>
+    <div v-else-if="error" class="comment-submit-error-row" role="alert">
+      <p class="comment-submit-error">{{ error }}</p>
+      <button
+        v-if="lastFailed"
+        type="button"
+        class="comment-inline-action"
+        :disabled="submitting || !canSubmit"
+        @click="submit"
+      >
+        {{ submitting ? '重试中...' : '重试' }}
+      </button>
+    </div>
     <p v-else-if="notice" class="comment-submit-notice" role="status">{{ notice }}</p>
+    <p v-else-if="draftRestored" class="comment-draft-hint" role="status">
+      已恢复上次未发送的草稿
+      <button type="button" class="comment-inline-action" @click="discardDraft">清空草稿</button>
+    </p>
   </form>
 </template>
 
@@ -180,7 +195,7 @@
  * 表情：正文里存的是 `[e:包:名]` token（见 `src/config/emoticons.js`），
  * 这里只负责"插入到光标处"与"按显示字数计数"，渲染由 `EmoticonText` 负责。
  */
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { UiButton, UiPopover, UiSplitButton } from './ui/index.js'
 import EmoticonPicker from './EmoticonPicker.vue'
 import {
@@ -195,6 +210,7 @@ import {
 import { getImageUrl } from '../utils/env.js'
 import { postComment } from '../utils/commentApi.js'
 import { notifyCommentPosted } from '../utils/commentEvents.js'
+import { clearCommentDraft, readCommentDraft, writeCommentDraft } from '../utils/commentDrafts.js'
 import { avatarPath } from '../utils/avatarCatalog.js'
 import { openAccountModal } from '../utils/accountModal.js'
 import { currentUser, isLoggedIn } from '../utils/authSession.js'
@@ -227,10 +243,63 @@ const form = reactive({ body: '', hp: '', replyTo: null })
 const submitting = ref(false)
 const error = ref('')
 const notice = ref('')
+const lastFailed = ref(false)
+const draftRestored = ref(false)
 /** 表情选择层的开关与锚点（锚点必须是 UiButton 的根 DOM） */
 const pickerVisible = ref(false)
 const emoticonBtn = ref(null)
 const bodyRef = ref(null)
+
+let draftSaveTimer = 0
+
+function cancelDraftSave() {
+  clearTimeout(draftSaveTimer)
+  draftSaveTimer = 0
+}
+
+function flushDraftSave(targetKey = props.pageKey) {
+  cancelDraftSave()
+  writeCommentDraft(targetKey, {
+    body: form.body,
+    replyTo: form.replyTo
+  })
+}
+
+function scheduleDraftSave() {
+  cancelDraftSave()
+  draftSaveTimer = setTimeout(() => {
+    draftSaveTimer = 0
+    writeCommentDraft(props.pageKey, {
+      body: form.body,
+      replyTo: form.replyTo
+    })
+  }, 250)
+}
+
+function hydrateDraft(targetKey = props.pageKey) {
+  cancelDraftSave()
+  error.value = ''
+  notice.value = ''
+  lastFailed.value = false
+  const saved = readCommentDraft(targetKey)
+  form.body = saved?.body || ''
+  form.replyTo = saved?.replyTo || null
+  draftRestored.value = Boolean(saved && (saved.body.trim() || saved.replyTo))
+  renderInput(form.body)
+}
+
+function discardDraft() {
+  cancelDraftSave()
+  form.body = ''
+  form.replyTo = null
+  error.value = ''
+  notice.value = ''
+  lastFailed.value = false
+  draftRestored.value = false
+  clearCommentDraft(props.pageKey)
+  renderInput('')
+  nextTick(() => bodyRef.value?.focus())
+}
 
 const emoticonAnchor = computed(() => emoticonBtn.value?.$el || null)
 
@@ -284,11 +353,15 @@ function startReply(comment) {
   form.replyTo = { id: comment.id, nick: comment.nick || '', body: comment.body || '' }
   error.value = ''
   notice.value = ''
+  lastFailed.value = false
+  flushDraftSave()
   nextTick(() => bodyRef.value?.focus())
 }
 
 function cancelReply() {
   form.replyTo = null
+  if (!form.body.trim()) draftRestored.value = false
+  flushDraftSave()
 }
 
 // ── 发送方式（Enter / Ctrl + Enter）─────────────────────────────────────────
@@ -450,6 +523,11 @@ function syncFromDom() {
   // 只剩一个空 <br> 时清掉：否则 `:empty` 不成立，占位符不显示
   if (el.childNodes.length === 1 && el.firstChild?.nodeName === 'BR') el.textContent = ''
   form.body = serializeNode(el)
+  lastFailed.value = false
+  if (!form.body.trim() && !form.replyTo) {
+    draftRestored.value = false
+  }
+  scheduleDraftSave()
 }
 
 /**
@@ -568,6 +646,7 @@ async function submit() {
   submitting.value = true
   error.value = ''
   notice.value = ''
+  lastFailed.value = false
   try {
     /*
      * 昵称与头像**不再传** —— 服务端从会话令牌解析账号，一律用账号上的值。
@@ -586,6 +665,9 @@ async function submit() {
       // 进待审：不直接插进列表，避免"看得见但别人看不见"的误导
       notice.value = data.notice || '评论已提交，将尽快审核后显示'
     }
+    cancelDraftSave()
+    clearCommentDraft(props.pageKey)
+    draftRestored.value = false
     form.body = ''
     // 回复目标用掉即清：下一条默认是普通评论（想继续回复就再点一次「回复」）
     form.replyTo = null
@@ -595,7 +677,9 @@ async function submit() {
     // 交给调用方刷新列表（发表区在组件外时由父组件调 CommentsPanel.addPostedComment）
     emit('posted', data)
   } catch (err) {
+    lastFailed.value = true
     error.value = err?.message || '发布失败，请稍后重试'
+    flushDraftSave()
   } finally {
     submitting.value = false
   }
@@ -608,16 +692,26 @@ async function submit() {
  */
 defineExpose({ startReply, cancelReply })
 
-// DOM 是视图：挂载后按 `form.body` 渲染一次（当前恒为空，留着是为了将来"编辑已发出的评论"），
-// 并把本机记住的发送方式读回来
+watch(() => props.pageKey, (nextKey, prevKey) => {
+  if (prevKey && prevKey !== nextKey) {
+    flushDraftSave(prevKey)
+  }
+  hydrateDraft(nextKey)
+})
+
+// DOM 是视图：挂载后恢复对应页面的本地草稿，并把本机记住的发送方式读回来
 onMounted(() => {
-  if (form.body) renderInput(form.body)
+  hydrateDraft(props.pageKey)
   try {
     const saved = localStorage.getItem(SEND_MODE_KEY)
     if (saved === 'enter' || saved === 'ctrlEnter') sendMode.value = saved
   } catch {
     /* 读不到就用默认 Enter 发送 */
   }
+})
+
+onBeforeUnmount(() => {
+  flushDraftSave()
 })
 </script>
 
@@ -937,6 +1031,13 @@ onMounted(() => {
   color: var(--accent-ink);
 }
 
+.comment-submit-error-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .comment-submit-error {
   margin: 0;
   color: var(--danger);
@@ -949,5 +1050,37 @@ onMounted(() => {
   color: var(--accent-ink);
   font-size: 13px;
   line-height: 1.6;
+}
+
+.comment-draft-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.comment-inline-action {
+  padding: 1px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 3px;
+  background: var(--paper-soft);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.comment-inline-action:hover:not(:disabled) {
+  background: var(--hover-bg, rgba(85, 117, 116, 0.14));
+}
+
+.comment-inline-action:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 </style>

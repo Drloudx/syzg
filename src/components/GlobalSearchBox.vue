@@ -94,7 +94,16 @@ const typeLabel = (type) => {
     partner_mail: '邮件',
     dungeon: '副本',
     chapter: '关卡',
-    glossary: '词条'
+    glossary: '词条',
+    relic: '遗器',
+    rune: '符石',
+    tower: '神匠之塔',
+    activity_dungeon: '活动副本',
+    freight: '货运',
+    daily: '日常',
+    skin: '皮肤',
+    diary: '日记',
+    activity: '活动'
   }
   return map[type] || '未知'
 }
@@ -255,6 +264,15 @@ const subTagLabel = (item) => {
 .item-type-badge.dungeon { background: rgba(108, 52, 131, 0.16); color: #6c3483; }
 .item-type-badge.chapter { background: rgba(31, 78, 121, 0.16); color: #1f4e79; }
 .item-type-badge.glossary { background: rgba(22, 110, 105, 0.16); color: #166e69; }
+.item-type-badge.relic { background: rgba(168, 72, 24, 0.16); color: #9a4012; }
+.item-type-badge.rune { background: rgba(45, 110, 158, 0.16); color: #245a82; }
+.item-type-badge.tower { background: rgba(128, 72, 160, 0.16); color: #6c3483; }
+.item-type-badge.activity_dungeon { background: rgba(155, 45, 75, 0.16); color: #8c2340; }
+.item-type-badge.freight { background: rgba(145, 102, 26, 0.16); color: #785312; }
+.item-type-badge.daily { background: rgba(38, 118, 86, 0.16); color: #1e6246; }
+.item-type-badge.skin { background: rgba(176, 60, 128, 0.16); color: #96286a; }
+.item-type-badge.diary { background: rgba(138, 88, 42, 0.16); color: #7a4a1b; }
+.item-type-badge.activity { background: rgba(188, 114, 24, 0.16); color: #9c5210; }
 
 .item-name {
   font-size: 14px;
@@ -352,6 +370,33 @@ const subTagLabel = (item) => {
 
 :deep(.dark-mode) .item-type-badge.glossary,
 .dark-mode .item-type-badge.glossary { background: rgba(60, 180, 170, 0.2); color: #7de0d5; }
+
+:deep(.dark-mode) .item-type-badge.relic,
+.dark-mode .item-type-badge.relic { background: rgba(235, 130, 70, 0.2); color: #f6a874; }
+
+:deep(.dark-mode) .item-type-badge.rune,
+.dark-mode .item-type-badge.rune { background: rgba(86, 176, 255, 0.18); color: #8ac9fa; }
+
+:deep(.dark-mode) .item-type-badge.tower,
+.dark-mode .item-type-badge.tower { background: rgba(180, 100, 220, 0.2); color: #d6a4f5; }
+
+:deep(.dark-mode) .item-type-badge.activity_dungeon,
+.dark-mode .item-type-badge.activity_dungeon { background: rgba(226, 90, 120, 0.2); color: #f594ac; }
+
+:deep(.dark-mode) .item-type-badge.freight,
+.dark-mode .item-type-badge.freight { background: rgba(220, 170, 60, 0.2); color: #f0c96a; }
+
+:deep(.dark-mode) .item-type-badge.daily,
+.dark-mode .item-type-badge.daily { background: rgba(70, 185, 130, 0.2); color: #7be2b0; }
+
+:deep(.dark-mode) .item-type-badge.skin,
+.dark-mode .item-type-badge.skin { background: rgba(230, 110, 175, 0.2); color: #f598ca; }
+
+:deep(.dark-mode) .item-type-badge.diary,
+.dark-mode .item-type-badge.diary { background: rgba(214, 152, 82, 0.2); color: #f2be7e; }
+
+:deep(.dark-mode) .item-type-badge.activity,
+.dark-mode .item-type-badge.activity { background: rgba(235, 165, 68, 0.2); color: #f5c36c; }
 
 :deep(.dark-mode) .category-tag-pill,
 :deep(.dark-mode) .item-tag,

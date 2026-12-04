@@ -40,10 +40,11 @@
     <UiEmptyState v-else-if="errorMessage" type="error" :text="errorMessage" @retry="loadEventsData" />
 
     <!-- 列表区（懒加载每批 60 项） -->
-    <UiCardGrid v-else id="eventsGridScroll">
+    <UiCardGrid v-else id="eventsGridScroll" :class="{ 'is-explore-grid': activeTab === 'explore' }">
       <UiItemCard
         v-for="item in displayedList"
         :key="item.id"
+        :class="`is-quality-${Number(item.quality) || 0}`"
         :img="item.imgUrl"
         :name="item.name"
         :quality="item.quality"
@@ -439,7 +440,21 @@ watch(
 .events-page :deep(.ui-item-card__slot) {
   aspect-ratio: 16 / 9;
   max-width: 100%;
+  background-image: none !important;
+  background-color: var(--paper-soft, #e9dcc3);
+  border: 2px solid var(--border-soft);
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), inset 0 0 14px rgba(135, 107, 72, 0.18);
 }
+/* 探索区域原图为 440×280（11:7），严格贴合原图比例避免上下裁切或露底框 */
+.events-page .is-explore-grid :deep(.ui-item-card__slot) {
+  aspect-ratio: 11 / 7;
+}
+.events-page :deep(.is-quality-1 .ui-item-card__slot) { border-color: var(--q1, #9e9e9e); }
+.events-page :deep(.is-quality-2 .ui-item-card__slot) { border-color: var(--q2, #4caf50); }
+.events-page :deep(.is-quality-3 .ui-item-card__slot) { border-color: var(--q3, #2196f3); }
+.events-page :deep(.is-quality-4 .ui-item-card__slot) { border-color: var(--q4, #9c27b0); }
+.events-page :deep(.is-quality-5 .ui-item-card__slot) { border-color: var(--q5, #ffb64d); }
 .events-page :deep(.ui-item-card__icon) {
   width: 100%;
   height: 100%;
@@ -533,10 +548,5 @@ watch(
  * 排成 3 列 × 2 行 = **6 个格子**——看起来像"一个区域显示了 6 个格子"的显示 bug
  * （图片未加载完时最明显，因为此时槽里没有 `<img>` 遮住背景）。
  */
-.events-page :deep(.ui-item-card__slot) {
-  background-color: var(--paper-soft, #e9dcc3);
-  border: 2px solid;
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), inset 0 0 14px rgba(135, 107, 72, 0.18);
-}
+/* 图槽已合并到上方 `.events-page :deep(.ui-item-card__slot)`，保留此注释作背景不重设 `background` 简写的提醒 */
 </style>

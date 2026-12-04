@@ -18,16 +18,19 @@ export const NAV_ROUTES = [
   { name: '食谱查询', path: '/recipes', icon: '/ui/item_30047.webp' },
   { name: '魔物收益', path: '/petseggs', icon: '/ui/pet_079.webp' },
   { name: '成就查询', path: '/achievement', icon: '/ui/achv_icon_adv.webp' },
+  { name: '冒险日记', path: '/diary', icon: '/images/Common_ItemIcon/item_20017.webp' },
   { name: '怪物图鉴', path: '/monsters', icon: '/ui/colect_mon_052.webp' },
   { name: '任务图鉴', path: '/tasks', icon: '/ui/task_tag1.webp' },
   { name: '事件图鉴', path: '/events', icon: '/ui/mtl1.webp' },
   { name: '副本图鉴', path: '/dungeons', icon: '/ui/map_r_fb_03.webp' },
   { name: '关卡图鉴', path: '/chapters', icon: '/ui/stage_crystal.webp' },
+  { name: '角色皮肤', path: '/skins', icon: '/images/Common_ItemIcon/skin060a.webp' },
   { name: '兑换商店', path: '/exchange', icon: '/ui/map_r_fb_19.webp' },
   { name: '货运站', path: '/freight', icon: '/ui/cart_wagon.webp' },
   { name: '日常计划', path: '/daily', icon: '/ui/plan02.webp' },
   { name: '神匠之塔', path: '/tower', icon: '/ui/item_25002.webp' },
   { name: '活动副本', path: '/activity-dungeons', icon: '/ui/item_20035.webp' },
+  { name: '活动汇总', path: '/activities', icon: '/images/Common_ItemIcon/item_20023.webp' },
   { name: '模拟招募', path: '/gacha', icon: '/ui/item_20004.webp' },
   { name: '抽卡分析', path: '/gacha/analysis', icon: '/ui/item_20004_analysis.webp' },
   { name: '相关模拟', path: '/sims', icon: '/ui/colect_mon_072.webp' },
@@ -42,12 +45,13 @@ export const NAV_CATEGORY_DEFINITIONS = [
     adminTitle: '核心图鉴',
     paths: [
       '/items', '/heroes', '/pets', '/equip', '/monsters',
-      '/tasks', '/dungeons', '/chapters', '/relics', '/runes', '/furniture', '/facilities',
-      '/events', '/recipes', '/achievement',
+      '/tasks', '/dungeons', '/chapters', '/skins', '/relics', '/runes', '/furniture', '/facilities',
+      '/events', '/recipes', '/achievement', '/diary',
       /* 日常计划放图鉴资料末尾：它读的是关卡与掉落，性质接近图鉴 */
       '/daily',
       '/tower',
-      '/activity-dungeons'
+      '/activity-dungeons',
+      '/activities'
     ]
   },
   {

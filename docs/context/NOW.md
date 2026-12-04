@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-11-27 ｜ **最近代码提交**：`6ffc15cb`（本次提交前） ｜ **分支**：`main`
+**核对时间**：2026-12-04 ｜ **最近代码提交**：`89c639be`（本次提交前） ｜ **分支**：`main`
 
 ---
 
@@ -20,10 +20,18 @@
 | 部署 | Cloudflare Pages 项目 `syzg`，推送即上线 |
 | 后端 | `functions/api/[[path]].js`（单文件）+ D1 `myrzg-comments` |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
-| 单测 | `npm run test:unit` 528 项全绿；`vite build` 通过 |
-| 最近重点修复 | 抽离 `UiCompactShopGrid` 统一兑换/活动/爬塔/奖励商店样式；`/exchange` 改名「兑换商店」并增设「商城 → 礼包 / 外观 / 兑换」三级筛选；补全 `11` 张家具/饰品礼包封面与 `道具商店` 体力购买；时装商店切换官方 `172×256` 皮肤卡；每日补给重做暖纸卡片 |
+| 单测 | `npm run test:unit` 551 项全绿；`vite build` 通过 |
+| 最近重点修复 | 新增 `/skins` 角色皮肤、`/diary` 冒险日记（42 张开放 CG）与 `/activities` 活动汇总（12 项在营活动实机截图及自适应详情弹窗）；补充评论草稿、全局搜索历史及跨页联动；修复 `/#/monsters?id=` 延迟挂载冷链失效 |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-11-09)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
+
+### 本次推送（2026-12-04）
+
+- **新增角色皮肤、冒险日记与活动汇总三大图鉴页，并同步完成体验增强与冷链修复（详情见 [2026-12-04 开发汇总](../history/dev-logs/2026-12/2026-12-04.md)）**：
+  - [SkinsView.vue](../../src/views/SkinsView.vue)、[skins.mjs](../../scripts/parse/skins.mjs) 与 [supplementalItemSources.js](../../src/utils/supplementalItemSources.js) 落地 `/skins` 页面并去除商城来源重复；
+  - [DiaryView.vue](../../src/views/DiaryView.vue)、[diary.mjs](../../scripts/parse/diary.mjs) 与 [extract-open-cgs.py](../../scripts/dev/extract-open-cgs.py) 落地 `/diary` 及 `42` 张已开放事件 CG；
+  - [ActivitiesView.vue](../../src/views/ActivitiesView.vue)、[activities.mjs](../../scripts/parse/activities.mjs) 与 [extract-activity-assets.py](../../scripts/dev/extract-activity-assets.py) 落地 `/activities` 及 `12` 张实机裁剪 WebP；详情弹窗采用双栏 Hero、紧凑品质物品砖（去 `"必定获得"`）、按活动类型自适应的多列/横向排布与荒野通行手册全 `78` 级奖励直出表；
+  - 评论草稿自动保存（[commentDrafts.js](../../src/utils/commentDrafts.js) / [CommentComposer.vue](../../src/components/CommentComposer.vue)）、全局搜索历史与入口扩展（[GlobalSearchBox.vue](../../src/components/GlobalSearchBox.vue) / [searchData.js](../../src/utils/searchData.js)）、[App.vue](../../src/App.vue) 修复 `/#/monsters?id=` 延迟挂载冷链并补充 [tower-and-monster-forms.test.mjs](../../tests/unit/tower-and-monster-forms.test.mjs) 回归。
 
 ### 本地已提交待推送（2026-11-26）
 

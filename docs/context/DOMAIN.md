@@ -8,7 +8,7 @@
 >
 > **读法**：先用下表定位领域文件，再 `grep` 该文件里的页名或字段名。**不要通读本目录。**
 
-**核对时间**：2026-10-08
+**核对时间**：2026-12-04
 
 ---
 
@@ -53,6 +53,9 @@
 | 事件图鉴 | `/events` | `EventsView.vue` | `events.json` |
 | 副本图鉴 | `/dungeons` | `DungeonsView.vue` | `dungeons.json`、`dungeons/{battleId}.json` |
 | 关卡图鉴 | `/chapters` | `ChaptersView.vue` | `chapters.json`、`stages/{stageId}.json` |
+| 角色皮肤 | `/skins` | `SkinsView.vue` | `skins.json` |
+| 冒险日记 | `/diary` | `DiaryView.vue` | `adventure-diary.json` |
+| 活动汇总 | `/activities` | `ActivitiesView.vue` | `activities.json` |
 | 兑换 | `/exchange` | `ExchangeView.vue` | `parsed-exchange.json` |
 | 模拟招募 | `/gacha` | `GachaView.vue` | `gacha.json`、`gacha-presentation.json` |
 | 词条 | `/glossary` | `GlossaryView.vue` | `glossary.json`（百科骨架另含静态 `config/glossaryEncyclopedia.js`） |

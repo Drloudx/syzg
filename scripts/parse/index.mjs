@@ -40,6 +40,9 @@ import { buildTowerFile } from './tower.mjs'
 import { buildRelicsFile } from './relics.mjs'
 import { buildActivityDungeonsFile } from './activityDungeons.mjs'
 import { buildChapterLockFile } from './chapter-lock-file.mjs'
+import { buildSkinsFile } from './skins.mjs'
+import { buildDiaryFile } from './diary.mjs'
+import { buildActivitiesFile } from './activities.mjs'
 import * as runtimeTables from './runtime-tables.mjs'
 
 if (!existsSync(parsedDir)) {
@@ -102,7 +105,8 @@ console.log('\n── [legacy→new] 装备词缀 ──')
 affixes.build().files.forEach(writeOutput)
 
 console.log('\n── [legacy→new] 兑换数据 ──')
-exchange.build().files.forEach(writeOutput)
+const exchangeOut = exchange.build()
+exchangeOut.files.forEach(writeOutput)
 
 console.log('\n── [runtime-tables] 运行时小表透传（raw → parsed） ──')
 runtimeTables.build().files.forEach(writeOutput)
@@ -135,7 +139,9 @@ const jobs = [
   { name: 'daily', build: () => buildDailyFile(), dependsOnItems: false },
   { name: 'tower', build: () => buildTowerFile(), dependsOnItems: false },
   { name: 'relics', build: () => buildRelicsFile(), dependsOnItems: false },
-  { name: 'activity-dungeons', build: () => buildActivityDungeonsFile(), dependsOnItems: false }
+  { name: 'activity-dungeons', build: () => buildActivityDungeonsFile(), dependsOnItems: false },
+  { name: 'adventure-diary', build: () => buildDiaryFile(), dependsOnItems: false },
+  { name: 'activities', build: () => buildActivitiesFile(activityDungeonsData), dependsOnItems: false }
 ]
 
 console.log('\n── [page] 页面级预解析 ──')
@@ -145,6 +151,9 @@ let monsterData = null
 let recipeData = null
 let heroData = null
 let petData = null
+let adventureDiaryData = null
+let activityDungeonsData = null
+let activitiesData = null
 for (const job of jobs) {
   if (job.dependsOnItems && !itemData) {
     throw new Error(`[scripts/parse] ${job.name} 依赖 items 产物，但 items 尚未构建`)
@@ -172,6 +181,9 @@ for (const job of jobs) {
     heroData = output.files?.[0]?.data || output.data
   }
   if (job.name === 'pets') petData = output.data
+  if (job.name === 'adventure-diary') adventureDiaryData = output.data
+  if (job.name === 'activity-dungeons') activityDungeonsData = output.data
+  if (job.name === 'activities') activitiesData = output.data
   const files = output.files || [output]
   files.forEach(writeOutput)
   console.log(`                              (${Date.now() - startedAt}ms)`)
@@ -189,9 +201,20 @@ const searchOut = search.build({
   pvpSources: pvpOut.deps.pvpSources,
   hiddenSources: hiddenOut.deps.hiddenSources,
   hiddenList: hiddenOut.deps.hiddenList,
-  dungeonSources: dungeonOut.deps.dungeonSources
+  dungeonSources: dungeonOut.deps.dungeonSources,
+  adventureDiaryJson: adventureDiaryData,
+  activitiesJson: activitiesData
 })
 searchOut.files.forEach(writeOutput)
 console.log(`                              (${Date.now() - searchStartedAt}ms)`)
+
+console.log('\n── [skins] 角色皮肤汇总 ──')
+const skinsStartedAt = Date.now()
+const skinsOut = buildSkinsFile({
+  exchangeCategories: exchangeOut.files?.[0]?.data,
+  itemSources: searchOut.files?.[1]?.data
+})
+writeOutput(skinsOut)
+console.log(`                              (${Date.now() - skinsStartedAt}ms)`)
 
 console.log('\n✅ 数据预处理完成，全部产物在 public/data/parsed/，可直接进行 vite build 发布。')

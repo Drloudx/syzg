@@ -198,3 +198,12 @@ test('塔页覆盖的是 .ui-card-grid 的列模板，不是窗口化的行', ()
   const minmax = rule.match(/minmax\((\d+)px/)
   assert.ok(minmax && Number(minmax[1]) >= 460, `塔卡最小列宽应 >= 460px，实际 ${minmax?.[1] ?? '未声明'}`)
 })
+
+test('App.vue 挂载 MonsterDetailModal 时同时响应全局状态与 /monsters?id= 路由', () => {
+  const appSource = readFileSync(join(repoRoot, 'src/App.vue'), 'utf8')
+  assert.match(
+    appSource,
+    /monsterModalState\.visible[\s\S]*route\.path\s*===\s*'\/monsters'[\s\S]*route\.query\.id[\s\S]*monsterModalMounted\.value\s*=\s*true/,
+    '访问 /monsters?id=... 时必须触发 monsterModalMounted 挂载，否则详情弹窗无法弹出'
+  )
+})

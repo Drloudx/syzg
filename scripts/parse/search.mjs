@@ -5,11 +5,24 @@
  * 依赖：pvp/hidden 来源表 + 隐藏宝箱列表（由 pvp.mjs / hidden-rewards.mjs 先行构建后传入；
  *       独立运行（node scripts/parse/search.mjs）时从磁盘已有产物读取）
  */
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { buildSearchData } from '../../src/utils/searchData.js'
 import { buildRunesFile } from './runes.mjs'
 import { buildGachaFile } from './gacha.mjs'
 import { buildDungeonsFiles } from './dungeons.mjs'
 import { readJson, parsedDir } from './shared.mjs'
+
+function readOptionalParsed(file, fallback = null) {
+  const target = join(parsedDir, file)
+  if (!existsSync(target)) return fallback
+  try {
+    return JSON.parse(readFileSync(target, 'utf8'))
+  } catch {
+    return fallback
+  }
+}
 
 export function build(deps = {}) {
   const {
@@ -19,7 +32,17 @@ export function build(deps = {}) {
     dungeonSources = buildDungeonsFiles().deps.dungeonSources,
     dungeonsJson = (deps.dungeonsJson || readJson('parsed/dungeons.json')),
     chaptersJson = (deps.chaptersJson || readJson('parsed/chapters.json')),
-    glossaryJson = (deps.glossaryJson || readJson('parsed/glossary.json'))
+    glossaryJson = (deps.glossaryJson || readJson('parsed/glossary.json')),
+    heroesJson = (deps.heroesJson || readOptionalParsed('heroes.json')),
+    petsJson = (deps.petsJson || readOptionalParsed('pets.json')),
+    relicsJson = (deps.relicsJson || readOptionalParsed('relics.json')),
+    runesJson = (deps.runesJson || readOptionalParsed('runes.json')),
+    towerJson = (deps.towerJson || readOptionalParsed('tower.json')),
+    activityDungeonsJson = (deps.activityDungeonsJson || readOptionalParsed('activity-dungeons.json')),
+    freightJson = (deps.freightJson || readOptionalParsed('freight.json')),
+    dailyJson = (deps.dailyJson || readOptionalParsed('daily.json')),
+    adventureDiaryJson = (deps.adventureDiaryJson || readOptionalParsed('adventure-diary.json')),
+    activitiesJson = (deps.activitiesJson || readOptionalParsed('activities.json'))
   } = deps
   const result = buildSearchData({
     runeSources: buildRunesFile().data.sources,
@@ -72,6 +95,16 @@ export function build(deps = {}) {
     dungeonsJson,
     chaptersJson,
     glossaryJson,
+    heroesJson,
+    petsJson,
+    relicsJson,
+    runesJson,
+    parsedTowerJson: towerJson,
+    activityDungeonsJson,
+    freightJson,
+    dailyJson,
+    adventureDiaryJson,
+    activitiesJson,
     pvpSources,
     hiddenSources,
     hiddenList,
@@ -86,26 +119,18 @@ export function build(deps = {}) {
 }
 
 // ---------- 独立运行：npm run search:update（只重建搜索索引/来源文件） ----------
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
 if (isMain) {
-  const readParsed = (file, fallback) => {
-    const p = join(parsedDir, file)
-    if (!existsSync(p)) return fallback
-    try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return fallback }
-  }
   const out = build({
-    pvpSources: readParsed('parsed-pvp-sources.json', {}),
-    hiddenSources: readParsed('parsed-hidden-sources.json', {}),
-    hiddenList: readParsed('parsed-hidden.json', [])
+    pvpSources: readOptionalParsed('parsed-pvp-sources.json', {}),
+    hiddenSources: readOptionalParsed('parsed-hidden-sources.json', {}),
+    hiddenList: readOptionalParsed('parsed-hidden.json', [])
   })
   if (!existsSync(parsedDir)) mkdirSync(parsedDir, { recursive: true })
   for (const { file, data } of out.files) {
     writeFileSync(join(parsedDir, file.replace('parsed/', '')), JSON.stringify(data), 'utf8')
     console.log(`  ✓ ${file}（${Math.round(Buffer.byteLength(JSON.stringify(data)) / 1024)}KB）`)
   }
-  console.log('✅ 全局搜索索引已更新（覆盖 角色/物品/家具/装备/魔物/魔物蛋/成就/料理/怪物/任务/事件/探索/兑换/隐藏宝箱/属性研究/营地升级）')
+  console.log('✅ 全局搜索索引已更新（覆盖 角色/物品/家具/装备/魔物/魔物蛋/遗器/符石/神匠之塔/活动副本/货运站/日常计划/皮肤/成就/料理/怪物/任务/事件/探索/兑换/隐藏宝箱/属性研究/营地升级/词条）')
 }

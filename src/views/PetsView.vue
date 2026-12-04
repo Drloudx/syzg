@@ -1470,6 +1470,22 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
 .element-tag.element-3 { color: #2e6938 !important; } /* 风 */
 .element-tag.element-4 { color: #784c20 !important; } /* 地 */
 
+/* 深色模式品质与属性对比度适配 */
+.dark-mode .cell-name.quality-text-5,
+.dark-theme .cell-name.quality-text-5 { color: var(--q5-text, #ffbe5e) !important; }
+.dark-mode .cell-name.quality-text-4,
+.dark-theme .cell-name.quality-text-4 { color: var(--q4-text, #e79ff8) !important; }
+.dark-mode .cell-name.quality-text-3,
+.dark-theme .cell-name.quality-text-3 { color: var(--q3-text, #7ac0f8) !important; }
+.dark-mode .element-tag.element-1,
+.dark-theme .element-tag.element-1 { color: #72c4f8 !important; }
+.dark-mode .element-tag.element-2,
+.dark-theme .element-tag.element-2 { color: #f48c84 !important; }
+.dark-mode .element-tag.element-3,
+.dark-theme .element-tag.element-3 { color: #85df96 !important; }
+.dark-mode .element-tag.element-4,
+.dark-theme .element-tag.element-4 { color: #e2b074 !important; }
+
 /* 特性 / 技能 / 被动名称 + 可选冷却标签 */
 .td-trait {
   display: flex;
