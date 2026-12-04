@@ -46,8 +46,16 @@ test('伤害计算器支持直达 URL、手填面板计算、怪物预设带入�
   await page.locator('.dc-result-card .dc-target-actions button', { hasText: '取消对比' }).click()
   await aspdInput.fill('0')
 
-  await page.locator('.dc-weights-box .dc-collapse-btn').click()
+  // 默认即展开词条边际收益分析，且支持手动改数值试算并恢复默认
   await expect(page.locator('.dc-weight-row').first()).toBeVisible()
+  const magicDeltaInput = page.locator('.dc-weight-delta-input[aria-label*="魔法攻击试算增量"]')
+  if (await magicDeltaInput.count()) {
+    await magicDeltaInput.fill('1000')
+    await magicDeltaInput.press('Enter')
+    await expect(page.locator('.dc-weights-tools button', { hasText: '恢复默认' })).toBeVisible()
+    await page.locator('.dc-weights-tools button', { hasText: '恢复默认' }).click()
+    await expect(page.locator('.dc-weights-tools button', { hasText: '恢复默认' })).toHaveCount(0)
+  }
   await page.locator('.dc-dps-card').screenshot({ path: path.join(SCRATCH_DIR, `damage-calc-dps-${isMobile ? 'mobile' : 'desktop'}.png`), animations: 'disabled' })
   await page.locator('.dc-dps-card button', { hasText: '自定义爆发轴' }).click()
   await expect(page.locator('.dc-dps-toolbar')).toContainText('爆发轴总耗时')

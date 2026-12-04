@@ -473,7 +473,32 @@ export function calculateHeroDpsRotation({
 }
 
 /**
+ * 词条边际收益分析的默认试算步长（可通过 customDeltas 按词条 key 覆盖）。
+ */
+export const DEFAULT_STAT_WEIGHT_DELTAS = {
+  phyAtk: 500,
+  magicAtk: 500,
+  crit: 10,
+  critDam: 20,
+  phyAtkPen: 10,
+  magicAtkPen: 10,
+  atkSpeed: 20,
+  coolDown: 10,
+  elem: 15,
+  unitPhyDamAdd: 15,
+  unitMagicDamAdd: 15,
+  unitSkillDamAdd: 15,
+  unitAtkDamAdd: 15,
+}
+
+function formatWeightDeltaLabel(delta, unit, statName) {
+  const sign = delta >= 0 ? '+' : ''
+  return `${sign}${delta}${unit} ${statName}`
+}
+
+/**
  * 基于当前角色配置试算常见词条增量的 DPS 边际收益权重榜，降序返回。
+ * 支持通过 `customDeltas`（按词条 key 传入自定义增量数值）覆盖默认试算步长。
  */
 export function calculateDpsStatWeights({
   hero,
@@ -484,6 +509,7 @@ export function calculateDpsStatWeights({
   starSelection = {},
   skillLevelMap = {},
   rotationConfig = {},
+  customDeltas = {},
 } = {}) {
   if (!hero) return []
 
@@ -499,6 +525,13 @@ export function calculateDpsStatWeights({
   })
   const baseDps = baseRot.totalDps
   if (baseDps <= 0) return []
+
+  const resolveDelta = (key, defaultDelta) => {
+    const raw = customDeltas?.[key]
+    if (raw === '' || raw === null || raw === undefined) return defaultDelta
+    const n = Number(raw)
+    return Number.isFinite(n) ? n : defaultDelta
+  }
 
   const usedDamageTypes = new Set()
   const usedElements = new Set()
@@ -522,97 +555,130 @@ export function calculateDpsStatWeights({
   }
 
   const probes = []
-  if (usedDamageTypes.has('phyAtk')) {
+  const pushProbe = ({ key, statName, unit = '', defaultDelta, makePatch }) => {
+    const delta = resolveDelta(key, defaultDelta)
     probes.push({
+      key,
+      statName,
+      unit,
+      delta,
+      defaultDelta,
+      label: formatWeightDeltaLabel(delta, unit, statName),
+      patch: makePatch(delta),
+    })
+  }
+
+  if (usedDamageTypes.has('phyAtk')) {
+    pushProbe({
       key: 'phyAtk',
-      label: '+500 物理攻击',
-      patch: (a) => ({ ...a, phyAtk: (Number(a.phyAtk) || 0) + 500 }),
+      statName: '物理攻击',
+      defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.phyAtk,
+      makePatch: (d) => (a) => ({ ...a, phyAtk: Math.max(0, (Number(a.phyAtk) || 0) + d) }),
     })
   }
   if (usedDamageTypes.has('magicAtk')) {
-    probes.push({
+    pushProbe({
       key: 'magicAtk',
-      label: '+500 魔法攻击',
-      patch: (a) => ({ ...a, magicAtk: (Number(a.magicAtk) || 0) + 500 }),
+      statName: '魔法攻击',
+      defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.magicAtk,
+      makePatch: (d) => (a) => ({ ...a, magicAtk: Math.max(0, (Number(a.magicAtk) || 0) + d) }),
     })
   }
-  probes.push(
-    {
-      key: 'crit',
-      label: '+10% 暴击率',
-      patch: (a) => ({ ...a, crit: (Number(a.crit) || 0) + 10 }),
-    },
-    {
-      key: 'critDam',
-      label: '+20% 暴击伤害',
-      patch: (a) => ({ ...a, critDam: Number(a.critDam ?? 155) + 20 }),
-    },
-  )
+  pushProbe({
+    key: 'crit',
+    statName: '暴击率',
+    unit: '%',
+    defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.crit,
+    makePatch: (d) => (a) => ({ ...a, crit: Math.max(0, (Number(a.crit) || 0) + d) }),
+  })
+  pushProbe({
+    key: 'critDam',
+    statName: '暴击伤害',
+    unit: '%',
+    defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.critDam,
+    makePatch: (d) => (a) => ({ ...a, critDam: Math.max(100, Number(a.critDam ?? 155) + d) }),
+  })
   if (usedDamageTypes.has('phyAtk')) {
-    probes.push({
+    pushProbe({
       key: 'phyAtkPen',
-      label: '+10% 物理穿透',
-      patch: (a) => ({ ...a, phyAtkPenPct: Math.min(100, (Number(a.phyAtkPenPct) || 0) + 10) }),
+      statName: '物理穿透',
+      unit: '%',
+      defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.phyAtkPen,
+      makePatch: (d) => (a) => ({ ...a, phyAtkPenPct: Math.min(100, Math.max(0, (Number(a.phyAtkPenPct) || 0) + d)) }),
     })
   }
   if (usedDamageTypes.has('magicAtk')) {
-    probes.push({
+    pushProbe({
       key: 'magicAtkPen',
-      label: '+10% 魔法穿透',
-      patch: (a) => ({ ...a, magicAtkPenPct: Math.min(100, (Number(a.magicAtkPenPct) || 0) + 10) }),
+      statName: '魔法穿透',
+      unit: '%',
+      defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.magicAtkPen,
+      makePatch: (d) => (a) => ({ ...a, magicAtkPenPct: Math.min(100, Math.max(0, (Number(a.magicAtkPenPct) || 0) + d)) }),
     })
   }
-  probes.push(
-    {
-      key: 'atkSpeed',
-      label: '+20% 攻速加成',
-      patch: (a) => ({ ...a, atkSpeedAddPct: (Number(a.atkSpeedAddPct) || 0) + 20 }),
-    },
-    {
-      key: 'coolDown',
-      label: '+10% 冷却缩减',
-      patch: (a) => ({ ...a, coolDownPct: (Number(a.coolDownPct) || 0) + 10 }),
-    },
-  )
+  pushProbe({
+    key: 'atkSpeed',
+    statName: '攻速加成',
+    unit: '%',
+    defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.atkSpeed,
+    makePatch: (d) => (a) => ({ ...a, atkSpeedAddPct: (Number(a.atkSpeedAddPct) || 0) + d }),
+  })
+  pushProbe({
+    key: 'coolDown',
+    statName: '冷却缩减',
+    unit: '%',
+    defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.coolDown,
+    makePatch: (d) => (a) => ({ ...a, coolDownPct: (Number(a.coolDownPct) || 0) + d }),
+  })
 
   for (const el of usedElements) {
-    probes.push({
+    pushProbe({
       key: `elem_${el}`,
-      label: `+15% ${ELEMENT_NAMES[el]}属性增伤`,
-      patch: (a) => ({
+      statName: `${ELEMENT_NAMES[el]}属性增伤`,
+      unit: '%',
+      defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.elem,
+      makePatch: (d) => (a) => ({
         ...a,
         unitElemDamAddPct: {
           ...(a.unitElemDamAddPct || {}),
-          [el]: (Number(a.unitElemDamAddPct?.[el]) || 0) + 15,
+          [el]: (Number(a.unitElemDamAddPct?.[el]) || 0) + d,
         },
       }),
     })
   }
   if (usedDamageTypes.has('phyAtk')) {
-    probes.push({
+    pushProbe({
       key: 'unitPhyDamAdd',
-      label: '+15% 物理增伤',
-      patch: (a) => ({ ...a, unitPhyDamAddPct: (Number(a.unitPhyDamAddPct) || 0) + 15 }),
+      statName: '物理增伤',
+      unit: '%',
+      defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.unitPhyDamAdd,
+      makePatch: (d) => (a) => ({ ...a, unitPhyDamAddPct: (Number(a.unitPhyDamAddPct) || 0) + d }),
     })
   }
   if (usedDamageTypes.has('magicAtk')) {
-    probes.push({
+    pushProbe({
       key: 'unitMagicDamAdd',
-      label: '+15% 魔法增伤',
-      patch: (a) => ({ ...a, unitMagicDamAddPct: (Number(a.unitMagicDamAddPct) || 0) + 15 }),
+      statName: '魔法增伤',
+      unit: '%',
+      defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.unitMagicDamAdd,
+      makePatch: (d) => (a) => ({ ...a, unitMagicDamAddPct: (Number(a.unitMagicDamAddPct) || 0) + d }),
     })
   }
   if (usesSkill) {
-    probes.push({
+    pushProbe({
       key: 'unitSkillDamAdd',
-      label: '+15% 技能增伤',
-      patch: (a) => ({ ...a, unitSkillDamAddPct: (Number(a.unitSkillDamAddPct) || 0) + 15 }),
+      statName: '技能增伤',
+      unit: '%',
+      defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.unitSkillDamAdd,
+      makePatch: (d) => (a) => ({ ...a, unitSkillDamAddPct: (Number(a.unitSkillDamAddPct) || 0) + d }),
     })
   }
-  probes.push({
+  pushProbe({
     key: 'unitAtkDamAdd',
-    label: '+15% 通用输出增伤',
-    patch: (a) => ({ ...a, unitAtkDamAddPct: (Number(a.unitAtkDamAddPct) || 0) + 15 }),
+    statName: '通用输出增伤',
+    unit: '%',
+    defaultDelta: DEFAULT_STAT_WEIGHT_DELTAS.unitAtkDamAdd,
+    makePatch: (d) => (a) => ({ ...a, unitAtkDamAddPct: (Number(a.unitAtkDamAddPct) || 0) + d }),
   })
 
   return probes
@@ -631,6 +697,10 @@ export function calculateDpsStatWeights({
       const diffPct = baseDps > 0 ? (diffDps / baseDps) * 100 : 0
       return {
         key: probe.key,
+        statName: probe.statName,
+        unit: probe.unit,
+        delta: probe.delta,
+        defaultDelta: probe.defaultDelta,
         label: probe.label,
         nextDps: nextRot.totalDps,
         diffDps,

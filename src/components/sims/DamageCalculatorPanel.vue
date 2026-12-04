@@ -1194,26 +1194,62 @@
 
           <!-- 词条边际收益权重榜 -->
           <div class="dc-weights-box">
-            <button type="button" class="dc-collapse-btn" @click="showStatWeights = !showStatWeights">
-              <span>{{ showStatWeights ? '收起词条边际收益分析 ▲' : '展开词条边际收益分析（查看当前最缺哪条属性）▼' }}</span>
-            </button>
+            <div class="dc-weights-head">
+              <button type="button" class="dc-collapse-btn" @click="showStatWeights = !showStatWeights">
+                <span>{{ showStatWeights ? '收起词条边际收益分析 ▲' : '展开词条边际收益分析（查看当前最缺哪条属性）▼' }}</span>
+              </button>
+              <div v-if="showStatWeights" class="dc-weights-tools">
+                <span class="dc-weights-hint">可直接改增量数值试算收益</span>
+                <button
+                  v-if="hasCustomWeightDeltas"
+                  type="button"
+                  class="dc-mini-btn"
+                  @click="resetCustomWeightDeltas"
+                >
+                  恢复默认
+                </button>
+              </div>
+            </div>
             <div v-if="showStatWeights && rotationConfig.mode === 'custom'" class="dc-caveat-bar">
-              自定义爆发轴模式按固定手填次数结算，因此「+10% 冷却缩减」不折算额外释放次数（显示 +0.00%）；如需评估冷缩收益，请切换上方「自动木桩循环」。
+              自定义爆发轴模式按固定手填次数结算，因此「冷却缩减」不折算额外释放次数（显示 +0.00%）；如需评估冷缩收益，请切换上方「自动木桩循环」。
             </div>
             <div v-if="showStatWeights" class="dc-weights-grid">
               <div
-                v-for="w in statWeights"
+                v-for="w in displayedStatWeights"
                 :key="w.key"
                 class="dc-weight-row"
+                :class="{ 'is-negative': w.diffPct < -0.0001 }"
+                :title="`DPS 变化：${w.diffDps >= 0 ? '+' : ''}${Math.round(w.diffDps).toLocaleString()}（试算后 ${Math.round(w.nextDps).toLocaleString()}）`"
               >
-                <span class="dc-weight-label">{{ w.label }}</span>
+                <div class="dc-weight-input-cell">
+                  <label class="dc-weight-delta-box" :title="`默认试算增量：${w.defaultDelta}${w.unit}`">
+                    <span class="dc-weight-delta-sign">{{ weightSignOf(w) }}</span>
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      class="dc-weight-delta-input"
+                      :value="weightDeltaDrafts[w.key] ?? String(w.delta)"
+                      :placeholder="String(w.defaultDelta)"
+                      :aria-label="`${w.statName}试算增量`"
+                      @focus="onWeightDeltaFocus(w)"
+                      @input="onWeightDeltaInput(w, $event)"
+                      @blur="onWeightDeltaBlur(w)"
+                      @keydown.enter.prevent="$event.target.blur()"
+                    />
+                    <span v-if="w.unit" class="dc-weight-delta-unit">{{ w.unit }}</span>
+                  </label>
+                  <span class="dc-weight-label">{{ w.statName }}</span>
+                </div>
                 <div class="dc-weight-bar-track">
                   <div
                     class="dc-weight-bar-fill"
-                    :style="{ width: `${maxWeightPct > 0 ? Math.max(0, (w.diffPct / maxWeightPct) * 100) : 0}%` }"
+                    :class="{ 'is-negative': w.diffPct < -0.0001 }"
+                    :style="{ width: `${maxWeightPct > 0 ? Math.min(100, (Math.abs(w.diffPct) / maxWeightPct) * 100) : 0}%` }"
                   />
                 </div>
-                <span class="dc-weight-pct">+{{ w.diffPct.toFixed(2) }}%</span>
+                <span class="dc-weight-pct" :class="{ 'is-negative': w.diffPct < -0.0001 }">
+                  {{ w.diffPct >= 0 ? '+' : '' }}{{ w.diffPct.toFixed(2) }}%
+                </span>
               </div>
             </div>
           </div>
@@ -1480,7 +1516,11 @@ const showAdvancedTgt = ref(false)
 const showSteps = ref(false)
 const selectedStepSegIndex = ref(0)
 const showDpsPanel = ref(true)
-const showStatWeights = ref(false)
+const showStatWeights = ref(true)
+const customWeightDeltas = reactive({})
+const weightDeltaDrafts = reactive({})
+const editingWeightKey = ref('')
+const frozenWeightOrder = ref([])
 const showPresetsDrawer = ref(false)
 const showShareImport = ref(false)
 
@@ -1998,13 +2038,68 @@ const statWeights = computed(() => {
     starSelection,
     skillLevelMap,
     rotationConfig,
+    customDeltas: customWeightDeltas,
+  })
+})
+
+const hasCustomWeightDeltas = computed(() => Object.keys(customWeightDeltas).length > 0)
+
+const displayedStatWeights = computed(() => {
+  const rows = statWeights.value
+  if (!editingWeightKey.value || !frozenWeightOrder.value.length) return rows
+  const orderMap = new Map(frozenWeightOrder.value.map((k, idx) => [k, idx]))
+  return [...rows].sort((a, b) => {
+    const ia = orderMap.has(a.key) ? orderMap.get(a.key) : Number.MAX_SAFE_INTEGER
+    const ib = orderMap.has(b.key) ? orderMap.get(b.key) : Number.MAX_SAFE_INTEGER
+    return ia - ib
   })
 })
 
 const maxWeightPct = computed(() => {
-  const vals = statWeights.value.map((w) => w.diffPct)
+  const vals = statWeights.value.map((w) => Math.abs(w.diffPct))
   return vals.length ? Math.max(...vals, 0) : 0
 })
+
+function weightSignOf(w) {
+  const raw = weightDeltaDrafts[w.key]
+  if (typeof raw === 'string' && raw.trim().startsWith('-')) return ''
+  return w.delta < 0 ? '' : '+'
+}
+
+function onWeightDeltaFocus(w) {
+  editingWeightKey.value = w.key
+  frozenWeightOrder.value = statWeights.value.map((item) => item.key)
+  weightDeltaDrafts[w.key] = String(w.delta)
+}
+
+function onWeightDeltaInput(w, event) {
+  const raw = String(event?.target?.value ?? '')
+  weightDeltaDrafts[w.key] = raw
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    delete customWeightDeltas[w.key]
+    return
+  }
+  const parsed = Number(trimmed)
+  if (!Number.isFinite(parsed)) return
+  if (parsed === w.defaultDelta) delete customWeightDeltas[w.key]
+  else customWeightDeltas[w.key] = parsed
+}
+
+function onWeightDeltaBlur(w) {
+  delete weightDeltaDrafts[w.key]
+  if (editingWeightKey.value === w.key) {
+    editingWeightKey.value = ''
+    frozenWeightOrder.value = []
+  }
+}
+
+function resetCustomWeightDeltas() {
+  Object.keys(customWeightDeltas).forEach((k) => { delete customWeightDeltas[k] })
+  Object.keys(weightDeltaDrafts).forEach((k) => { delete weightDeltaDrafts[k] })
+  editingWeightKey.value = ''
+  frozenWeightOrder.value = []
+}
 
 const expectedCompare = computed(() => (benchmarkA.value
   ? compareAgainstBaseline(calcResult.value.expected, benchmarkA.value.expected)
@@ -3804,24 +3899,96 @@ onMounted(loadData)
   gap: 8px;
 }
 
+.dc-weights-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.dc-weights-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dc-weights-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
 .dc-weights-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px 14px;
+  gap: 8px 16px;
 }
 
 .dc-weight-row {
   display: grid;
-  grid-template-columns: 118px minmax(0, 1fr) 56px;
+  grid-template-columns: minmax(172px, 190px) minmax(0, 1fr) 60px;
   align-items: center;
   gap: 8px;
   font-size: 12px;
+}
+
+.dc-weight-input-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dc-weight-delta-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border-soft);
+  background: var(--input-bg, #fffaf0);
+  color: var(--input-text, var(--text-main));
+  flex: 0 0 auto;
+  transition: border-color 0.15s ease;
+}
+
+.dc-weight-delta-box:focus-within {
+  border-color: var(--accent, #557574);
+}
+
+.dc-weight-delta-sign {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  user-select: none;
+}
+
+.dc-weight-delta-input {
+  width: 40px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-weight-delta-unit {
+  font-size: 11px;
+  color: var(--text-muted);
+  user-select: none;
 }
 
 .dc-weight-label {
   color: var(--text-main);
   font-weight: 600;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dc-weight-bar-track {
@@ -3837,11 +4004,19 @@ onMounted(loadData)
   background: var(--dc-dps-skill, #2b7a78);
 }
 
+.dc-weight-bar-fill.is-negative {
+  background: var(--danger, #c43b33);
+}
+
 .dc-weight-pct {
   text-align: right;
   font-weight: 700;
   color: var(--dc-delta-up, #15803d);
   font-variant-numeric: tabular-nums;
+}
+
+.dc-weight-pct.is-negative {
+  color: var(--danger, #c43b33);
 }
 
 @media (max-width: 900px) {
@@ -3886,6 +4061,10 @@ onMounted(loadData)
   }
   .dc-field-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .dc-weight-row {
+    grid-template-columns: minmax(150px, 168px) minmax(0, 1fr) 54px;
+    gap: 6px;
   }
   .dc-hero-picker-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));

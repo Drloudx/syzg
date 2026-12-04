@@ -331,7 +331,6 @@ body.dark-mode::after {
   content: '';
   position: fixed;
   inset: 0;
-  top: calc(var(--header-height, 60px) + var(--safe-top, 0px));
   background: rgba(17, 12, 8, 0.85);
   pointer-events: none;
   z-index: 0;

@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-05 ｜ **最近代码提交**：`8f6a4809`（本次提交前） ｜ **分支**：`main`
+**核对时间**：2026-12-05 ｜ **最近代码提交**：`3e854ada`（本次提交前） ｜ **分支**：`main`
 
 ---
 
@@ -32,7 +32,8 @@
   - [DiscussionsView.vue](../../src/views/DiscussionsView.vue)、[CommentsPanel.vue](../../src/components/CommentsPanel.vue)、[CommentComposer.vue](../../src/components/CommentComposer.vue)、[AccountModal.vue](../../src/components/AccountModal.vue) 与 [commentRoute.js](../../src/utils/commentRoute.js) 完成讨论区左右气泡聊天流、图鉴楼中楼护眼配色与防跳动锚点、个人中心名片/返回键与全 10 类图鉴评论直达自动定位；
   - 全站羊皮纸 UI 与弹窗滚动统一精修（含 [UiModal.vue](../../src/components/ui/UiModal.vue)、[AdminView.vue](../../src/views/AdminView.vue) 及 7 个后台面板与 [useAdminPagination.js](../../src/composables/useAdminPagination.js) 移动端底栏/紧凑分页），[SimsView.vue](../../src/views/SimsView.vue) + [simsSolver.js](../../src/utils/simsSolver.js) 新增「排除词条」筛选；
   - 拆分 `/sims` 为 `/damage`（[DamageView.vue](../../src/views/DamageView.vue)）+ `/monster-team`（`SimsView.vue`），拆分 `/misc` 为 `/pvp`（[PvpView.vue](../../src/views/PvpView.vue)）+ `/hidden`（[HiddenItemsView.vue](../../src/views/HiddenItemsView.vue)），保留 `/misc` 展示「培育室槽位扩建消耗」并保留 `?tab=pvp|hidden` / `?id=hidden-*` 跳转；6 个重型列表升级为 `UiVirtualGrid` 窗口化渲染、[FacilitiesView.vue](../../src/views/FacilitiesView.vue) 接入 15 条分批懒加载；
-  - 账号人机弹窗内报错、点击顺序角标 `1/2/3` 与撤回，注册校验自动滚回报错字段、实时密码未达标原因提示与协议勾上移，评论区登录闭环自动关窗、手机软键盘回车换行防误发与图鉴发评 3 秒轻提示/查看定位；修复 [CommentsPanel.vue](../../src/components/CommentsPanel.vue)（经 [commentMerge.js](../../src/utils/commentMerge.js)）讨论区刷新与登录/切号/退出/改资料时 `mine` 与 `ownedIds` 实时同步。
+  - 账号人机弹窗内报错、点击顺序角标 `1/2/3` 与撤回，注册校验自动滚回报错字段、实时密码未达标原因提示与协议勾上移，评论区登录闭环自动关窗、手机软键盘回车换行防误发与图鉴发评 3 秒轻提示/查看定位；修复 [CommentsPanel.vue](../../src/components/CommentsPanel.vue)（经 [commentMerge.js](../../src/utils/commentMerge.js)）讨论区刷新与登录/切号/退出/改资料时 `mine` 与 `ownedIds` 实时同步；
+  - `/damage` 词条边际收益改为默认展开并支持手动输入试算增量（[DamageCalculatorPanel.vue](../../src/components/sims/DamageCalculatorPanel.vue) / [damageDps.js](../../src/utils/damageDps.js)），修复 [theme.css](../../src/assets/theme.css) 深色遮罩 `body::after` 在手机端 `48px` 顶栏下方的浅色漏光，[index.html](../../index.html) 分享描述改用「Wiki」，同步更新 [notice.json](../../public/data/notice.json) 与 [homeConfig.js](../../src/utils/homeConfig.js) 离线公告快照。
 
 ### 本次推送（2026-12-04）
 

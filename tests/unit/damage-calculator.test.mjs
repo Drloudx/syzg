@@ -518,7 +518,7 @@ test('通用 DPS 循环、攻速/冷缩上限、按技能生效乘区、词条�
   assert.equal(rotCustom.talentDps, 0)
   assert.ok(Math.abs(rotCustom.totalDps - (normalEntry.totalDamage + skill1Entry.totalDamage + rotCustom.entries.find((e) => e.id === '01903').totalDamage) / 20) < 1e-6)
 
-  // 4. 词条边际收益排序正确且过滤未用伤害属性（奇瓦纯魔法不含物攻/物穿）
+  // 4. 词条边际收益排序正确且过滤未用伤害属性（奇瓦纯魔法不含物攻/物穿），且支持自定义增量试算
   const weights = calculateDpsStatWeights({
     hero: qiwa,
     atk: baseAtk,
@@ -532,6 +532,24 @@ test('通用 DPS 循环、攻速/冷缩上限、按技能生效乘区、词条�
   for (let i = 1; i < weights.length; i += 1) {
     assert.ok(weights[i - 1].diffPct >= weights[i].diffPct)
   }
+
+  const baseMagicWeight = weights.find((w) => w.key === 'magicAtk')
+  const customWeights = calculateDpsStatWeights({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5 },
+    customDeltas: { magicAtk: 1000, crit: -5, unitAtkDamAdd: '' },
+  })
+  const doubleMagicWeight = customWeights.find((w) => w.key === 'magicAtk')
+  const negativeCritWeight = customWeights.find((w) => w.key === 'crit')
+  const emptyFallbackWeight = customWeights.find((w) => w.key === 'unitAtkDamAdd')
+  assert.equal(doubleMagicWeight.delta, 1000)
+  assert.ok(doubleMagicWeight.diffPct > baseMagicWeight.diffPct)
+  assert.equal(negativeCritWeight.delta, -5)
+  assert.ok(negativeCritWeight.diffPct < 0)
+  assert.equal(emptyFallbackWeight.delta, 15)
 
   // 5. A/B 基准对比差值
   const cmp = compareAgainstBaseline(rotAspd.totalDps, rot0.totalDps)
