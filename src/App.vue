@@ -75,7 +75,7 @@
             </button>
 
             <!-- 账号：点击弹出账号面板 -->
-            <button class="icon-btn" @click.stop="isAccountOpen = true" title="账号">
+            <button class="icon-btn" @click.stop="openAccountModal()" title="账号">
               <img :src="getImageUrl('/ui/account.svg')" alt="账号" class="theme-icon-img" />
             </button>
             <!-- 平板 / 原生壳顶部导航入口（仅 769~1024px 或原生壳，手机端在底部栏或下方搜索栏旁） -->
@@ -370,7 +370,12 @@
     <NoticeModal v-model="showNoticeModal" />
     <VersionCheckModal v-if="versionCheckMounted" v-model="showVersionCheckModal" @request-update="handleRequestUpdate" />
     <AboutModal v-if="aboutMounted" v-model="showAboutModal" />
-    <AccountModal v-if="accountModalMounted" v-model="isAccountOpen" />
+    <AccountModal
+      v-if="accountModalMounted"
+      v-model="isAccountOpen"
+      :close-on-auth="accountCloseOnAuth"
+      @authenticated="handleAccountAuthenticated"
+    />
     <UiModal
       :visible="!!itemLoadError"
       title="物品详情加载失败"
@@ -449,7 +454,7 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 import NavigationMenu from './components/NavigationMenu.vue'
 import GlobalSearchBox from './components/GlobalSearchBox.vue'
 import { avatarPath, avatarCatalogState, loadAvatarCatalog } from './utils/avatarCatalog.js'
-import { registerAccountModal } from './utils/accountModal.js'
+import { openAccountModal, registerAccountModal } from './utils/accountModal.js'
 import { currentUser, restoreSession } from './utils/authSession.js'
 import { SITE_PAGE_KEY, fetchRecentComments } from './utils/commentApi.js'
 import { lastPostedComment, commentPostedAt } from './utils/commentEvents.js'
@@ -627,6 +632,9 @@ const showThemeToggle = true
 
 /** 账号弹窗可见性 */
 const isAccountOpen = ref(false)
+/** 从评论框等流程呼出时，登录/注册完成后自动关闭弹窗并触发回调 */
+const accountCloseOnAuth = ref(false)
+let accountAuthSuccessCb = null
 /** 移动端跳到隐私页时暂存：离开隐私页返回时恢复账号弹窗 */
 const wasRegisteringBeforePrivacy = ref(false)
 
@@ -857,9 +865,18 @@ watch(recentComments, () => {
  * 昵称与头像不再存本地，一律以账号为准。那个 localStorage 键不再读、不再写 ——
  * 留着不清理，因为清它需要跑一次迁移脚本，而它最多占用几百字节、且不含敏感信息。
  */
-registerAccountModal(() => {
+registerAccountModal((options = {}) => {
+  accountCloseOnAuth.value = Boolean(options?.closeOnAuth)
+  accountAuthSuccessCb = typeof options?.onAuthSuccess === 'function' ? options.onAuthSuccess : null
   isAccountOpen.value = true
 })
+
+function handleAccountAuthenticated() {
+  const cb = accountAuthSuccessCb
+  accountAuthSuccessCb = null
+  accountCloseOnAuth.value = false
+  cb?.()
+}
 
 /**
  * 恢复账号会话：把 localStorage 里的令牌拿去问服务端"这还算数吗"。
@@ -910,7 +927,13 @@ watch(
   },
   { immediate: true }
 )
-watch(isAccountOpen, (v) => { if (v) accountModalMounted.value = true }, { immediate: true })
+watch(isAccountOpen, (v) => {
+  if (v) accountModalMounted.value = true
+  else {
+    accountCloseOnAuth.value = false
+    accountAuthSuccessCb = null
+  }
+}, { immediate: true })
 watch(() => rewardModalState.visible, (v) => { if (v) rewardModalMounted.value = true }, { immediate: true })
 watch(showMenuModeModal, (v) => { if (v) menuModeMounted.value = true }, { immediate: true })
 watch(showVersionCheckModal, (v) => { if (v) versionCheckMounted.value = true }, { immediate: true })

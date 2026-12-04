@@ -19,6 +19,8 @@
       ref="inner"
       embedded
       :visible="visible"
+      :error="error"
+      @clear-error="emit('clear-error')"
       @complete="(payload) => emit('complete', payload)"
     />
   </UiModal>
@@ -47,10 +49,11 @@ import CaptchaEgg from './CaptchaEgg.vue'
 import { UiModal } from './ui/index.js'
 
 defineProps({
-  visible: { type: Boolean, default: false }
+  visible: { type: Boolean, default: false },
+  error: { type: String, default: '' }
 })
 
-const emit = defineEmits(['update:visible', 'complete'])
+const emit = defineEmits(['update:visible', 'complete', 'clear-error'])
 
 const inner = ref(null)
 

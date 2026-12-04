@@ -355,6 +355,7 @@
         :page-label="props.pageLabel"
         :variant="props.variant"
         @posted="onPosted"
+        @locate-posted="onLocatePosted"
       />
     </template>
   </UiSection>
@@ -370,6 +371,8 @@ import { deleteOwnComment, fetchCommentContext, fetchCommentReplies, fetchCommen
 import { consumePendingCommentLocate, hasPendingCommentLocate, setPendingCommentLocate } from '../utils/commentRoute.js'
 import { commentDeletedAt, commentDeletedId, notifyCommentDeleted } from '../utils/commentEvents.js'
 import { avatarCatalogState, avatarPath, loadAvatarCatalog } from '../utils/avatarCatalog.js'
+import { currentUser } from '../utils/authSession.js'
+import { mergeIncomingComments } from '../utils/commentMerge.js'
 
 const props = defineProps({
   /**
@@ -696,6 +699,11 @@ async function onPosted(data) {
   await addPostedComment(comment)
 }
 
+function onLocatePosted(id) {
+  if (!id) return
+  scrollToComment(id)
+}
+
 /**
  * 供父组件在"发表区在组件外"时刷新列表（讨论区页面就是这种结构）。
  * 例如 DiscussionsView 把 CommentComposer 放在滚动容器之外，
@@ -736,7 +744,7 @@ async function addPostedComment(comment) {
        * 不把视线带回去，他看不出自己那条落到了哪里（用户要求"能定位回去"）。
        */
       await nextTick()
-      scrollToComment(root.id)
+      if (!scrollToComment(comment.id)) scrollToComment(root.id)
       return
     }
   }
@@ -941,21 +949,12 @@ async function mergeNewComments() {
   try {
     const data = await fetchComments(props.pageKey)
     const incoming = data?.comments || []
-    if (!incoming.length) return 0
-
-    const known = new Set(comments.value.map((c) => c.id))
-    const fresh = incoming.filter((c) => !known.has(c.id))
-    if (!fresh.length) return 0
-
-    if (props.reverse) {
-      // 聊天式：最新在末尾，新的接在后面（服务端是倒序，所以先翻正）
-      comments.value = [...comments.value, ...[...fresh].reverse()]
-    } else {
-      // 列表式：最新在开头
-      comments.value = [...fresh, ...comments.value]
+    const result = mergeIncomingComments(comments.value, incoming, { reverse: props.reverse })
+    if (result.changed) {
+      comments.value = result.comments
+      syncOwned()
     }
-    syncOwned()
-    return fresh.length
+    return result.addedCount
   } catch {
     return 0
   }
@@ -1244,6 +1243,51 @@ watch(
     }
   },
   { immediate: true }
+)
+
+function clearMineLocally() {
+  if (!comments.value.length && ownedIds.value.size === 0) return
+  const stripReply = (r) => (r?.mine ? { ...r, mine: false } : r)
+  comments.value = comments.value.map((c) => {
+    const next = { ...c, mine: false }
+    if (Array.isArray(c.replies)) next.replies = c.replies.map(stripReply)
+    if (Array.isArray(c.preview)) next.preview = c.preview.map(stripReply)
+    if (Array.isArray(c.allReplies)) next.allReplies = c.allReplies.map(stripReply)
+    return next
+  })
+  syncOwned()
+}
+
+// 账号登录 / 切号 / 退出时，实时同步当前列表中各条评论的归属（mine / ownedIds）
+watch(
+  () => currentUser.value?.id || '',
+  (nextId, prevId) => {
+    if (nextId === prevId) return
+    if (!nextId) {
+      clearMineLocally()
+      return
+    }
+    if (props.pageKey && loadedPageKey === props.pageKey && comments.value.length > 0 && !loading.value) {
+      if (nestedView.value) load()
+      else mergeNewComments()
+    }
+  }
+)
+
+// 同账号修改昵称或头像时，同步已加载出来的本人消息展示
+watch(
+  () => [currentUser.value?.id || '', currentUser.value?.nick || '', currentUser.value?.avatar || ''],
+  ([id, nick, avatar], [prevId]) => {
+    if (!id || id !== prevId || ownedIds.value.size === 0) return
+    const patchReply = (r) => (ownedIds.value.has(r?.id) ? { ...r, nick, avatar } : r)
+    comments.value = comments.value.map((c) => {
+      const next = ownedIds.value.has(c.id) ? { ...c, nick, avatar } : { ...c }
+      if (Array.isArray(c.replies)) next.replies = c.replies.map(patchReply)
+      if (Array.isArray(c.preview)) next.preview = c.preview.map(patchReply)
+      if (Array.isArray(c.allReplies)) next.allReplies = c.allReplies.map(patchReply)
+      return next
+    })
+  }
 )
 
 // 有评论带头像时才需要清单

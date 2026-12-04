@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-05 ｜ **最近代码提交**：`c68e6ecc`（本次收口提交前） ｜ **分支**：`main`
+**核对时间**：2026-12-05 ｜ **最近代码提交**：`8f6a4809`（本次提交前） ｜ **分支**：`main`
 
 ---
 
@@ -20,7 +20,7 @@
 | 部署 | Cloudflare Pages 项目 `syzg`，推送即上线 |
 | 后端 | `functions/api/[[path]].js`（单文件）+ D1 `myrzg-comments` |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
-| 单测 | `npm run test:unit` 567 项全绿；`vite build` 通过 |
+| 单测 | `npm run test:unit` 577 项全绿；`vite build` 通过 |
 | 最近重点修复 | 移动端单行顶栏与 4 键底栏（含老用户方案 A 迁移）、路由拆分（`/damage` + `/monster-team`、`/pvp` + `/hidden`）、重型列表虚拟化、全局搜索支持全站页面与别名、讨论区聊天流与个人中心定位 |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-11-09)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
@@ -31,7 +31,8 @@
   - [App.vue](../../src/App.vue)、[GlobalSearchBox.vue](../../src/components/GlobalSearchBox.vue)、[MenuModeModal.vue](../../src/components/MenuModeModal.vue)、[navPreferences.js](../../src/utils/navPreferences.js) 与 [useGlobalSearch.js](../../src/composables/app/useGlobalSearch.js) 完成移动端 `48px` 单行顶栏 + 4 键底栏（含老用户 `navPrefsVersion = '2'` 一次性迁移至底部快捷栏）、Spotlight 搜索与全站页面/别名检索、`alwaysHide` 成就过滤；
   - [DiscussionsView.vue](../../src/views/DiscussionsView.vue)、[CommentsPanel.vue](../../src/components/CommentsPanel.vue)、[CommentComposer.vue](../../src/components/CommentComposer.vue)、[AccountModal.vue](../../src/components/AccountModal.vue) 与 [commentRoute.js](../../src/utils/commentRoute.js) 完成讨论区左右气泡聊天流、图鉴楼中楼护眼配色与防跳动锚点、个人中心名片/返回键与全 10 类图鉴评论直达自动定位；
   - 全站羊皮纸 UI 与弹窗滚动统一精修（含 [UiModal.vue](../../src/components/ui/UiModal.vue)、[AdminView.vue](../../src/views/AdminView.vue) 及 7 个后台面板与 [useAdminPagination.js](../../src/composables/useAdminPagination.js) 移动端底栏/紧凑分页），[SimsView.vue](../../src/views/SimsView.vue) + [simsSolver.js](../../src/utils/simsSolver.js) 新增「排除词条」筛选；
-  - 拆分 `/sims` 为 `/damage`（[DamageView.vue](../../src/views/DamageView.vue)）+ `/monster-team`（`SimsView.vue`），拆分 `/misc` 为 `/pvp`（[PvpView.vue](../../src/views/PvpView.vue)）+ `/hidden`（[HiddenItemsView.vue](../../src/views/HiddenItemsView.vue)），保留 `/misc` 展示「培育室槽位扩建消耗」并保留 `?tab=pvp|hidden` / `?id=hidden-*` 跳转；6 个重型列表升级为 `UiVirtualGrid` 窗口化渲染、[FacilitiesView.vue](../../src/views/FacilitiesView.vue) 接入 15 条分批懒加载。
+  - 拆分 `/sims` 为 `/damage`（[DamageView.vue](../../src/views/DamageView.vue)）+ `/monster-team`（`SimsView.vue`），拆分 `/misc` 为 `/pvp`（[PvpView.vue](../../src/views/PvpView.vue)）+ `/hidden`（[HiddenItemsView.vue](../../src/views/HiddenItemsView.vue)），保留 `/misc` 展示「培育室槽位扩建消耗」并保留 `?tab=pvp|hidden` / `?id=hidden-*` 跳转；6 个重型列表升级为 `UiVirtualGrid` 窗口化渲染、[FacilitiesView.vue](../../src/views/FacilitiesView.vue) 接入 15 条分批懒加载；
+  - 账号人机弹窗内报错、点击顺序角标 `1/2/3` 与撤回，注册校验自动滚回报错字段、实时密码未达标原因提示与协议勾上移，评论区登录闭环自动关窗、手机软键盘回车换行防误发与图鉴发评 3 秒轻提示/查看定位；修复 [CommentsPanel.vue](../../src/components/CommentsPanel.vue)（经 [commentMerge.js](../../src/utils/commentMerge.js)）讨论区刷新与登录/切号/退出/改资料时 `mine` 与 `ownedIds` 实时同步。
 
 ### 本次推送（2026-12-04）
 

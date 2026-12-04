@@ -23,6 +23,8 @@
       那个类是"SVG 容器"的标识，测试与父组件都靠它找题目。
       混用会让"正在出题…"也被当成题目（表现为拿到一个没有 <svg> 的容器）。
     -->
+    <p v-if="error && state !== 'error'" class="captcha-inline-err" role="alert">{{ error }}</p>
+
     <div v-if="state === 'loading'" class="captcha-placeholder">正在出题…</div>
     <div v-else-if="state === 'error'" class="captcha-placeholder">
       <p class="captcha-err">{{ errorText }}</p>
@@ -42,12 +44,14 @@
         type="button"
         class="captcha-btn captcha-btn--ghost"
         :disabled="state === 'loading' || state === 'sending'"
-        @click="load()"
+        @click="onRefreshClick"
       >
         换一批
       </button>
       <span v-if="state === 'sending'" class="captcha-note">正在校验…</span>
-      <span v-else-if="picked.length" class="captcha-note">点错了会自动换新题</span>
+      <span v-else-if="picked.length" class="captcha-note">
+        已选 {{ picked.length }}/{{ expected }}（再点一次可取消）
+      </span>
     </div>
   </div>
 </template>
@@ -88,10 +92,11 @@ const props = defineProps({
    *
    * 只改一件事：**不再自己画标题**（弹窗标题已经是「安全验证」）。
    */
-  embedded: { type: Boolean, default: false }
+  embedded: { type: Boolean, default: false },
+  error: { type: String, default: '' }
 })
 
-const emit = defineEmits(['complete', 'state'])
+const emit = defineEmits(['complete', 'state', 'clear-error'])
 
 const state = ref('loading') // loading | picking | sending | error
 const svg = ref('')
@@ -136,6 +141,11 @@ async function load() {
   }
 }
 
+function onRefreshClick() {
+  emit('clear-error')
+  load()
+}
+
 /** 题目点满即交给父组件去提交（本地无法判对错） */
 function onStageClick(event) {
   if (state.value !== 'picking') return
@@ -144,11 +154,17 @@ function onStageClick(event) {
   const index = Number(hit.dataset.i)
   if (!Number.isInteger(index)) return
 
-  // 同一个位置不重复计（用户连点两下同一只蛋，第二次忽略）
-  if (picked.value.includes(index)) return
+  if (props.error) emit('clear-error')
+
+  // 点满前再次点击已选蛋可撤回，方便手指点偏时重选
+  if (picked.value.includes(index)) {
+    picked.value = picked.value.filter((i) => i !== index)
+    syncPickMarks()
+    return
+  }
 
   picked.value = [...picked.value, index]
-  markSelected(index)
+  syncPickMarks()
 
   if (picked.value.length >= expected) {
     state.value = 'sending'
@@ -157,15 +173,55 @@ function onStageClick(event) {
   }
 }
 
-/** 给选中的热区加个视觉反馈（直接改 SVG 元素的 class，不重渲染整题） */
-function markSelected(index) {
-  const el = stageEl.value?.querySelector(`.hit[data-i="${index}"]`)
-  el?.classList.add('is-picked')
+/** 给选中的热区加边框高亮 + 右上角点击顺序角标（1 / 2 / 3） */
+function syncPickMarks() {
+  const host = stageEl.value
+  const svgEl = host?.querySelector('svg')
+  if (!svgEl) return
+  clearMarks()
+  const NS = 'http://www.w3.org/2000/svg'
+  picked.value.forEach((idx, order) => {
+    const hit = svgEl.querySelector(`.hit[data-i="${idx}"]`)
+    if (!hit) return
+    hit.classList.add('is-picked')
+
+    const x = Number(hit.getAttribute('x')) || 0
+    const y = Number(hit.getAttribute('y')) || 0
+    const w = Number(hit.getAttribute('width')) || 54
+    const cx = x + w - 9
+    const cy = y + 9
+
+    const g = document.createElementNS(NS, 'g')
+    g.setAttribute('class', 'captcha-pick-badge')
+    g.setAttribute('pointer-events', 'none')
+
+    const circle = document.createElementNS(NS, 'circle')
+    circle.setAttribute('cx', String(cx))
+    circle.setAttribute('cy', String(cy))
+    circle.setAttribute('r', '9')
+    circle.setAttribute('fill', '#f0c987')
+    circle.setAttribute('stroke', '#2a2118')
+    circle.setAttribute('stroke-width', '1.5')
+
+    const text = document.createElementNS(NS, 'text')
+    text.setAttribute('x', String(cx))
+    text.setAttribute('y', String(cy + 3.5))
+    text.setAttribute('text-anchor', 'middle')
+    text.setAttribute('font-size', '11')
+    text.setAttribute('font-weight', '700')
+    text.setAttribute('fill', '#2a2118')
+    text.textContent = String(order + 1)
+
+    g.appendChild(circle)
+    g.appendChild(text)
+    svgEl.appendChild(g)
+  })
 }
 
-/** 把已选状态也同步到热区上的序号角标（纯视觉） */
+/** 把已选状态与序号角标全部清掉 */
 function clearMarks() {
   stageEl.value?.querySelectorAll('.hit.is-picked').forEach((el) => el.classList.remove('is-picked'))
+  stageEl.value?.querySelectorAll('.captcha-pick-badge').forEach((el) => el.remove())
 }
 
 /**
@@ -326,6 +382,18 @@ defineExpose({ load, reset, unpick })
 .captcha-err {
   margin: 0;
   color: #e8a0a0;
+}
+
+.captcha-inline-err {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(190, 62, 54, 0.45);
+  background: rgba(190, 62, 54, 0.14);
+  color: var(--danger, #c43b33);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .captcha-foot {

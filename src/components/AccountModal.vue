@@ -168,6 +168,7 @@
           <span v-if="forgotForm.password" class="acct-strength" :data-level="forgotStrengthLevel">
             <i></i><i></i><i></i>
             <em>{{ forgotStrengthText }}</em>
+            <span v-if="!forgotPasswordCheck.ok" class="acct-strength-reason">· {{ forgotPasswordCheck.reason }}</span>
           </span>
         </div>
 
@@ -219,8 +220,8 @@
         把邮箱放在靠后，是因为"发验证码"会插入一块人机验证，
         若它在中间会把后面的字段挤下去、视线来回跳。
       -->
-      <form v-else class="acct-form" novalidate @submit.prevent="doRegister">
-        <label class="acct-field">
+      <form v-else ref="regFormRef" class="acct-form" novalidate @submit.prevent="doRegister">
+        <label class="acct-field" data-reg-field="nick">
           <span class="acct-label">昵称</span>
           <input
             v-model="regForm.nick"
@@ -229,6 +230,7 @@
             :maxlength="NICK_MAX"
             autocomplete="nickname"
             placeholder="评论时会显示这个名字"
+            @blur="onRegNickBlur"
           />
           <span class="acct-hint">{{ regForm.nick.trim().length }}/{{ NICK_MAX }} · 注册后也能改</span>
           <p v-if="regErrors.nick" class="acct-error acct-error--tight">{{ regErrors.nick }}</p>
@@ -261,7 +263,7 @@
           </button>
         </div>
 
-        <div class="acct-field">
+        <div class="acct-field" data-reg-field="password">
           <span class="acct-label">密码</span>
           <div class="acct-pwd-wrap">
             <input
@@ -293,11 +295,12 @@
           <span v-if="regForm.password" class="acct-strength" :data-level="strengthLevel">
             <i></i><i></i><i></i>
             <em>{{ strengthText }}</em>
+            <span v-if="!regPasswordCheck.ok && !regErrors.password" class="acct-strength-reason">· {{ regPasswordCheck.reason }}</span>
           </span>
           <p v-if="regErrors.password" class="acct-error acct-error--tight">{{ regErrors.password }}</p>
         </div>
 
-        <div class="acct-field">
+        <div class="acct-field" data-reg-field="confirm">
           <span class="acct-label">确认密码</span>
           <div class="acct-pwd-wrap">
             <input
@@ -331,7 +334,7 @@
           </p>
         </div>
 
-        <label class="acct-field">
+        <label class="acct-field" data-reg-field="email">
           <span class="acct-label">邮箱</span>
           <input
             v-model="regForm.email"
@@ -340,12 +343,13 @@
             inputmode="email"
             autocomplete="email"
             placeholder="用来收验证码，也是以后的登录账号"
+            @blur="onRegEmailBlur"
           />
           <p v-if="regErrors.email" class="acct-error acct-error--tight">{{ regErrors.email }}</p>
         </label>
 
         <!-- 邮箱验证码；人机验证在弹窗里（见文件末尾的 CaptchaDialog） -->
-        <div class="acct-field">
+        <div class="acct-field" data-reg-field="code">
           <span class="acct-label">邮箱验证码</span>
           <div class="acct-code-row">
             <input
@@ -372,16 +376,16 @@
           </p>
         </div>
 
+        <label class="acct-agree" :class="{ 'is-attention': regAgreeAttention }" data-reg-field="agree">
+          <input v-model="regForm.agreed" type="checkbox" />
+          <span>我已阅读并同意<a href="#/privacy" target="_blank" rel="noopener">隐私协议</a></span>
+        </label>
+
         <p v-if="regForm.error" class="acct-error">{{ regForm.error }}</p>
 
         <UiButton type="submit" block :disabled="regForm.busy">
           {{ regForm.busy ? '注册中…' : '注册并登录' }}
         </UiButton>
-
-        <label class="acct-agree">
-          <input v-model="regForm.agreed" type="checkbox" />
-          <span>我已阅读并同意<a href="#/privacy" target="_blank" rel="noopener">隐私协议</a></span>
-        </label>
       </form>
     </template>
 
@@ -898,30 +902,40 @@
     <CaptchaDialog
       :ref="(el) => (regCode.captchaRef.value = el)"
       :visible="regCode.captchaVisible.value"
+      :error="regCode.error.value"
+      @clear-error="regCode.clearError()"
       @update:visible="(v) => !v && regCode.cancel()"
       @complete="regCode.submit"
     />
     <CaptchaDialog
       :ref="(el) => (pwdCode.captchaRef.value = el)"
       :visible="pwdCode.captchaVisible.value"
+      :error="pwdCode.error.value"
+      @clear-error="pwdCode.clearError()"
       @update:visible="(v) => !v && pwdCode.cancel()"
       @complete="pwdCode.submit"
     />
     <CaptchaDialog
       :ref="(el) => (newMailCode.captchaRef.value = el)"
       :visible="newMailCode.captchaVisible.value"
+      :error="newMailCode.error.value"
+      @clear-error="newMailCode.clearError()"
       @update:visible="(v) => !v && newMailCode.cancel()"
       @complete="newMailCode.submit"
     />
     <CaptchaDialog
       :ref="(el) => (oldMailCode.captchaRef.value = el)"
       :visible="oldMailCode.captchaVisible.value"
+      :error="oldMailCode.error.value"
+      @clear-error="oldMailCode.clearError()"
       @update:visible="(v) => !v && oldMailCode.cancel()"
       @complete="oldMailCode.submit"
     />
     <CaptchaDialog
       :ref="(el) => (forgotCode.captchaRef.value = el)"
       :visible="forgotCode.captchaVisible.value"
+      :error="forgotCode.error.value"
+      @clear-error="forgotCode.clearError()"
       @update:visible="(v) => !v && forgotCode.cancel()"
       @complete="forgotCode.submit"
     />
@@ -950,7 +964,7 @@
  * 组件自身不持久化、不记录、不上报密码。唯一的例外是"确认密码"的本地比对。
  */
 
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 
 import AvatarPickerDialog from './AvatarPickerDialog.vue'
 import CaptchaDialog from './CaptchaDialog.vue'
@@ -999,10 +1013,11 @@ import EmoticonText from './EmoticonText.vue'
 import { useCodeSender, validateEmailInput } from '../utils/useCodeSender.js'
 
 const props = defineProps({
-  modelValue: { type: Boolean, default: false }
+  modelValue: { type: Boolean, default: false },
+  closeOnAuth: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'authenticated'])
 
 /** 'login' | 'register' | 'forgot' | 'center' | 'profile' | 'password' | 'email' | 'comments' | 'replies' */
 const view = ref('login')
@@ -1093,6 +1108,47 @@ watch(() => regForm.confirm, () => { regErrors.confirm = '' })
 watch(() => regForm.email, () => { regErrors.email = '' })
 watch(() => regForm.code, () => { regErrors.code = '' })
 
+const regFormRef = ref(null)
+const regAgreeAttention = ref(false)
+watch(() => regForm.agreed, (v) => {
+  if (v) {
+    regAgreeAttention.value = false
+    if (regForm.error === '请先阅读并同意隐私协议') regForm.error = ''
+  }
+})
+
+function focusRegField(fieldKey) {
+  nextTick(() => {
+    const fieldEl = regFormRef.value?.querySelector?.(`[data-reg-field="${fieldKey}"]`)
+    if (!fieldEl) return
+    const scroller = fieldEl.closest('.ui-modal-body')
+    if (scroller && scroller.scrollHeight > scroller.clientHeight + 2) {
+      const targetTop =
+        scroller.scrollTop +
+        (fieldEl.getBoundingClientRect().top - scroller.getBoundingClientRect().top) -
+        scroller.clientHeight / 3
+      scroller.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' })
+    } else if (typeof fieldEl.scrollIntoView === 'function') {
+      fieldEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+    const input = fieldEl.querySelector('input')
+    input?.focus?.({ preventScroll: true })
+  })
+}
+
+function onRegNickBlur() {
+  const nick = regForm.nick.trim()
+  if (nick && nick.length < NICK_MIN) {
+    regErrors.nick = `昵称至少 ${NICK_MIN} 个字符`
+  }
+}
+
+function onRegEmailBlur() {
+  if (!regForm.email.trim()) return
+  const err = validateEmailInput(regForm.email)
+  if (err) regErrors.email = err
+}
+
 const profileForm = reactive({ nick: '', avatar: DEFAULT_AVATAR, busy: false, error: '' })
 const pwdForm = reactive({ code: '', password: '', confirm: '', busy: false, error: '', done: false })
 const mailForm = reactive({ newEmail: '', newCode: '', oldCode: '', busy: false, error: '', done: false })
@@ -1117,6 +1173,11 @@ const newMailCode = useCodeSender({ purpose: 'email_change', getEmail: () => mai
 const oldMailCode = useCodeSender({ purpose: 'email_change', getEmail: () => currentUser.value?.email || '' })
 const forgotCode = useCodeSender({ purpose: 'password', getEmail: () => forgotForm.email })
 
+const forgotPasswordCheck = computed(() =>
+  forgotForm.password
+    ? checkPasswordStrength(forgotForm.password, { email: forgotForm.email })
+    : { ok: true, reason: '' }
+)
 const forgotStrengthLevel = computed(() => passwordStrengthLevel(forgotForm.password))
 const forgotStrengthText = computed(() => ['太弱', '偏弱', '不错', '很强'][forgotStrengthLevel.value] || '')
 
@@ -1146,23 +1207,27 @@ function startForgotCode() {
 function startRegisterCode() {
   clearRegErrors()
   regForm.error = ''
-  const emailErr = validateEmailInput(regForm.email)
-  if (emailErr) {
-    regErrors.email = emailErr
-    return
-  }
   const nick = regForm.nick.trim()
   if (nick.length < NICK_MIN) {
     regErrors.nick = `昵称至少 ${NICK_MIN} 个字符`
+    focusRegField('nick')
     return
   }
   const code = checkPasswordStrength(regForm.password, { email: regForm.email, nick })
   if (!code.ok) {
     regErrors.password = code.reason
+    focusRegField('password')
     return
   }
   if (regForm.password !== regForm.confirm) {
     regErrors.confirm = '两次输入的密码不一样'
+    focusRegField('confirm')
+    return
+  }
+  const emailErr = validateEmailInput(regForm.email)
+  if (emailErr) {
+    regErrors.email = emailErr
+    focusRegField('email')
     return
   }
   regCode.request()
@@ -1203,6 +1268,11 @@ const selectedPath = computed(() => avatarPath(activeAvatar.value || DEFAULT_AVA
 const selectedName = computed(() => avatarEntry(activeAvatar.value || DEFAULT_AVATAR)?.name || '希尔（女主）')
 const myAvatarPath = computed(() => avatarPath(currentUser.value?.avatar || DEFAULT_AVATAR))
 
+const regPasswordCheck = computed(() =>
+  regForm.password
+    ? checkPasswordStrength(regForm.password, { email: regForm.email, nick: regForm.nick.trim() })
+    : { ok: true, reason: '' }
+)
 const strengthLevel = computed(() => passwordStrengthLevel(regForm.password))
 const strengthText = computed(() => ['太弱', '偏弱', '不错', '很强'][strengthLevel.value] || '')
 
@@ -1218,6 +1288,7 @@ function go(next) {
   }
   loginForm.error = ''
   regForm.error = ''
+  regAgreeAttention.value = false
   clearRegErrors()
   pwdForm.error = ''
   pwdForm.done = false
@@ -1535,6 +1606,10 @@ watch(isLoggedIn, (logged) => {
     // 刚登录也要把未读数取回来（否则红点要等下次开弹窗才出现）
     loadUnreadReplies().catch(() => {})
     loadModeratedUnread().catch(() => {})
+    if (props.modelValue && props.closeOnAuth) {
+      emit('authenticated')
+      close()
+    }
   } else {
     view.value = 'login'
     resetAll()
@@ -1637,31 +1712,39 @@ async function doResetPassword() {
 async function doRegister() {
   clearRegErrors()
   regForm.error = ''
+  regAgreeAttention.value = false
   const nick = regForm.nick.trim()
   if (nick.length < NICK_MIN) {
     regErrors.nick = `昵称至少 ${NICK_MIN} 个字符`
+    focusRegField('nick')
     return
   }
   const pwd = checkPasswordStrength(regForm.password, { email: regForm.email, nick })
   if (!pwd.ok) {
     regErrors.password = pwd.reason
+    focusRegField('password')
     return
   }
   if (regForm.password !== regForm.confirm) {
     regErrors.confirm = '两次输入的密码不一样'
+    focusRegField('confirm')
     return
   }
   const emailErr = validateEmailInput(regForm.email)
   if (emailErr) {
     regErrors.email = emailErr
+    focusRegField('email')
     return
   }
   if (!new RegExp(`^\\d{${CODE_DIGITS}}$`).test(regForm.code.trim())) {
     regErrors.code = `请填写 ${CODE_DIGITS} 位邮箱验证码`
+    focusRegField('code')
     return
   }
   if (!regForm.agreed) {
+    regAgreeAttention.value = true
     regForm.error = '请先阅读并同意隐私协议'
+    focusRegField('agree')
     return
   }
 
@@ -2033,6 +2116,12 @@ function formatDate(unixSec) {
   letter-spacing: 0.5px;
 }
 
+.acct-strength-reason {
+  color: var(--text-muted, #6b5134);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
 .acct-strength[data-level='0'] em,
 .acct-strength[data-level='1'] em {
   color: #b52a1a;
@@ -2115,6 +2204,14 @@ function formatDate(unixSec) {
 
 .acct-agree a:hover {
   color: var(--accent, #557574);
+}
+
+.acct-agree.is-attention {
+  padding: 5px 8px;
+  margin: 0 -8px;
+  border-radius: 6px;
+  background: rgba(163, 34, 34, 0.08);
+  outline: 1px solid rgba(163, 34, 34, 0.35);
 }
 
 /* ---------- 个人中心 ---------- */

@@ -21,7 +21,7 @@ export function registerAccountModal(openFn) {
   opener = typeof openFn === 'function' ? openFn : null
 }
 
-/** 打开账号弹窗（评论组装器等深度组件调用） */
-export function openAccountModal() {
-  opener?.()
+/** 打开账号弹窗（评论组装器等深度组件调用；支持 closeOnAuth / onAuthSuccess 回调） */
+export function openAccountModal(options = {}) {
+  opener?.(options)
 }

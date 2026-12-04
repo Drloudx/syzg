@@ -34,7 +34,17 @@
           {{ submitting ? '重试中...' : '重试' }}
         </button>
       </div>
-      <p v-else-if="notice" class="comment-submit-notice" role="status">{{ notice }}</p>
+      <p v-else-if="notice" class="comment-submit-notice" role="status">
+        <span>{{ notice }}</span>
+        <button
+          v-if="justPostedId"
+          type="button"
+          class="comment-inline-action"
+          @click="locateJustPosted"
+        >
+          查看
+        </button>
+      </p>
       <p v-else-if="draftRestored" class="comment-draft-hint" role="status">
         已恢复上次未发送的草稿
         <button type="button" class="comment-inline-action" @click="discardDraft">清空草稿</button>
@@ -47,7 +57,7 @@
           :class="{ 'is-guest': !isLoggedIn }"
           :title="isLoggedIn ? `当前身份：${currentUser?.nick || ''}（点击修改）` : '登录 / 注册'"
           :aria-label="isLoggedIn ? `当前身份：${currentUser?.nick || ''}，点击修改` : '登录或注册'"
-          @click="openAccountModal()"
+          @click="isLoggedIn ? openAccountModal() : openLoginForComment()"
         >
           <template v-if="isLoggedIn">
             <img v-if="myAvatarPath" class="comment-avatar chat-avatar" :src="myAvatarPath" alt="" />
@@ -136,7 +146,7 @@
         <template v-else>
           <div class="comment-avatar comment-avatar-fallback" aria-hidden="true">?</div>
           <span class="comment-identity-text">登录后才能发表评论</span>
-          <button type="button" class="comment-identity-edit" @click="openAccountModal()">
+          <button type="button" class="comment-identity-edit" @click="openLoginForComment()">
             登录 / 注册
           </button>
         </template>
@@ -256,7 +266,17 @@
           {{ submitting ? '重试中...' : '重试' }}
         </button>
       </div>
-      <p v-else-if="notice" class="comment-submit-notice" role="status">{{ notice }}</p>
+      <p v-else-if="notice" class="comment-submit-notice" role="status">
+        <span>{{ notice }}</span>
+        <button
+          v-if="justPostedId"
+          type="button"
+          class="comment-inline-action"
+          @click="locateJustPosted"
+        >
+          查看
+        </button>
+      </p>
       <p v-else-if="draftRestored" class="comment-draft-hint" role="status">
         已恢复上次未发送的草稿
         <button type="button" class="comment-inline-action" @click="discardDraft">清空草稿</button>
@@ -332,6 +352,7 @@ import { getImageUrl } from '../utils/env.js'
 import { postComment } from '../utils/commentApi.js'
 import { notifyCommentPosted } from '../utils/commentEvents.js'
 import { clearCommentDraft, readCommentDraft, writeCommentDraft } from '../utils/commentDrafts.js'
+import { isTouchComposerViewport, shouldSendOnEnter } from '../utils/commentComposerRules.js'
 import { avatarPath } from '../utils/avatarCatalog.js'
 import { openAccountModal } from '../utils/accountModal.js'
 import { currentUser, isLoggedIn } from '../utils/authSession.js'
@@ -349,7 +370,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['posted'])
+const emit = defineEmits(['posted', 'locate-posted'])
 
 /**
  * 正文**显示字数**上限（一个表情算 1 字）。**必须与服务端 `MAX_BODY` 保持一致**
@@ -372,12 +393,38 @@ const error = ref('')
 const notice = ref('')
 const lastFailed = ref(false)
 const draftRestored = ref(false)
+const justPostedId = ref(null)
 /** 表情选择层的开关与锚点（锚点必须是 UiButton 的根 DOM） */
 const pickerVisible = ref(false)
 const emoticonBtn = ref(null)
 const bodyRef = ref(null)
 
 let draftSaveTimer = 0
+let postedNoticeTimer = 0
+
+function clearPostedNotice() {
+  clearTimeout(postedNoticeTimer)
+  postedNoticeTimer = 0
+  justPostedId.value = null
+}
+
+function locateJustPosted() {
+  const id = justPostedId.value
+  clearPostedNotice()
+  notice.value = ''
+  if (id) emit('locate-posted', id)
+}
+
+function openLoginForComment() {
+  openAccountModal({
+    closeOnAuth: true,
+    onAuthSuccess: () => {
+      if (notice.value.includes('请先登录')) notice.value = ''
+      error.value = ''
+      nextTick(() => bodyRef.value?.focus())
+    }
+  })
+}
 
 function cancelDraftSave() {
   clearTimeout(draftSaveTimer)
@@ -405,6 +452,7 @@ function scheduleDraftSave() {
 
 function hydrateDraft(targetKey = props.pageKey) {
   cancelDraftSave()
+  clearPostedNotice()
   error.value = ''
   notice.value = ''
   lastFailed.value = false
@@ -477,6 +525,7 @@ const REPLY_EXCERPT_MAX = 42
  */
 function startReply(comment) {
   if (!comment?.id) return
+  clearPostedNotice()
   form.replyTo = { id: comment.id, nick: comment.nick || '', body: comment.body || '' }
   error.value = ''
   notice.value = ''
@@ -541,9 +590,15 @@ function onKeydown(event) {
     return
   }
   if (event.key !== 'Enter') return
-  if (event.isComposing || event.keyCode === 229) return
-  const withModifier = event.ctrlKey || event.metaKey
-  const shouldSend = sendMode.value === 'ctrlEnter' ? withModifier : withModifier || !event.shiftKey
+  const shouldSend = shouldSendOnEnter({
+    sendMode: sendMode.value,
+    isCoarsePointer: isTouchComposerViewport(),
+    shiftKey: event.shiftKey,
+    ctrlKey: event.ctrlKey,
+    metaKey: event.metaKey,
+    isComposing: event.isComposing,
+    keyCode: event.keyCode
+  })
   if (!shouldSend) return
   event.preventDefault()
   submit()
@@ -647,10 +702,12 @@ function renderInput(text) {
 function syncFromDom() {
   const el = bodyRef.value
   if (!el) return
+  clearPostedNotice()
   // 只剩一个空 <br> 时清掉：否则 `:empty` 不成立，占位符不显示
   if (el.childNodes.length === 1 && el.firstChild?.nodeName === 'BR') el.textContent = ''
   form.body = serializeNode(el)
   lastFailed.value = false
+  if (notice.value === '已发布') notice.value = ''
   if (!form.body.trim() && !form.replyTo) {
     draftRestored.value = false
   }
@@ -766,10 +823,11 @@ async function submit() {
   if (!isLoggedIn.value) {
     error.value = ''
     notice.value = '请先登录，登录后再点「发布」'
-    openAccountModal()
+    openLoginForComment()
     return
   }
 
+  clearPostedNotice()
   submitting.value = true
   error.value = ''
   notice.value = ''
@@ -791,6 +849,14 @@ async function submit() {
     if (data.pending) {
       // 进待审：不直接插进列表，避免"看得见但别人看不见"的误导
       notice.value = data.notice || '评论已提交，将尽快审核后显示'
+    } else if (props.variant === 'card') {
+      notice.value = '已发布'
+      justPostedId.value = data.comment?.id ?? null
+      postedNoticeTimer = setTimeout(() => {
+        if (notice.value === '已发布') notice.value = ''
+        justPostedId.value = null
+        postedNoticeTimer = 0
+      }, 3000)
     }
     cancelDraftSave()
     clearCommentDraft(props.pageKey)
@@ -841,7 +907,14 @@ onMounted(() => {
   }
 })
 
+watch(isLoggedIn, (logged) => {
+  if (logged && notice.value.includes('请先登录')) {
+    notice.value = ''
+  }
+})
+
 onBeforeUnmount(() => {
+  clearPostedNotice()
   flushDraftSave()
 })
 </script>
@@ -1364,6 +1437,10 @@ onBeforeUnmount(() => {
 }
 
 .comment-submit-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 0;
   color: var(--accent-ink);
   font-size: 13px;

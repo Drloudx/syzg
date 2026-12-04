@@ -121,6 +121,10 @@ export function useCodeSender({ purpose, getEmail }) {
     captchaVisible.value = false
   }
 
+  function clearError() {
+    error.value = ''
+  }
+
   /** 收起题目并清冷却（切视图、退出登录时调） */
   function reset() {
     stopTimer()
@@ -148,6 +152,7 @@ export function useCodeSender({ purpose, getEmail }) {
     request,
     submit,
     cancel,
+    clearError,
     reset,
     startCooldown
   }
