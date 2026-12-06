@@ -204,6 +204,17 @@
                 </div>
               </button>
               <div
+                v-if="(starSelection.starLevels[st.id] || 0) > 0 && !getStarHpCheck(st).ok"
+                class="dc-hp-unmet-row dc-hp-unmet-row--star"
+              >
+                <span class="dc-inactive-tag">{{ getStarHpCheck(st).reason }}</span>
+                <button
+                  type="button"
+                  class="dc-hp-jump-btn"
+                  @click.stop="jumpHpToCondition(getStarHpCheck(st).condition)"
+                >切至 {{ getStarHpCheck(st).condition.suggestedHp }}% HP</button>
+              </div>
+              <div
                 v-if="(starSelection.starLevels[st.id] || 0) > 0 && (st.maxLevel > 1 || st.maxStacks > 1)"
                 class="dc-star-controls"
               >
@@ -285,6 +296,10 @@
 
         <div v-if="benchmarkA" class="dc-benchmark-bar">
           <span>对比基准 A：<strong>{{ benchmarkA.label }}</strong>（单发期望 {{ formatNumber(benchmarkA.expected) }} · 综合 DPS {{ formatNumber(Math.round(benchmarkA.dps)) }}/s）</span>
+        </div>
+
+        <div v-if="selectedSkill?.form === 'normalAtk' && activeNextNormalEffects.length" class="dc-next-normal-note">
+          ⓘ 单发结果展示触发【{{ activeNextNormalEffects.map((x) => x.label).join(' + ') }}】后的强化普攻；下方 DPS 已按循环技能/冷却次数自动折算强化刀数
         </div>
 
         <div class="dc-result-grid">
@@ -598,6 +613,34 @@
               <span>冷却缩减 (%)</span>
               <input v-model.number="atk.coolDownPct" type="number" step="1" max="50" class="dc-input" />
             </label>
+            <div
+              class="dc-field"
+              title="用于判定【生命高于80%】、【HP≥70%】、【HP<65%】等自身血量条件特效"
+            >
+              <div class="dc-hp-field-head">
+                <span>自身当前血量 (%)</span>
+                <div class="dc-hp-presets">
+                  <button
+                    v-for="hp in [100, 60, 30]"
+                    :key="`self-${hp}`"
+                    type="button"
+                    class="dc-hp-preset-btn"
+                    :class="{ 'is-active': atk.selfHpPct === hp }"
+                    @click="atk.selfHpPct = hp"
+                  >{{ hp }}%</button>
+                </div>
+              </div>
+              <input
+                :value="atk.selfHpPct"
+                type="number"
+                min="1"
+                max="100"
+                step="5"
+                class="dc-input"
+                @input="onHpPctInput(atk, 'selfHpPct', $event)"
+                @blur="onHpPctBlur(atk, 'selfHpPct', $event)"
+              />
+            </div>
           </div>
 
           <div class="dc-subfield-head">
@@ -807,6 +850,34 @@
                 class="dc-input"
               />
             </label>
+            <div
+              class="dc-field"
+              title="用于判定【目标HP<50%】等斩杀条件星阶（如诺姿2星）"
+            >
+              <div class="dc-hp-field-head">
+                <span>目标当前血量 (%)</span>
+                <div class="dc-hp-presets">
+                  <button
+                    v-for="hp in [100, 40]"
+                    :key="`tgt-${hp}`"
+                    type="button"
+                    class="dc-hp-preset-btn"
+                    :class="{ 'is-active': tgt.targetHpPct === hp }"
+                    @click="tgt.targetHpPct = hp"
+                  >{{ hp }}%</button>
+                </div>
+              </div>
+              <input
+                :value="tgt.targetHpPct"
+                type="number"
+                min="1"
+                max="100"
+                step="5"
+                class="dc-input"
+                @input="onHpPctInput(tgt, 'targetHpPct', $event)"
+                @blur="onHpPctBlur(tgt, 'targetHpPct', $event)"
+              />
+            </div>
           </div>
 
           <button type="button" class="dc-collapse-btn" @click="showAdvancedTgt = !showAdvancedTgt">
@@ -886,7 +957,15 @@
                   <div class="dc-pet-active-top">
                     <strong>{{ selectedPet.name }}</strong>
                     <span class="dc-skill-badge">{{ selectedPet.traitName }}</span>
-                    <span v-if="!isPetApplicable" class="dc-inactive-tag">当前技能未触发</span>
+                    <template v-if="!getItemHpCheck(selectedPet).ok">
+                      <span class="dc-inactive-tag">{{ getItemHpCheck(selectedPet).reason }}</span>
+                      <button
+                        type="button"
+                        class="dc-hp-jump-btn"
+                        @click="jumpHpToCondition(getItemHpCheck(selectedPet).condition)"
+                      >切至 {{ getItemHpCheck(selectedPet).condition.suggestedHp }}% HP</button>
+                    </template>
+                    <span v-else-if="!isPetApplicable" class="dc-inactive-tag">当前技能未触发</span>
                   </div>
                   <div class="dc-pet-active-desc">{{ currentPetLevelEntry?.des }}</div>
                   <div v-if="selectedPet.note" class="dc-pet-active-note">{{ selectedPet.note }}</div>
@@ -943,12 +1022,23 @@
                 <button
                   type="button"
                   class="dc-effect-chip-btn"
-                  :title="`${s.des}${!isItemApplicable(s) ? '（当前技能形态/元素不满足触发条件）' : ''}`"
+                  :title="`${s.des}${!getItemHpCheck(s).ok ? `（${getItemHpCheck(s).reason}）` : (!isItemApplicable(s) ? '（当前技能形态/元素不满足触发条件）' : '')}`"
                   @click="toggleEffectId('suitIds', s.id, s)"
                 >
                   <span class="dc-effect-chip-name">{{ s.name }}</span>
                   <span class="dc-effect-chip-val">{{ s.effectLabel }}</span>
                 </button>
+                <div
+                  v-if="effectState.suitIds.includes(s.id) && !getItemHpCheck(s).ok"
+                  class="dc-hp-unmet-row"
+                >
+                  <span class="dc-inactive-tag">{{ getItemHpCheck(s).reason }}</span>
+                  <button
+                    type="button"
+                    class="dc-hp-jump-btn"
+                    @click.stop="jumpHpToCondition(getItemHpCheck(s).condition)"
+                  >切至 {{ getItemHpCheck(s).condition.suggestedHp }}% HP</button>
+                </div>
                 <label v-if="effectState.suitIds.includes(s.id) && s.maxStacks > 1" class="dc-chip-stack">
                   <span>×</span>
                   <input
@@ -982,12 +1072,23 @@
                 <button
                   type="button"
                   class="dc-effect-chip-btn"
-                  :title="`${eq.des}${!isItemApplicable(eq) ? '（当前技能形态/元素不满足触发条件）' : ''}`"
+                  :title="`${eq.des}${!getItemHpCheck(eq).ok ? `（${getItemHpCheck(eq).reason}）` : (!isItemApplicable(eq) ? '（当前技能形态/元素不满足触发条件）' : '')}`"
                   @click="toggleEffectId('equipIds', eq.id, eq)"
                 >
                   <span class="dc-effect-chip-name">{{ eq.name }}</span>
                   <span class="dc-effect-chip-val">{{ eq.effectLabel }}</span>
                 </button>
+                <div
+                  v-if="effectState.equipIds.includes(eq.id) && !getItemHpCheck(eq).ok"
+                  class="dc-hp-unmet-row"
+                >
+                  <span class="dc-inactive-tag">{{ getItemHpCheck(eq).reason }}</span>
+                  <button
+                    type="button"
+                    class="dc-hp-jump-btn"
+                    @click.stop="jumpHpToCondition(getItemHpCheck(eq).condition)"
+                  >切至 {{ getItemHpCheck(eq).condition.suggestedHp }}% HP</button>
+                </div>
                 <label v-if="effectState.equipIds.includes(eq.id) && eq.maxStacks > 1" class="dc-chip-stack">
                   <span>×</span>
                   <input
@@ -1075,6 +1176,24 @@
               </label>
             </template>
 
+            <div class="dc-dps-ctl-group">
+              <span class="dc-dps-ctl-label">特效覆盖：</span>
+              <button
+                type="button"
+                class="dc-mini-btn"
+                :class="{ 'is-active': rotationConfig.uptimeMode !== 'peak' }"
+                title="按循环放技能与冷却次数真实分摊“下次普攻强化”与“周期Buff”覆盖率"
+                @click="rotationConfig.uptimeMode = 'realistic'"
+              >实战覆盖率</button>
+              <button
+                type="button"
+                class="dc-mini-btn"
+                :class="{ 'is-active': rotationConfig.uptimeMode === 'peak' }"
+                title="假设所有触发型强化全程 100% 生效（理论上限参考）"
+                @click="rotationConfig.uptimeMode = 'peak'"
+              >满覆盖峰值</button>
+            </div>
+
             <div class="dc-dps-speed-pills">
               <span class="dc-effect-summary-chip">
                 有效攻速 {{ dpsResult.atkSpeedInfo.effectiveAtkSpeed.toFixed(2) }} 次/秒
@@ -1085,6 +1204,18 @@
                 <template v-if="dpsResult.coolDownInfo.isCapped">（50%上限）</template>
               </span>
             </div>
+          </div>
+
+          <div v-if="dpsResult.uptimeSummary?.length" class="dc-uptime-bar">
+            <span class="dc-uptime-title">
+              {{ dpsResult.uptimeMode === 'peak' ? '满覆盖峰值（100%）：' : '循环覆盖折算：' }}
+            </span>
+            <span
+              v-for="u in dpsResult.uptimeSummary"
+              :key="`up-${u.id}`"
+              class="dc-effect-summary-chip"
+              :class="{ 'is-unmet': u.hpOk === false }"
+            >{{ u.label }} · {{ u.detail }}</span>
           </div>
 
           <!-- 伤害来源占比条 -->
@@ -1141,6 +1272,11 @@
                   {{ entry.category === 'normal' ? '普攻' : (entry.category === 'talent' ? '被动' : (entry.category === 'summon' ? '召唤物' : `Lv.${entry.level}`)) }}
                 </span>
                 <span v-if="entry.hasDot" class="dc-skill-badge is-dot">含DoT {{ entry.dotTicks }}跳</span>
+                <span
+                  v-if="entry.category === 'normal' && entry.enhancedNormalDetails?.length"
+                  class="dc-skill-badge is-enhanced"
+                  :title="entry.enhancedNormalDetails.map((d) => `${d.label}：${d.detail}`).join('；')"
+                >含 {{ entry.enhancedNormalHits.toFixed(1) }} 刀强化普攻</span>
               </label>
 
               <div v-if="entry.hasDamage" class="dc-dps-row-meta">
@@ -1152,17 +1288,20 @@
                 <span v-else-if="entry.category === 'skill'">
                   CD {{ entry.effectiveCd.toFixed(1) }}s<template v-if="entry.effectiveCd !== entry.baseCd">（原{{ entry.baseCd }}s）</template>
                 </span>
-                <label v-else-if="entry.category === 'talent' && entry.baseCd <= 0 && rotationConfig.mode === 'auto'" class="dc-inline-ctl">
+                <label v-else-if="entry.category === 'talent' && entry.intervalEditable && rotationConfig.mode === 'auto'" class="dc-inline-ctl" :title="entry.triggerRuleLabel">
                   <span>触发间隔(s)</span>
                   <input
                     type="number"
-                    min="0.5"
+                    :min="entry.minIntervalSec || 0.5"
                     step="0.5"
                     :value="getAbilityInterval(entry)"
                     class="dc-mini-num"
-                    @input="setAbilityInterval(entry.id, $event.target.value)"
+                    @input="setAbilityInterval(entry.id, $event.target.value, entry.minIntervalSec || 0.5)"
                   />
                 </label>
+                <span v-else-if="entry.category === 'talent' && entry.triggerRuleLabel">
+                  {{ entry.triggerRuleLabel }}<template v-if="rotationConfig.mode === 'auto' && entry.intervalSec > 0">（约 {{ entry.intervalSec.toFixed(1) }}s/次）</template>
+                </span>
                 <span v-else-if="entry.category === 'talent'">CD {{ entry.intervalSec.toFixed(1) }}s</span>
 
                 <template v-if="rotationConfig.mode === 'auto'">
@@ -1417,8 +1556,13 @@ import { ref, shallowRef, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getImageUrl } from '../../utils/env'
 import { fetchWithFallback } from '../../utils/request'
-import { aggregateDamageEffects, isEffectApplicable } from '../../utils/damageEffects'
-import { calculateHeroStarEffects } from '../../utils/heroStarsDamage'
+import {
+  EFFECT_UPTIME_RULES,
+  aggregateDamageEffects,
+  checkEffectHpCondition,
+  isEffectApplicable,
+} from '../../utils/damageEffects'
+import { calculateHeroStarEffects, checkStarHpCondition } from '../../utils/heroStarsDamage'
 import {
   DEFAULT_PASSIVE_INTERVAL_SEC,
   DEFAULT_ROTATION_DURATION_SEC,
@@ -1536,6 +1680,7 @@ const benchmarkA = ref(null)
 const skillLevelMap = reactive({})
 const rotationConfig = reactive({
   mode: 'auto',
+  uptimeMode: 'realistic',
   durationSec: DEFAULT_ROTATION_DURATION_SEC,
   skillCastLossSec: DEFAULT_SKILL_CAST_LOSS_SEC,
   abilities: {},
@@ -1564,6 +1709,7 @@ const atk = reactive({
   unitElemDamAddPct: { fire: 0, water: 0, wind: 0, earth: 0 },
   spRelicSkillDmgAddPct: 0,
   extraEventMult: 1,
+  selfHpPct: 100,
   realDam: false,
   realCrit: false,
 })
@@ -1579,6 +1725,7 @@ const tgt = reactive({
   unitBeHitSkillDamAddPct: 0,
   unitTypeResPct: 0,
   unitElemResPct: 0,
+  targetHpPct: 100,
 })
 
 const allowCritOverride = ref(false)
@@ -1690,12 +1837,15 @@ function starMaxStacks(st) {
 }
 
 function isStarCurrentlyApplicable(st) {
+  if (!checkStarHpCondition(st, effectContext.value).ok) return false
   const w = st?.when
   if (!w || w.always) return true
   if (w.skillId) return selectedSkill.value?.id === w.skillId
   if (Array.isArray(w.skillIds)) return w.skillIds.includes(selectedSkill.value?.id)
   return isEffectApplicable({ when: w }, effectContext.value)
 }
+
+const getStarHpCheck = (st) => checkStarHpCondition(st, effectContext.value)
 
 function syncSkillDefaults() {
   const sk = selectedSkill.value
@@ -1803,6 +1953,7 @@ function useDummyTarget() {
   tgt.unitBeHitSkillDamAddPct = 0
   tgt.unitTypeResPct = 0
   tgt.unitElemResPct = 0
+  tgt.targetHpPct = 100
 }
 
 function resetInputs() {
@@ -1828,9 +1979,11 @@ function resetInputs() {
   atk.unitElemDamAddPct = { fire: 0, water: 0, wind: 0, earth: 0 }
   atk.spRelicSkillDmgAddPct = 0
   atk.extraEventMult = 1
+  atk.selfHpPct = 100
   atk.realDam = false
   atk.realCrit = false
   rotationConfig.mode = 'auto'
+  rotationConfig.uptimeMode = 'realistic'
   rotationConfig.durationSec = DEFAULT_ROTATION_DURATION_SEC
   rotationConfig.skillCastLossSec = DEFAULT_SKILL_CAST_LOSS_SEC
   resetRotationForHero()
@@ -1844,6 +1997,8 @@ const effectContext = computed(() => ({
   form: selectedSkill.value?.form || 'skill',
   damageType: activeDamageType.value,
   elementType: primaryElement.value,
+  selfHpPct: atk.selfHpPct,
+  targetHpPct: tgt.targetHpPct,
 }))
 
 const selectedPet = computed(() => (effectsCatalog.value.pets || []).find((p) => p.id === effectState.petId) || null)
@@ -1855,6 +2010,44 @@ const currentPetLevelEntry = computed(() => {
 const isPetApplicable = computed(() => Boolean(selectedPet.value && isEffectApplicable(selectedPet.value, effectContext.value)))
 
 const isItemApplicable = (item) => isEffectApplicable(item, effectContext.value)
+const getItemHpCheck = (item) => checkEffectHpCondition(item, effectContext.value)
+
+function clampHpPct(val, fallback = 100) {
+  if (val === undefined || val === null || val === '') return fallback
+  const n = Number(val)
+  if (!Number.isFinite(n)) return fallback
+  return Math.max(1, Math.min(100, Math.round(n)))
+}
+
+function onHpPctInput(targetObj, key, event) {
+  const raw = String(event?.target?.value ?? '').trim()
+  if (!raw) return
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return
+  const clamped = Math.max(1, Math.min(100, Math.round(n)))
+  targetObj[key] = clamped
+  if (String(clamped) !== raw) {
+    event.target.value = String(clamped)
+  }
+}
+
+function onHpPctBlur(targetObj, key, event) {
+  const clamped = clampHpPct(event?.target?.value, 100)
+  targetObj[key] = clamped
+  if (event?.target) {
+    event.target.value = String(clamped)
+  }
+}
+
+function jumpHpToCondition(cond) {
+  if (!cond) return
+  const targetVal = clampHpPct(Number.isFinite(cond.suggestedHp) ? cond.suggestedHp : cond.threshold, 100)
+  if (cond.target === 'target') {
+    tgt.targetHpPct = targetVal
+  } else {
+    atk.selfHpPct = targetVal
+  }
+}
 const petElementClass = (elemName) => ELEMENT_CLASS_MAP[elemName] || ''
 
 const filteredPets = computed(() => {
@@ -1912,6 +2105,10 @@ const starEffects = computed(() =>
 )
 
 const activeEffects = computed(() => aggregateDamageEffects(effectsCatalog.value, effectState, effectContext.value))
+
+const activeNextNormalEffects = computed(() =>
+  (activeEffects.value.activeItems || []).filter((item) => item.applied && EFFECT_UPTIME_RULES[item.id]?.kind === 'nextNormalAtk'),
+)
 
 const evaluatedActive = computed(() => evaluateHeroAbility({
   hero: selectedHero.value,
@@ -2144,8 +2341,8 @@ function getAbilityInterval(entry) {
   return Number(rotationConfig.abilities[entry.id]?.intervalSec ?? entry.intervalSec ?? DEFAULT_PASSIVE_INTERVAL_SEC)
 }
 
-function setAbilityInterval(skillId, val) {
-  const n = Math.max(0.5, Number(val) || DEFAULT_PASSIVE_INTERVAL_SEC)
+function setAbilityInterval(skillId, val, minSec = 0.5) {
+  const n = Math.max(minSec, Number(val) || DEFAULT_PASSIVE_INTERVAL_SEC)
   ensureAbilityCfg(skillId).intervalSec = n
 }
 
@@ -2204,11 +2401,17 @@ function applySnapshotPayload(snap) {
   resetStars()
   resetRotationForHero()
 
-  if (snap.atk) Object.assign(atk, snap.atk)
+  if (snap.atk) {
+    Object.assign(atk, snap.atk)
+    atk.selfHpPct = clampHpPct(snap.atk.selfHpPct, 100)
+  }
   if (snap.atk?.unitElemDamAddPct) {
     Object.assign(atk.unitElemDamAddPct, snap.atk.unitElemDamAddPct)
   }
-  if (snap.tgt) Object.assign(tgt, snap.tgt)
+  if (snap.tgt) {
+    Object.assign(tgt, snap.tgt)
+    tgt.targetHpPct = clampHpPct(snap.tgt.targetHpPct, 100)
+  }
   if (snap.starSelection?.starLevels) Object.assign(starSelection.starLevels, snap.starSelection.starLevels)
   if (snap.starSelection?.starStacks) Object.assign(starSelection.starStacks, snap.starSelection.starStacks)
   if (snap.effectState) {
@@ -2225,9 +2428,12 @@ function applySnapshotPayload(snap) {
   if (snap.skillLevelMap) Object.assign(skillLevelMap, snap.skillLevelMap)
   if (snap.rotationConfig) {
     rotationConfig.mode = snap.rotationConfig.mode === 'custom' ? 'custom' : 'auto'
+    rotationConfig.uptimeMode = snap.rotationConfig.uptimeMode === 'peak' ? 'peak' : 'realistic'
     rotationConfig.durationSec = Number(snap.rotationConfig.durationSec) || DEFAULT_ROTATION_DURATION_SEC
     rotationConfig.skillCastLossSec = Number(snap.rotationConfig.skillCastLossSec ?? DEFAULT_SKILL_CAST_LOSS_SEC)
     if (snap.rotationConfig.abilities) Object.assign(rotationConfig.abilities, snap.rotationConfig.abilities)
+  } else {
+    rotationConfig.uptimeMode = 'realistic'
   }
 
   const mon = snap.monsterId ? monsters.value.find((m) => m.id === snap.monsterId) : null
@@ -3353,7 +3559,9 @@ onMounted(loadData)
 
 .dc-effect-chip-wrap {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
+  align-content: flex-start;
   border-radius: 6px;
   border: 1px solid var(--border-soft);
   background: var(--dc-subcard-bg, rgba(255, 250, 240, 0.65));
@@ -3368,6 +3576,10 @@ onMounted(loadData)
 
 .dc-effect-chip-wrap.is-dim {
   opacity: 0.56;
+}
+
+.dc-effect-chip-wrap.is-active.is-dim {
+  opacity: 0.88;
 }
 
 .dc-effect-chip-btn {
@@ -3889,6 +4101,123 @@ onMounted(loadData)
 .dc-dps-row-val {
   color: var(--dc-dps-color, #1e5f65);
   font-weight: 700;
+}
+
+.dc-hp-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.dc-hp-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.dc-hp-preset-btn {
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-soft);
+  background: var(--paper-soft);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.dc-hp-preset-btn:hover,
+.dc-hp-preset-btn.is-active {
+  background: var(--dc-active-border, #b6862c);
+  border-color: var(--dc-active-border, #b6862c);
+  color: #fff;
+}
+
+.dc-hp-unmet-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 4px;
+}
+
+.dc-effect-chip-wrap .dc-hp-unmet-row {
+  flex: 1 0 100%;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0;
+  padding: 5px 9px 7px;
+  border-top: 1px dashed var(--border-soft);
+  background: rgba(0, 0, 0, 0.025);
+}
+
+.dc-hp-unmet-row .dc-inactive-tag {
+  white-space: normal;
+  line-height: 1.3;
+}
+
+.dc-hp-unmet-row--star {
+  padding: 4px 8px 6px;
+  margin-top: 0;
+  border-top: 1px dashed var(--border-soft);
+}
+
+.dc-hp-jump-btn {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--dc-active-border, #b6862c);
+  background: var(--paper-soft);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dc-hp-jump-btn:hover {
+  background: var(--dc-active-border, #b6862c);
+  color: #fff;
+}
+
+.dc-next-normal-note {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--paper-soft);
+  border: 1px dashed var(--border-soft);
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.dc-uptime-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--paper-soft);
+  border: 1px solid var(--border-soft);
+  font-size: 12px;
+}
+
+.dc-uptime-title {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.dc-effect-summary-chip.is-unmet {
+  opacity: 0.68;
+  text-decoration: line-through;
+}
+
+.dc-skill-badge.is-enhanced {
+  background: rgba(192, 132, 45, 0.16);
+  color: var(--dc-dps-normal, #a86b14);
 }
 
 .dc-weights-box {

@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-05 ｜ **最近代码提交**：`3e854ada`（本次提交前） ｜ **分支**：`main`
+**核对时间**：2026-12-06 ｜ **最近代码提交**：`c29b1b6e`（本次提交前） ｜ **分支**：`main`
 
 ---
 
@@ -20,10 +20,16 @@
 | 部署 | Cloudflare Pages 项目 `syzg`，推送即上线 |
 | 后端 | `functions/api/[[path]].js`（单文件）+ D1 `myrzg-comments` |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
-| 单测 | `npm run test:unit` 577 项全绿；`vite build` 通过 |
+| 单测 | `npm run test:unit` 579 项全绿；`vite build` 通过 |
 | 最近重点修复 | 移动端单行顶栏与 4 键底栏（含老用户方案 A 迁移）、路由拆分（`/damage` + `/monster-team`、`/pvp` + `/hidden`）、重型列表虚拟化、全局搜索支持全站页面与别名、讨论区聊天流与个人中心定位 |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-11-09)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
+
+### 本次推送（2026-12-06）
+
+- **伤害计算器（`/damage`）实战覆盖率、血量阈值与被动触发联动（详情见 [2026-12-06 开发汇总](../history/dev-logs/2026-12/2026-12-06.md)）**：
+  - [damageEffects.js](../../src/utils/damageEffects.js)、[heroStarsDamage.js](../../src/utils/heroStarsDamage.js)、[damageDps.js](../../src/utils/damageDps.js) 与 [DamageCalculatorPanel.vue](../../src/components/sims/DamageCalculatorPanel.vue) 完成「下次普攻强化」与周期/冷却型 Buff 实战覆盖率折算（「实战覆盖率 / 满覆盖峰值」双模式切换及 `DC2:` 分享码持久化）、自身/目标当前血量（强限 `1% ~ 100%`）互斥判定与一键跳转、18 个无冷却伤害被动按各自机制联动计算（仅受击触发类保留手动间隔）及相应 UI 排版精修；
+  - 补充 [damage-calculator.test.mjs](../../tests/unit/damage-calculator.test.mjs) 单元测试，`npm run test:unit` 579 / 579 全通过、`npx vite build` 通过。
 
 ### 本次推送（2026-12-05）
 

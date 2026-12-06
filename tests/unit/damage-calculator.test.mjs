@@ -10,7 +10,12 @@ import {
   truncInt,
 } from '../../src/utils/damageCalculator.js'
 import { parseMonsterWeakness } from '../../src/utils/damageCalcData.js'
-import { aggregateDamageEffects, isEffectApplicable } from '../../src/utils/damageEffects.js'
+import {
+  aggregateDamageEffects,
+  checkEffectHpCondition,
+  computeEffectUptime,
+  isEffectApplicable,
+} from '../../src/utils/damageEffects.js'
 import {
   calcEffectiveAtkSpeed,
   calcEffectiveCooldown,
@@ -21,7 +26,11 @@ import {
   encodeCompactShareCode,
   evaluateHeroAbility,
 } from '../../src/utils/damageDps.js'
-import { applyStarTransformsToSkill, calculateHeroStarEffects } from '../../src/utils/heroStarsDamage.js'
+import {
+  applyStarTransformsToSkill,
+  calculateHeroStarEffects,
+  checkStarHpCondition,
+} from '../../src/utils/heroStarsDamage.js'
 import { validateResource } from '../../src/utils/resourceSchemas.js'
 
 test('truncInt 向零截断（不四舍五入、负数不向下取整）', () => {
@@ -460,7 +469,7 @@ test('通用 DPS 循环、攻速/冷缩上限、按技能生效乘区、词条�
   const shareSum = rot0.entries.reduce((s, e) => s + e.sharePct, 0)
   assert.ok(Math.abs(shareSum - 100) < 1e-6)
 
-  // +100% 攻速只提升普攻 DPS，不改变技能与被动 DPS
+  // +100% 攻速提升普攻与普攻计数型被动（如奇瓦 01904 火种引燃）DPS，不改变主动技能 DPS
   const rotAspd = calculateHeroDpsRotation({
     hero: qiwa,
     atk: { ...baseAtk, atkSpeedAddPct: 100 },
@@ -469,6 +478,7 @@ test('通用 DPS 循环、攻速/冷缩上限、按技能生效乘区、词条�
     rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5 },
   })
   assert.ok(Math.abs(rotAspd.normalDps - rot0.normalDps * 2) < 1e-6)
+  assert.ok(Math.abs(rotAspd.talentDps - rot0.talentDps * 2) < 1e-6)
   assert.ok(Math.abs(rotAspd.skillDps - rot0.skillDps) < 1e-6)
 
   // +50% 冷却缩减使技能输出翻倍
@@ -488,17 +498,26 @@ test('通用 DPS 循环、攻速/冷缩上限、按技能生效乘区、词条�
   })
   assert.ok(Math.abs(rotCdr.skillDps - rotNoLoss.skillDps * 2) < 1e-4)
 
-  // 套装按技能形态分流：同时选 荒原2件（技能独立×1.13）和 麦田3件（普攻独立×1.40）
-  const rotSuits = calculateHeroDpsRotation({
+  // 套装按技能形态分流：同时选 荒原2件（技能独立×1.13）和 麦田3件（12s CD 放技能强化下1刀普攻×1.40）
+  const rotSuitsRealistic = calculateHeroDpsRotation({
     hero: qiwa,
     atk: baseAtk,
     tgt: baseTgt,
     effectsCatalog: data.effects,
     effectState: { suitIds: ['suit_122', 'suit_133'] },
-    rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5 },
+    rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5, uptimeMode: 'realistic' },
   })
-  assert.ok(rotSuits.normalDps > rot0.normalDps * 1.38)
-  assert.ok(rotSuits.skillDps > rot0.skillDps * 1.12)
+  const rotSuitsPeak = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { suitIds: ['suit_122', 'suit_133'] },
+    rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5, uptimeMode: 'peak' },
+  })
+  assert.ok(rotSuitsRealistic.normalDps > rot0.normalDps && rotSuitsRealistic.normalDps < rotSuitsPeak.normalDps)
+  assert.ok(rotSuitsPeak.normalDps > rot0.normalDps * 1.38)
+  assert.ok(rotSuitsRealistic.skillDps > rot0.skillDps * 1.12)
 
   // 3. 自定义爆发轴模式：手填普攻 10 次 + 技能各 1 次 / 20s
   const rotCustom = calculateHeroDpsRotation({
@@ -852,4 +871,247 @@ test('圣骑士史莱姆与召唤向星阶生效、乌尔勒清扫指令单点�
     starSelection: { starLevels: { '04306': 4 }, starStacks: {} },
   })
   assert.ok(anaRot2.skillDps > anaRot0.skillDps + 1500)
+})
+
+test('实战覆盖率折算（下次普攻强化/必暴加权/周期Buff）与血量阈值条件生效互斥', () => {
+  const data = JSON.parse(readFileSync('public/data/parsed/damage-calc.json', 'utf8'))
+  const qiwa = data.heroes.find((h) => h.name === '奇瓦')
+  const baseAtk = {
+    level: 50,
+    phyAtk: 4500,
+    magicAtk: 4500,
+    crit: 10,
+    critDam: 155,
+    atkSpeedAddPct: 0,
+    coolDownPct: 0,
+    selfHpPct: 100,
+  }
+  const baseTgt = { level: 50, phyDef: 0, magicDef: 0, critRes: 0, targetHpPct: 100 }
+
+  // 1. 射水杜吉芽（Lv.7 +260% 下次普攻）：实战按循环技能次数拆分强化刀数，与分段期望严格相等
+  const rotBase = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5 },
+  })
+  const rotPetReal = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { petId: 'pet_062', petLevel: 7 },
+    rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5, uptimeMode: 'realistic' },
+  })
+  const rotPetPeak = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { petId: 'pet_062', petLevel: 7 },
+    rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5, uptimeMode: 'peak' },
+  })
+  const normBaseEntry = rotBase.entries.find((e) => e.category === 'normal')
+  const normRealEntry = rotPetReal.entries.find((e) => e.category === 'normal')
+  const skillCasts = rotPetReal.entries.filter((e) => e.category === 'skill' && e.enabled).reduce((s, e) => s + e.casts, 0)
+  const expectedEnhancedHits = Math.min(normRealEntry.casts, skillCasts)
+  assert.ok(Math.abs(normRealEntry.enhancedNormalHits - expectedEnhancedHits) < 0.05)
+  const expectedBlendedNormalDps = ((normRealEntry.casts - expectedEnhancedHits) * normBaseEntry.singleExpected
+    + expectedEnhancedHits * (normBaseEntry.singleExpected * 3.6)) / 30
+  assert.ok(Math.abs(rotPetReal.normalDps - expectedBlendedNormalDps) < 1)
+  assert.ok(Math.abs(rotPetPeak.normalDps - rotBase.normalDps * 3.6) < 2)
+
+  // 冷却缩减提高技能施放次数，从而在实战覆盖下增加强化普攻占比
+  const rotPetCdr = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: { ...baseAtk, coolDownPct: 40 },
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { petId: 'pet_062', petLevel: 7 },
+    rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5, uptimeMode: 'realistic' },
+  })
+  const normCdrEntry = rotPetCdr.entries.find((e) => e.category === 'normal')
+  assert.ok(normCdrEntry.enhancedNormalHits > normRealEntry.enhancedNormalHits)
+
+  // 2. 山岩守护者 3件（每 5s 下次普攻必暴）：在普通暴击与满暴之间精确线性加权
+  const rotRockReal = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: { ...baseAtk, crit: 20, critDam: 200 },
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { suitIds: ['suit_223'] },
+    rotationConfig: { mode: 'custom', durationSec: 20, abilities: { '01901': { customCasts: 20 } }, uptimeMode: 'realistic' },
+  })
+  const rotRockPeak = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: { ...baseAtk, crit: 20, critDam: 200 },
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { suitIds: ['suit_223'] },
+    rotationConfig: { mode: 'custom', durationSec: 20, abilities: { '01901': { customCasts: 20 } }, uptimeMode: 'peak' },
+  })
+  const rotRockNone = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: { ...baseAtk, crit: 20, critDam: 200 },
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    rotationConfig: { mode: 'custom', durationSec: 20, abilities: { '01901': { customCasts: 20 } } },
+  })
+  const rockEntry = rotRockReal.entries.find((e) => e.category === 'normal')
+  assert.equal(rockEntry.enhancedNormalHits, 4) // 20s / 5s = 4 刀必暴
+  const manualRockDps = (16 * rotRockNone.entries.find((e) => e.category === 'normal').singleExpected
+    + 4 * rotRockPeak.entries.find((e) => e.category === 'normal').singleExpected) / 20
+  assert.ok(Math.abs(rotRockReal.normalDps - manualRockDps) < 1e-3)
+
+  // 3. 周期 / 冷却折算（角布林/顽劣灯火/洛莉安眷属/星云史莱姆/equip_504）
+  assert.equal(computeEffectUptime('pet_043', { durationSec: 30, skillCasts: 4, normalCasts: 15, attackInterval: 1.5 }, 'realistic').ratio, 0.5)
+  const pet007Up = computeEffectUptime('pet_007', { durationSec: 30, skillCasts: 4, normalCasts: 15, attackInterval: 1.5 }, 'realistic')
+  assert.ok(pet007Up.ratio > 0.45 && pet007Up.ratio < 0.6)
+  const pet078Up = computeEffectUptime('pet_078', { durationSec: 30, skillCasts: 5, normalCasts: 15, attackInterval: 1.5 }, 'realistic')
+  assert.ok(pet078Up.ratio > 0.3 && pet078Up.ratio < 0.7)
+  const rotLampReal = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { petId: 'pet_043', petLevel: 7, equipIds: ['equip_504'] },
+    rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5, uptimeMode: 'realistic' },
+  })
+  const rotLampPeak = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { petId: 'pet_043', petLevel: 7, equipIds: ['equip_504'] },
+    rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5, uptimeMode: 'peak' },
+  })
+  assert.ok(rotLampReal.totalDps > rotBase.totalDps && rotLampReal.totalDps < rotLampPeak.totalDps)
+  assert.ok(rotLampReal.uptimeSummary.some((u) => u.id === 'pet_043' && u.ratio === 0.5))
+
+  // 4. 自身 HP% 条件与互斥校验：pet_038(>80%) 与 suit_313(<65%) 不可同时触发
+  const effAt100 = aggregateDamageEffects(
+    data.effects,
+    { petId: 'pet_038', petLevel: 7, suitIds: ['suit_313', 'suit_433'] },
+    { form: 'normalAtk', damageType: 'magicAtk', elementType: 'fire', selfHpPct: 100 },
+  )
+  assert.ok(effAt100.magicAtkPct > 0)
+  assert.equal(effAt100.unitNormalDamAdd, 0)
+  assert.equal(checkEffectHpCondition('suit_313', { selfHpPct: 100 }).ok, false)
+
+  const effAt60 = aggregateDamageEffects(
+    data.effects,
+    { petId: 'pet_038', petLevel: 7, suitIds: ['suit_313', 'suit_433'] },
+    { form: 'normalAtk', damageType: 'magicAtk', elementType: 'fire', selfHpPct: 60 },
+  )
+  assert.equal(effAt60.magicAtkPct, 0)
+  assert.ok(effAt60.unitNormalDamAdd > 0.29)
+  assert.equal(checkEffectHpCondition('pet_038', { selfHpPct: 60 }).ok, false)
+
+  // 5. 星阶目标血量阈值（诺姿 03206 2星：目标 HP < 50% 提升断命十字倍率）
+  const nuozi = data.heroes.find((h) => h.id === 'hero_032')
+  const crossSkill = nuozi.skills.find((s) => s.id === '03203')
+  assert.equal(checkStarHpCondition('03206', { targetHpPct: 100 }).ok, false)
+  assert.equal(checkStarHpCondition('03206', { targetHpPct: 40 }).ok, true)
+  const crossFull = evaluateHeroAbility({
+    hero: nuozi,
+    skill: crossSkill,
+    levelIndex: crossSkill.levels.length - 1,
+    atk: baseAtk,
+    tgt: { ...baseTgt, targetHpPct: 100 },
+    starSelection: { starLevels: { '03206': 4 }, starStacks: {} },
+  })
+  const crossLow = evaluateHeroAbility({
+    hero: nuozi,
+    skill: crossSkill,
+    levelIndex: crossSkill.levels.length - 1,
+    atk: baseAtk,
+    tgt: { ...baseTgt, targetHpPct: 40 },
+    starSelection: { starLevels: { '03206': 4 }, starStacks: {} },
+  })
+  assert.ok(crossLow.result.expected > crossFull.result.expected * 1.15)
+
+  // 6. DC2 短码往返保留 selfHpPct、targetHpPct 与 uptimeMode，并对越界血量夹紧至 [1, 100]
+  const code = encodeCompactShareCode({
+    heroId: 'hero_019',
+    atk: { ...baseAtk, selfHpPct: 60 },
+    tgt: { ...baseTgt, targetHpPct: 40 },
+    rotationConfig: { mode: 'auto', durationSec: 30, skillCastLossSec: 0.5, uptimeMode: 'peak', abilities: {} },
+  })
+  const decoded = decodeSharePayload(code)
+  assert.equal(decoded.atk.selfHpPct, 60)
+  assert.equal(decoded.tgt.targetHpPct, 40)
+  assert.equal(decoded.rotationConfig.uptimeMode, 'peak')
+
+  const clampedCode = encodeCompactShareCode({
+    heroId: 'hero_019',
+    atk: { ...baseAtk, selfHpPct: 1000 },
+    tgt: { ...baseTgt, targetHpPct: -20 },
+  })
+  const clampedDecoded = decodeSharePayload(clampedCode)
+  assert.equal(clampedDecoded.atk.selfHpPct, 100)
+  assert.equal(clampedDecoded.tgt.targetHpPct, 1)
+  assert.equal(checkEffectHpCondition('pet_038', { selfHpPct: 1000 }).ok, true)
+  assert.equal(checkEffectHpCondition('suit_313', { selfHpPct: 0 }).ok, true)
+})
+
+test('无冷却伤害被动按各自机制自动推算，受击型被动保留手动间隔与下限', () => {
+  const data = JSON.parse(readFileSync('public/data/parsed/damage-calc.json', 'utf8'))
+  const baseAtk = {
+    level: 50,
+    phyAtk: 4500,
+    magicAtk: 4500,
+    maxHp: 12000,
+    crit: 10,
+    critDam: 155,
+    atkSpeedAddPct: 0,
+    coolDownPct: 0,
+  }
+  const baseTgt = { level: 50, phyDef: 0, magicDef: 0, critRes: 0 }
+
+  // 1. 奇瓦 01904 火种引燃：每 3 次普攻触发，不可手调间隔且联动攻速
+  const qiwa = data.heroes.find((h) => h.id === 'hero_019')
+  const qRot = calculateHeroDpsRotation({ hero: qiwa, atk: baseAtk, tgt: baseTgt, effectsCatalog: data.effects })
+  const qNorm = qRot.entries.find((e) => e.id === '01901')
+  const qTalent = qRot.entries.find((e) => e.id === '01904')
+  assert.equal(qTalent.intervalEditable, false)
+  assert.equal(qTalent.triggerRuleLabel, '每3次普攻触发')
+  assert.ok(Math.abs(qTalent.casts - qNorm.casts / 3) < 1e-6)
+
+  // 2. 阿尔克丝 03004 狂暴之血：固定每 8s 触发一次（30s -> 3.75 次），不可手调
+  const aier = data.heroes.find((h) => h.id === 'hero_030')
+  const aRot = calculateHeroDpsRotation({ hero: aier, atk: baseAtk, tgt: baseTgt, effectsCatalog: data.effects })
+  const aTalent = aRot.entries.find((e) => e.id === '03004')
+  assert.equal(aTalent.intervalEditable, false)
+  assert.equal(aTalent.intervalSec, 8)
+  assert.ok(Math.abs(aTalent.casts - 30 / 8) < 1e-6)
+
+  // 3. 露帕·萝特 03404 水纹共鸣：每次放技能触发（含无直伤的魔水精灵召唤技能 03403），随 CDR 增长
+  const lupa = data.heroes.find((h) => h.id === 'hero_034')
+  const lRot0 = calculateHeroDpsRotation({ hero: lupa, atk: baseAtk, tgt: baseTgt, effectsCatalog: data.effects })
+  const lRotCdr = calculateHeroDpsRotation({ hero: lupa, atk: { ...baseAtk, coolDownPct: 50 }, tgt: baseTgt, effectsCatalog: data.effects })
+  const lTalent0 = lRot0.entries.find((e) => e.id === '03404')
+  const lTalentCdr = lRotCdr.entries.find((e) => e.id === '03404')
+  assert.equal(lTalent0.intervalEditable, false)
+  assert.ok(Math.abs(lTalent0.casts - (30 / 15 + 30 / 20)) < 1e-6)
+  assert.ok(Math.abs(lTalentCdr.casts - lTalent0.casts * 2) < 1e-6)
+
+  // 4. 受击类被动（乌帕 03304、埃迪蒂 04104）保留手动可调且埃迪蒂受 4s 冷却下限约束
+  const wupa = data.heroes.find((h) => h.id === 'hero_033')
+  const wRot = calculateHeroDpsRotation({ hero: wupa, atk: baseAtk, tgt: baseTgt, effectsCatalog: data.effects })
+  assert.equal(wRot.entries.find((e) => e.id === '03304').intervalEditable, true)
+
+  const edith = data.heroes.find((h) => h.id === 'hero_041')
+  const eRot = calculateHeroDpsRotation({
+    hero: edith,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    rotationConfig: { mode: 'auto', durationSec: 30, abilities: { '04104': { intervalSec: 1 } } },
+  })
+  const eTalent = eRot.entries.find((e) => e.id === '04104')
+  assert.equal(eTalent.intervalEditable, true)
+  assert.equal(eTalent.minIntervalSec, 4)
+  assert.equal(eTalent.intervalSec, 4)
+  assert.ok(Math.abs(eTalent.casts - 30 / 4) < 1e-6)
 })

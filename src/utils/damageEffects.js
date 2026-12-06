@@ -241,6 +241,149 @@ const EQUIP_EFFECT_SPECS = [
 ]
 
 /**
+ * 血量阈值条件配置（按魔物 ID / 套装 triggerId / 装备 prefixId 索引）。
+ * target: 'self' | 'target'
+ * op: 'gt' | 'gte' | 'lt' | 'lte'
+ */
+export const EFFECT_HP_CONDITIONS = {
+  pet_038: { target: 'self', op: 'gt', threshold: 80, suggestedHp: 85, label: '自身 HP > 80%' },
+  pet_104: { target: 'self', op: 'gte', threshold: 70, suggestedHp: 75, label: '自身 HP ≥ 70%' },
+  suit_313: { target: 'self', op: 'lt', threshold: 65, suggestedHp: 60, label: '自身 HP < 65%' },
+  suit_433: { target: 'self', op: 'gte', threshold: 80, suggestedHp: 85, label: '自身 HP ≥ 80%' },
+}
+
+/**
+ * 实战覆盖率规则配置（用于 DPS 循环折算“下次普攻强化”与“周期/冷却型”Buff）。
+ */
+export const EFFECT_UPTIME_RULES = {
+  pet_062: { kind: 'nextNormalAtk', triggerSource: 'skillCasts', cdSec: 0, label: '放技能强化下1刀普攻' },
+  suit_133: { kind: 'nextNormalAtk', triggerSource: 'skillCasts', cdSec: 12, label: '放技能强化下1刀普攻（12s冷却）' },
+  suit_223: { kind: 'nextNormalAtk', triggerSource: 'interval', intervalSec: 5, label: '每5s强化下1刀普攻必暴' },
+  pet_007: { kind: 'timedBuff', triggerSource: 'normalAtkInterval', intervalHits: 3, durationSec: 10, cdSec: 15, label: '15s冷却+3次普攻触发10s' },
+  pet_043: { kind: 'timedBuff', triggerSource: 'interval', intervalSec: 10, durationSec: 5, label: '每10s持续5s' },
+  pet_104: { kind: 'timedBuff', triggerSource: 'skillCasts', durationSec: 8, cdSec: 8, label: '放技能持续8s（8s冷却）' },
+  pet_078: { kind: 'cdReductionTimedDebuff', baseCdSec: 60, normReduceSec: 2, skillReduceSec: 10, durationSec: 8, label: '60s冷却(普攻-2s/技能-10s)持续8s' },
+  equip_504: { kind: 'timedBuff', triggerSource: 'skillCasts', durationSec: 8, cdSec: 8, label: '放技能持续8s（8s冷却）' },
+}
+
+export function checkHpCondition(cond, context = {}) {
+  if (!cond) return { ok: true, condition: null, reason: '' }
+  const rawHp = cond.target === 'target' ? context?.targetHpPct : context?.selfHpPct
+  if (rawHp === undefined || rawHp === null || rawHp === '') {
+    return { ok: true, condition: cond, reason: '' }
+  }
+  const raw = Number(rawHp)
+  if (!Number.isFinite(raw)) {
+    return { ok: true, condition: cond, reason: '' }
+  }
+  const hp = Math.max(1, Math.min(100, raw))
+  let ok = true
+  if (cond.op === 'gt') ok = hp > cond.threshold
+  else if (cond.op === 'gte') ok = hp >= cond.threshold
+  else if (cond.op === 'lt') ok = hp < cond.threshold
+  else if (cond.op === 'lte') ok = hp <= cond.threshold
+  const who = cond.target === 'target' ? '目标' : '自身'
+  const reason = ok ? '' : `当前${who}HP ${Math.round(hp)}% 未满足 ${cond.label}`
+  return { ok, condition: cond, reason }
+}
+
+export function checkEffectHpCondition(effectOrId, context = {}) {
+  const id = typeof effectOrId === 'string' ? effectOrId : effectOrId?.id
+  const cond = (typeof effectOrId === 'object' && effectOrId?.hpCondition) || EFFECT_HP_CONDITIONS[id] || null
+  return checkHpCondition(cond, context)
+}
+
+export function computeEffectUptime(effectId, rotationStats = {}, mode = 'realistic') {
+  const rule = EFFECT_UPTIME_RULES[effectId] || null
+  if (!rule) {
+    return { ratio: 1, enhancedHits: 0, triggers: 0, rule: null, detail: '' }
+  }
+  const durationSec = Math.max(0.01, num(rotationStats.durationSec, 30))
+  const skillCasts = Math.max(0, num(rotationStats.skillCasts, 0))
+  const normalCasts = Math.max(0, num(rotationStats.normalCasts, 0))
+  const attackInterval = Math.max(0.05, num(rotationStats.attackInterval, 1.5))
+
+  if (mode === 'peak') {
+    const enhancedHits = rule.kind === 'nextNormalAtk' ? normalCasts : 0
+    return {
+      ratio: 1,
+      enhancedHits,
+      triggers: enhancedHits,
+      rule,
+      detail: '满覆盖峰值 100%',
+    }
+  }
+
+  if (rule.kind === 'nextNormalAtk') {
+    let triggers = 0
+    if (rule.triggerSource === 'skillCasts') {
+      if (skillCasts > 0) {
+        triggers = rule.cdSec > 0 ? Math.min(skillCasts, durationSec / rule.cdSec) : skillCasts
+      }
+    } else if (rule.triggerSource === 'interval') {
+      triggers = durationSec / Math.max(0.1, num(rule.intervalSec, 5))
+    }
+    const enhancedHits = Math.min(normalCasts, triggers)
+    const ratio = normalCasts > 0 ? Math.min(1, Math.max(0, enhancedHits / normalCasts)) : 0
+    return {
+      ratio,
+      enhancedHits: Math.round(enhancedHits * 100) / 100,
+      triggers: Math.round(triggers * 100) / 100,
+      rule,
+      detail: `强化普攻 ${Math.round(enhancedHits * 10) / 10}/${Math.round(normalCasts * 10) / 10} 刀 (${Math.round(ratio * 100)}%)`,
+    }
+  }
+
+  if (rule.kind === 'timedBuff') {
+    let ratio = 1
+    if (rule.triggerSource === 'normalAtkInterval') {
+      if (normalCasts <= 0) {
+        ratio = 0
+      } else {
+        const cycleSec = Math.max(
+          num(rule.durationSec, 10),
+          num(rule.cdSec, 15) + num(rule.intervalHits, 3) * attackInterval,
+        )
+        ratio = Math.min(1, num(rule.durationSec, 10) / cycleSec)
+      }
+    } else if (rule.triggerSource === 'interval') {
+      ratio = Math.min(1, num(rule.durationSec, 5) / Math.max(0.1, num(rule.intervalSec, 10)))
+    } else if (rule.triggerSource === 'skillCasts') {
+      if (skillCasts <= 0) {
+        ratio = 0
+      } else {
+        const avgSkillCycle = durationSec / skillCasts
+        const effectiveCycle = Math.max(num(rule.cdSec, 8), avgSkillCycle)
+        ratio = Math.min(1, num(rule.durationSec, 8) / effectiveCycle)
+      }
+    }
+    return {
+      ratio: Math.max(0, ratio),
+      enhancedHits: 0,
+      triggers: 0,
+      rule,
+      detail: `周期覆盖 ${Math.round(ratio * 100)}%`,
+    }
+  }
+
+  if (rule.kind === 'cdReductionTimedDebuff') {
+    const cdReducePerSec = (normalCasts * num(rule.normReduceSec, 2) + skillCasts * num(rule.skillReduceSec, 10)) / durationSec
+    const speed = 1 + Math.max(0, cdReducePerSec)
+    const effectiveCd = num(rule.baseCdSec, 60) / speed
+    const ratio = Math.min(1, num(rule.durationSec, 8) / Math.max(0.1, effectiveCd))
+    return {
+      ratio: Math.max(0, ratio),
+      enhancedHits: 0,
+      triggers: Math.round((durationSec / effectiveCd) * 100) / 100,
+      rule,
+      detail: `等效冷却 ${Math.round(effectiveCd * 10) / 10}s · 覆盖 ${Math.round(ratio * 100)}%`,
+    }
+  }
+
+  return { ratio: 1, enhancedHits: 0, triggers: 0, rule, detail: '' }
+}
+
+/**
  * 构建供 damage-calc.json 使用的精简特效目录（零手写倍率，直接读取原表）。
  */
 export function buildDamageEffectsCatalog({
@@ -289,6 +432,8 @@ export function buildDamageEffectsCatalog({
       defaultStacks: meta.defaultStacks || 1,
       stackLabel: meta.stackLabel || '',
       when: meta.when,
+      hpCondition: EFFECT_HP_CONDITIONS[pet.id] || null,
+      uptimeRule: EFFECT_UPTIME_RULES[pet.id] || null,
       levels: levelEntries,
     })
   }
@@ -323,6 +468,8 @@ export function buildDamageEffectsCatalog({
       defaultStacks: spec.defaultStacks || 1,
       stackLabel: spec.stackLabel || '',
       when: spec.when,
+      hpCondition: EFFECT_HP_CONDITIONS[spec.triggerId] || null,
+      uptimeRule: EFFECT_UPTIME_RULES[spec.triggerId] || null,
       mods,
     })
   }
@@ -348,6 +495,8 @@ export function buildDamageEffectsCatalog({
       defaultStacks: spec.defaultStacks || 1,
       stackLabel: spec.stackLabel || '',
       when: spec.when,
+      hpCondition: EFFECT_HP_CONDITIONS[spec.prefixId] || null,
+      uptimeRule: EFFECT_UPTIME_RULES[spec.prefixId] || null,
       mods,
     })
   }
@@ -359,6 +508,9 @@ export function buildDamageEffectsCatalog({
  * 判断某个特效在当前释放的技能形态 / 伤害类型 / 元素属性下是否生效。
  */
 export function isEffectApplicable(effect, context = {}) {
+  const hpCheck = checkEffectHpCondition(effect, context)
+  if (!hpCheck.ok) return false
+
   const when = effect?.when
   if (!when || when.always) return true
   const form = context.form || 'skill'
@@ -374,13 +526,16 @@ export function isEffectApplicable(effect, context = {}) {
   return true
 }
 
-function addMods(acc, mods, scale = 1) {
+function addMods(acc, mods, scale = 1, ratio = 1) {
   if (!mods || scale <= 0) return
   if (mods.phyAtkPct) acc.phyAtkPct += num(mods.phyAtkPct) * scale
   if (mods.magicAtkPct) acc.magicAtkPct += num(mods.magicAtkPct) * scale
   if (mods.crit) acc.crit += num(mods.crit) * scale
   if (mods.critDam) acc.critDam += num(mods.critDam) * scale
-  if (mods.realCrit) acc.realCrit = true
+  if (mods.realCrit && ratio > 0) {
+    acc.realCritRatio = Math.max(acc.realCritRatio || 0, Math.min(1, ratio))
+    if (acc.realCritRatio >= 1 - 1e-6) acc.realCrit = true
+  }
   if (mods.damAddPhy) acc.damAddPhy += num(mods.damAddPhy) * scale
   if (mods.damAddMagic) acc.damAddMagic += num(mods.damAddMagic) * scale
   if (mods.tagDamAdd) acc.tagDamAdd += num(mods.tagDamAdd) * scale
@@ -402,13 +557,15 @@ function addMods(acc, mods, scale = 1) {
 /**
  * 汇总当前勾选的魔物特性、套装效果与装备特技词条，返回各公式区的净修正值。
  */
-export function aggregateDamageEffects(catalog = {}, selection = {}, context = {}) {
+export function aggregateDamageEffects(catalog = {}, selection = {}, context = {}, options = {}) {
+  const uptimeMap = options?.uptimeMap || null
   const acc = {
     phyAtkPct: 0,
     magicAtkPct: 0,
     crit: 0,
     critDam: 0,
     realCrit: false,
+    realCritRatio: 0,
     damAddPhy: 0,
     damAddMagic: 0,
     damAddElement: { fire: 0, water: 0, wind: 0, earth: 0 },
@@ -437,24 +594,30 @@ export function aggregateDamageEffects(catalog = {}, selection = {}, context = {
       const lvIdx = Math.max(0, Math.min(pet.levels.length - 1, (Number(selection.petLevel || 7) - 1)))
       const lvEntry = pet.levels[lvIdx] || pet.levels[pet.levels.length - 1]
       const stacks = Math.max(1, Math.min(pet.maxStacks || 1, Number(selection.petStacks || pet.defaultStacks || 1)))
+      const hpCheck = checkEffectHpCondition(pet, context)
       const applied = isEffectApplicable(pet, context)
       const mods = lvEntry?.mods || {}
+      const uptimeEntry = uptimeMap?.[pet.id]
+      const ratio = applied ? (uptimeEntry ? Math.max(0, Math.min(1, num(uptimeEntry.ratio, 1))) : 1) : 0
 
       // 吵吵蕈 / 臭臭蕈队友联动暴击暴伤为常驻属性
       if (selection.petSynergy && mods.synergyMods) {
-        addMods(acc, mods.synergyMods, 1)
+        addMods(acc, mods.synergyMods, 1, 1)
       }
-      if (applied) {
-        addMods(acc, mods, stacks)
+      if (applied && ratio > 0) {
+        addMods(acc, mods, stacks * ratio, ratio)
         if (mods.eventMult) {
-          const factor = 1 + num(mods.eventMult) * stacks
+          const factor = 1 + num(mods.eventMult) * stacks * ratio
           acc.extraEventMult *= factor
         }
       }
       acc.activeItems.push({
         id: pet.id,
         label: `${pet.name}·${pet.traitName} Lv.${lvEntry?.level || 7}`,
-        applied: applied || Boolean(selection.petSynergy && mods.synergyMods),
+        applied: (applied && ratio > 0) || Boolean(selection.petSynergy && mods.synergyMods),
+        uptimeRatio: ratio,
+        uptimeDetail: uptimeEntry?.detail || '',
+        hpCheck,
       })
     }
   }
@@ -465,17 +628,23 @@ export function aggregateDamageEffects(catalog = {}, selection = {}, context = {
     const suit = suits.find((s) => s.id === suitId)
     if (!suit) continue
     const stacks = Math.max(1, Math.min(suit.maxStacks || 1, Number(suitStacks[suitId] || suit.defaultStacks || 1)))
+    const hpCheck = checkEffectHpCondition(suit, context)
     const applied = isEffectApplicable(suit, context)
-    if (applied) {
-      addMods(acc, suit.mods, stacks)
+    const uptimeEntry = uptimeMap?.[suit.id]
+    const ratio = applied ? (uptimeEntry ? Math.max(0, Math.min(1, num(uptimeEntry.ratio, 1))) : 1) : 0
+    if (applied && ratio > 0) {
+      addMods(acc, suit.mods, stacks * ratio, ratio)
       if (suit.mods?.eventMult) {
-        acc.extraEventMult *= (1 + num(suit.mods.eventMult) * stacks)
+        acc.extraEventMult *= (1 + num(suit.mods.eventMult) * stacks * ratio)
       }
     }
     acc.activeItems.push({
       id: suit.id,
       label: suit.maxStacks > 1 ? `${suit.name}×${stacks}` : suit.name,
-      applied,
+      applied: applied && ratio > 0,
+      uptimeRatio: ratio,
+      uptimeDetail: uptimeEntry?.detail || '',
+      hpCheck,
     })
   }
 
@@ -485,17 +654,23 @@ export function aggregateDamageEffects(catalog = {}, selection = {}, context = {
     const eq = equips.find((e) => e.id === equipId)
     if (!eq) continue
     const stacks = Math.max(1, Math.min(eq.maxStacks || 1, Number(equipStacks[equipId] || eq.defaultStacks || 1)))
+    const hpCheck = checkEffectHpCondition(eq, context)
     const applied = isEffectApplicable(eq, context)
-    if (applied) {
-      addMods(acc, eq.mods, stacks)
+    const uptimeEntry = uptimeMap?.[eq.id]
+    const ratio = applied ? (uptimeEntry ? Math.max(0, Math.min(1, num(uptimeEntry.ratio, 1))) : 1) : 0
+    if (applied && ratio > 0) {
+      addMods(acc, eq.mods, stacks * ratio, ratio)
       if (eq.mods?.eventMult) {
-        acc.extraEventMult *= (1 + num(eq.mods.eventMult) * stacks)
+        acc.extraEventMult *= (1 + num(eq.mods.eventMult) * stacks * ratio)
       }
     }
     acc.activeItems.push({
       id: eq.id,
       label: eq.maxStacks > 1 ? `${eq.name}×${stacks}` : eq.name,
-      applied,
+      applied: applied && ratio > 0,
+      uptimeRatio: ratio,
+      uptimeDetail: uptimeEntry?.detail || '',
+      hpCheck,
     })
   }
 

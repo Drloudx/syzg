@@ -7,7 +7,17 @@
  * - utility：护盾、回血、回蓝、减伤、冷缩、召唤物持续等非直伤增幅机制，标注说明；
  * - combat：实战进图激活的独立乘区、技能倍率乘算（muPower *= 1+rate）、额外伤害段、必暴、暴伤、战斗加攻、目标降防等。
  */
-import { isEffectApplicable } from './damageEffects.js'
+import { checkHpCondition, isEffectApplicable } from './damageEffects.js'
+
+export const STAR_HP_CONDITIONS = {
+  '03206': { target: 'target', op: 'lt', threshold: 50, suggestedHp: 40, label: '目标 HP < 50%' },
+}
+
+export function checkStarHpCondition(starOrId, context = {}) {
+  const id = typeof starOrId === 'string' ? starOrId : starOrId?.id
+  const cond = (typeof starOrId === 'object' && starOrId?.hpCondition) || STAR_HP_CONDITIONS[id] || null
+  return checkHpCondition(cond, context)
+}
 
 const ELEM_ZH_TO_EN = {
   火: 'fire',
@@ -327,6 +337,7 @@ const COMBAT_STAR_EXTRACTORS = {
   '03206': {
     label: '技能2对半血以下额外倍率',
     when: { skillId: '03203' },
+    hpCondition: STAR_HP_CONDITIONS['03206'],
     extract: (p) => ({ skillMultScale: round4(p.lowHpDamageAddRate), badge: `目标<50%HP 断命十字倍率+${Math.round(num(p.lowHpDamageAddRate) * 100)}%` }),
   },
 
@@ -777,6 +788,7 @@ export function buildHeroStarRecords({ rawHero, skillTriggersData = {}, buffData
       defaultStacks: extractor?.defaultStacks || 1,
       stackLabel: extractor?.stackLabel || '',
       when: extractor?.when || { always: false },
+      hpCondition: extractor?.hpCondition || STAR_HP_CONDITIONS[id] || null,
       levels,
     }
   })
@@ -849,6 +861,7 @@ export function calculateHeroStarEffects(hero, starSelection = {}, skill = null,
       expiryBlasts: [],
     },
     activeCount: 0,
+    blockedByHp: [],
   }
 
   const stars = Array.isArray(hero?.starSkills) ? hero.starSkills : []
@@ -860,6 +873,12 @@ export function calculateHeroStarEffects(hero, starSelection = {}, skill = null,
     if (lv <= 0) continue
     acc.activeCount += 1
     if (star.effectKind !== 'combat') continue
+
+    const hpCheck = checkStarHpCondition(star, context)
+    if (!hpCheck.ok) {
+      acc.blockedByHp.push({ id: star.id, reason: hpCheck.reason, condition: hpCheck.condition })
+      continue
+    }
 
     const entry = star.levels?.find((x) => x.level === lv) || star.levels?.[lv - 1]
     if (!entry) continue

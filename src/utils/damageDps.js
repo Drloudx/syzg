@@ -6,7 +6,7 @@
  */
 
 import { calculateSkillDamage } from './damageCalculator.js'
-import { aggregateDamageEffects } from './damageEffects.js'
+import { aggregateDamageEffects, checkEffectHpCondition, computeEffectUptime, EFFECT_UPTIME_RULES } from './damageEffects.js'
 import { evaluateSkillDotSummary, evaluateSkillSummons } from './damageDoTAndSummons.js'
 import { applyStarTransformsToSkill, calculateHeroStarEffects } from './heroStarsDamage.js'
 
@@ -18,6 +18,31 @@ export const DEFAULT_SKILL_CAST_LOSS_SEC = 0.5
 export const DEFAULT_PASSIVE_INTERVAL_SEC = 4
 export const ATK_SPEED_ADD_CAP_PCT = 300
 export const COOLDOWN_CAP_PCT = 50
+
+/**
+ * 全角色无显式冷却（cd = 0）伤害被动的触发规则表。
+ * 除明确依赖受击频率的条目（manualInterval）外，均在循环中按攻速/技能次数/固定周期自动推算触发频率。
+ */
+export const PASSIVE_TRIGGER_RULES = {
+  '01904': { kind: 'everyNormalAttacks', every: 3, label: '每3次普攻触发' },
+  '04304': { kind: 'everyNormalAttacks', every: 4, label: '每4次普攻触发' },
+  '05504': { kind: 'everyNormalAttacks', every: 5, label: '每5次普攻触发' },
+  '02504': { kind: 'everyNormalAttacks', every: 6, label: '每6次普攻触发' },
+  '01204': { kind: 'everyNormalAttacks', every: 6, label: '每6次普攻触发' },
+  '03104': { kind: 'everyNormalAttacks', every: 5, dotDurationSec: 3, label: '每5次普攻触发' },
+  '02704': { kind: 'everyNormalAttacks', every: 1, label: '随每次普攻触发' },
+  '04704': { kind: 'everyNormalAttacks', every: 1, label: '随每次普攻触发' },
+  '06404': { kind: 'stackFromNormalAndSkillHits', threshold: 5, label: '普攻/技能叠5层触发' },
+  '04504': { kind: 'stackFromNormalAndSkillHits', threshold: 5, label: '普攻/技能叠5层触发' },
+  '03004': { kind: 'fixedInterval', intervalSec: 8, label: '固定每8s触发' },
+  '06904': { kind: 'fixedInterval', intervalSec: 5, requireAttack: true, label: '常驻DoT · 5s/轮' },
+  '03404': { kind: 'perActiveSkillCast', label: '每次放技能触发' },
+  '02604': { kind: 'normalProb', prob: 0.4, label: '普攻40%概率触发' },
+  '00804': { kind: 'normalCritDot', dotDurationSec: 5, label: '暴击触发 · 5s灼烧' },
+  '03304': { kind: 'manualInterval', defaultIntervalSec: 6, minIntervalSec: 0.5, label: '每受击5次触发(可调间隔)' },
+  '04104': { kind: 'manualInterval', defaultIntervalSec: 6, minIntervalSec: 4, label: '受击反击 · 4s冷却(可调间隔)' },
+  '06604': { kind: 'manualInterval', defaultFromNormalEvery: 5, minIntervalSec: 0.5, label: '受击/普攻叠5层(可调间隔)' },
+}
 
 /**
  * 按 UnitAttribute.AtkSpeed (326-345) 计算有效攻速与普攻间隔。
@@ -98,6 +123,8 @@ export function evaluateHeroAbility({
   starSelection = {},
   allowCritOverride,
   needFloatOverride,
+  effectUptimeMap = null,
+  forceRealCritOverride = undefined,
 } = {}) {
   if (!hero || !skill) {
     return {
@@ -116,8 +143,12 @@ export function evaluateHeroAbility({
     }
   }
 
-  const ctx = getSkillPrimaryProfile(skill)
-  const eff = aggregateDamageEffects(effectsCatalog, effectState, ctx)
+  const ctx = {
+    ...getSkillPrimaryProfile(skill),
+    selfHpPct: atk.selfHpPct,
+    targetHpPct: tgt.targetHpPct,
+  }
+  const eff = aggregateDamageEffects(effectsCatalog, effectState, ctx, { uptimeMap: effectUptimeMap })
   const se = calculateHeroStarEffects(hero, starSelection, skill, ctx)
   const transformedSkill = applyStarTransformsToSkill(skill, levelIndex, se)
 
@@ -157,7 +188,7 @@ export function evaluateHeroAbility({
     spRelicSkillDmgAdd: (Number(atk.spRelicSkillDmgAddPct) || 0) / 100,
     extraEventMult: (Number(atk.extraEventMult) || 1) * eff.extraEventMult * se.extraEventMult,
     realDam: Boolean(atk.realDam),
-    realCrit: Boolean(atk.realCrit || eff.realCrit || se.realCrit),
+    realCrit: Boolean(atk.realCrit || se.realCrit || (typeof forceRealCritOverride === 'boolean' ? forceRealCritOverride : eff.realCrit)),
   }
 
   const targetInput = {
@@ -249,9 +280,13 @@ export function calculateHeroDpsRotation({
   const atkSpeedInfo = calcEffectiveAtkSpeed(hero?.baseAtkSpeed ?? 0.7, atk.atkSpeedAddPct)
   const coolDownInfo = calcEffectiveCooldown(10, atk.coolDownPct)
 
+  const uptimeMode = rotationConfig.uptimeMode === 'peak' ? 'peak' : 'realistic'
+
   if (!hero) {
     return {
       mode: 'auto',
+      uptimeMode,
+      uptimeSummary: [],
       durationSec: DEFAULT_ROTATION_DURATION_SEC,
       skillCastLossSec: DEFAULT_SKILL_CAST_LOSS_SEC,
       atkSpeedInfo,
@@ -328,11 +363,9 @@ export function calculateHeroDpsRotation({
       }
     } else if (category === 'talent') {
       const dotInterval = dotSum?.buffDurationSec > 0 ? dotSum.buffDurationSec : 0
-      // 阿娜洛洁 `04304`：每第 3 次普攻后的第 4 次普攻触发 1 次【欠账】（周期 ≈ 4 / effectiveAtkSpeed）
-      const atkCycleInterval = sk.id === '04304' ? (4 / Math.max(0.1, atkSpeedInfo.effectiveAtkSpeed)) : 0
       const fallbackInterval = baseCd > 0
         ? cdInfo.effectiveCd
-        : (dotInterval || atkCycleInterval || DEFAULT_PASSIVE_INTERVAL_SEC)
+        : (dotInterval || DEFAULT_PASSIVE_INTERVAL_SEC)
       intervalSec = baseCd > 0
         ? cdInfo.effectiveCd
         : Math.max(0.5, Number(cfg.intervalSec ?? fallbackInterval))
@@ -359,11 +392,18 @@ export function calculateHeroDpsRotation({
       baseCd,
       effectiveCd: cdInfo.effectiveCd,
       intervalSec,
+      intervalEditable: false,
+      minIntervalSec: 0,
+      triggerRuleLabel: '',
       singleExpected: singleCastExpected,
       critChance: evaluated.result.critChance,
       segments: evaluated.skill?.segments || [],
       casts,
       cfg,
+      _eval: evaluated,
+      _lvIdx: lvIdx,
+      _skill: sk,
+      _dotDurationSec: dotSum?.buffDurationSec || 0,
     })
 
     // 提取召唤物独立输出条目
@@ -413,6 +453,7 @@ export function calculateHeroDpsRotation({
         casts: sumHits,
         bonusDamage,
         cfg: sumCfg,
+        _parentCasts: mode === 'custom' ? Math.max(0, Number(sumCfg.customCasts ?? (sum.durtime <= 0 ? 1 : (cfg.customCasts ?? 1)))) : 0,
       })
     }
   }
@@ -427,6 +468,234 @@ export function calculateHeroDpsRotation({
     } else {
       item.casts = item.enabled ? Math.max(0, Number(item.cfg.customCasts ?? 10)) : 0
     }
+  }
+
+  // Stage 2: 按循环施法与普攻次数折算有覆盖率/触发次数限制的特效
+  const skillCastsTotal = staged
+    .filter((x) => x.category === 'skill' && x.enabled)
+    .reduce((sum, x) => sum + Math.max(0, Number(x.casts) || 0), 0)
+  const normalCastsTotal = staged
+    .filter((x) => x.category === 'normal' && x.enabled)
+    .reduce((sum, x) => sum + Math.max(0, Number(x.casts) || 0), 0)
+
+  const selectedEffectIds = []
+  if (effectState?.petId) selectedEffectIds.push(effectState.petId)
+  for (const id of effectState?.suitIds || []) {
+    if (!selectedEffectIds.includes(id)) selectedEffectIds.push(id)
+  }
+  for (const id of effectState?.equipIds || []) {
+    if (!selectedEffectIds.includes(id)) selectedEffectIds.push(id)
+  }
+
+  const effectUptimeMap = {}
+  const uptimeSummary = []
+  const hpContext = { selfHpPct: atk.selfHpPct, targetHpPct: tgt.targetHpPct }
+
+  for (const id of selectedEffectIds) {
+    if (!EFFECT_UPTIME_RULES[id]) continue
+    const up = computeEffectUptime(
+      id,
+      {
+        durationSec,
+        skillCasts: skillCastsTotal,
+        normalCasts: normalCastsTotal,
+        attackInterval: atkSpeedInfo.attackInterval,
+      },
+      uptimeMode,
+    )
+    effectUptimeMap[id] = up
+    const petObj = (effectsCatalog?.pets || []).find((p) => p.id === id)
+    const suitObj = (effectsCatalog?.suits || []).find((s) => s.id === id)
+    const eqObj = (effectsCatalog?.equips || []).find((e) => e.id === id)
+    const label = petObj
+      ? `${petObj.name}·${petObj.traitName}`
+      : (suitObj?.name || eqObj?.name || id)
+    const hpCheck = checkEffectHpCondition(petObj || suitObj || eqObj || id, hpContext)
+    uptimeSummary.push({
+      id,
+      label,
+      kind: up.rule?.kind || '',
+      ratio: hpCheck.ok ? up.ratio : 0,
+      enhancedHits: hpCheck.ok ? up.enhancedHits : 0,
+      detail: hpCheck.ok ? up.detail : hpCheck.reason,
+      hpOk: hpCheck.ok,
+    })
+  }
+
+  // Stage 3: 用覆盖率字典重算受影响的技能 / 普攻期望与必暴加权
+  const hasUptimeRules = Object.keys(effectUptimeMap).length > 0
+  if (hasUptimeRules) {
+    for (const item of staged) {
+      if (item.category === 'summon' || !item._skill) continue
+      const evalNow = evaluateHeroAbility({
+        hero,
+        skill: item._skill,
+        levelIndex: item._lvIdx,
+        atk,
+        tgt,
+        effectsCatalog,
+        effectState,
+        starSelection,
+        effectUptimeMap,
+      })
+
+      if (item.category === 'normal') {
+        const realCritRatio = evalNow.activeEffects?.realCritRatio || 0
+        if (realCritRatio > 0 && realCritRatio < 1) {
+          const evalNoReal = evaluateHeroAbility({
+            hero,
+            skill: item._skill,
+            levelIndex: item._lvIdx,
+            atk,
+            tgt,
+            effectsCatalog,
+            effectState,
+            starSelection,
+            effectUptimeMap,
+            forceRealCritOverride: false,
+          })
+          const evalReal = evaluateHeroAbility({
+            hero,
+            skill: item._skill,
+            levelIndex: item._lvIdx,
+            atk,
+            tgt,
+            effectsCatalog,
+            effectState,
+            starSelection,
+            effectUptimeMap,
+            forceRealCritOverride: true,
+          })
+          const expNoReal = evalNoReal.dotSummary?.hasDot ? evalNoReal.dotSummary.fullExpected : evalNoReal.result.expected
+          const expReal = evalReal.dotSummary?.hasDot ? evalReal.dotSummary.fullExpected : evalReal.result.expected
+          item.singleExpected = (1 - realCritRatio) * expNoReal + realCritRatio * expReal
+          item.critChance = (1 - realCritRatio) * evalNoReal.result.critChance + realCritRatio * evalReal.result.critChance
+        } else {
+          item.singleExpected = evalNow.dotSummary?.hasDot ? evalNow.dotSummary.fullExpected : evalNow.result.expected
+          item.critChance = evalNow.result.critChance
+        }
+
+        const enhancedDetails = []
+        for (const ai of evalNow.activeEffects?.activeItems || []) {
+          if (ai.applied && EFFECT_UPTIME_RULES[ai.id]?.kind === 'nextNormalAtk') {
+            const up = effectUptimeMap[ai.id]
+            enhancedDetails.push({
+              id: ai.id,
+              label: ai.label,
+              enhancedHits: up?.enhancedHits ?? item.casts,
+              ratio: up?.ratio ?? 1,
+              detail: up?.detail || '',
+            })
+          }
+        }
+        item.enhancedNormalDetails = enhancedDetails
+        item.enhancedNormalHits = enhancedDetails.length
+          ? Math.max(...enhancedDetails.map((d) => d.enhancedHits))
+          : 0
+      } else {
+        item.singleExpected = evalNow.dotSummary?.hasDot ? evalNow.dotSummary.fullExpected : evalNow.result.expected
+        item.critChance = evalNow.result.critChance
+        for (const sum of evalNow.summonResults || []) {
+          const sumItem = staged.find((x) => x.id === `sum::${item.id}::${sum.id}`)
+          if (!sumItem) continue
+          sumItem.singleExpected = sum.singleExpected
+          sumItem.critChance = sum.critChance
+          if (sumItem.enabled && sum.expiryBlastPerUnit > 0) {
+            const sumCycleCd = sum.cd > 0 ? sum.cd : item.effectiveCd
+            if (mode === 'auto') {
+              sumItem.bonusDamage = sumCycleCd > 0 ? (durationSec / sumCycleCd) * sum.count * sum.expiryBlastPerUnit : 0
+            } else {
+              sumItem.bonusDamage = sumItem._parentCasts * sum.count * sum.expiryBlastPerUnit
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Stage 4: 按被动触发机制与普攻/技能最终次数统一结算无冷却被动的自动次数与可编辑标识
+  const normalEntry = staged.find((x) => x.category === 'normal')
+  const finalNormalCasts = normalEntry?.enabled ? Math.max(0, Number(normalEntry.casts) || 0) : 0
+  const finalSkillCasts = staged
+    .filter((x) => x.category === 'skill' && x.enabled)
+    .reduce((s, x) => s + Math.max(0, Number(x.casts) || 0), 0)
+
+  for (const item of staged) {
+    if (item.category !== 'talent') continue
+    if (item.baseCd > 0) {
+      item.intervalEditable = false
+      item.minIntervalSec = 0
+      item.triggerRuleLabel = ''
+      continue
+    }
+
+    const rule = PASSIVE_TRIGGER_RULES[item.id] || null
+    if (!rule || rule.kind === 'manualInterval') {
+      const minSec = rule?.minIntervalSec || 0.5
+      const fallback = rule?.defaultFromNormalEvery > 0
+        ? rule.defaultFromNormalEvery / Math.max(0.1, atkSpeedInfo.effectiveAtkSpeed)
+        : (rule?.defaultIntervalSec || item._dotDurationSec || DEFAULT_PASSIVE_INTERVAL_SEC)
+      item.intervalEditable = true
+      item.minIntervalSec = minSec
+      item.triggerRuleLabel = rule?.label || '触发间隔(可调)'
+      item.intervalSec = Math.max(minSec, Number(item.cfg.intervalSec ?? fallback))
+      if (mode === 'auto') {
+        item.casts = item.enabled && item.intervalSec > 0 ? durationSec / item.intervalSec : 0
+      }
+      continue
+    }
+
+    item.intervalEditable = false
+    item.minIntervalSec = 0
+    item.triggerRuleLabel = rule.label
+    if (mode !== 'auto') continue
+    if (!item.enabled) {
+      item.casts = 0
+      item.intervalSec = 0
+      continue
+    }
+
+    let autoCasts = 0
+    if (rule.kind === 'everyNormalAttacks') {
+      const rawCasts = finalNormalCasts / Math.max(1, rule.every)
+      autoCasts = rule.dotDurationSec > 0 ? Math.min(rawCasts, durationSec / rule.dotDurationSec) : rawCasts
+    } else if (rule.kind === 'stackFromNormalAndSkillHits') {
+      const skillHits = staged
+        .filter((x) => x.category === 'skill' && x.enabled)
+        .reduce((s, x) => s + Math.max(0, Number(x.casts) || 0) * Math.max(1, x.segments?.length || 1), 0)
+      autoCasts = (finalNormalCasts + skillHits) / Math.max(1, rule.threshold)
+    } else if (rule.kind === 'fixedInterval') {
+      const hasAttack = finalNormalCasts > 0 || finalSkillCasts > 0
+      autoCasts = (rule.requireAttack && !hasAttack) ? 0 : (durationSec / Math.max(0.5, rule.intervalSec))
+    } else if (rule.kind === 'perActiveSkillCast') {
+      autoCasts = staged
+        .filter((x) => x.category === 'skill')
+        .reduce((s, x) => {
+          if (x.enabled) return s + Math.max(0, Number(x.casts) || 0)
+          if (!x.hasDamage && x.effectiveCd > 0 && staged.some((sub) => sub.id.startsWith(`sum::${x.id}::`) && sub.enabled)) {
+            return s + durationSec / x.effectiveCd
+          }
+          return s
+        }, 0)
+    } else if (rule.kind === 'normalProb') {
+      autoCasts = finalNormalCasts * Math.max(0, Math.min(1, rule.prob))
+    } else if (rule.kind === 'normalCritDot') {
+      const critChance = normalEntry?.enabled ? Math.max(0, Math.min(1, normalEntry.critChance || 0)) : 0
+      autoCasts = finalNormalCasts > 0
+        ? Math.min(finalNormalCasts * critChance, durationSec / Math.max(0.5, rule.dotDurationSec || 5))
+        : 0
+    }
+
+    item.casts = autoCasts
+    item.intervalSec = autoCasts > 0 ? durationSec / autoCasts : 0
+  }
+
+  for (const item of staged) {
+    delete item._eval
+    delete item._lvIdx
+    delete item._skill
+    delete item._parentCasts
+    delete item._dotDurationSec
   }
 
   let totalDamage = 0
@@ -457,6 +726,8 @@ export function calculateHeroDpsRotation({
 
   return {
     mode,
+    uptimeMode,
+    uptimeSummary,
     durationSec,
     skillCastLossSec,
     atkSpeedInfo,
@@ -752,6 +1023,7 @@ export const DEFAULT_PANEL_ATK = {
   unitSkillDamAddPct: 0,
   spRelicSkillDmgAddPct: 0,
   extraEventMult: 1,
+  selfHpPct: 100,
   realDam: false,
   realCrit: false,
 }
@@ -767,6 +1039,7 @@ export const DEFAULT_PANEL_TGT = {
   unitBeHitSkillDamAddPct: 0,
   unitTypeResPct: 0,
   unitElemResPct: 0,
+  targetHpPct: 100,
 }
 
 function diffFlatObject(current = {}, defaults = {}) {
@@ -838,9 +1111,10 @@ export function encodeCompactShareCode(snap = {}) {
   }
 
   const rc = snap.rotationConfig || {}
-  if (rc.mode === 'custom' || rc.durationSec !== DEFAULT_ROTATION_DURATION_SEC || rc.skillCastLossSec !== DEFAULT_SKILL_CAST_LOSS_SEC || (rc.abilities && Object.keys(rc.abilities).length)) {
+  if (rc.mode === 'custom' || rc.uptimeMode === 'peak' || rc.durationSec !== DEFAULT_ROTATION_DURATION_SEC || rc.skillCastLossSec !== DEFAULT_SKILL_CAST_LOSS_SEC || (rc.abilities && Object.keys(rc.abilities).length)) {
     const r = {}
     if (rc.mode === 'custom') r.m = 'c'
+    if (rc.uptimeMode === 'peak') r.u = 'p'
     if (rc.durationSec && rc.durationSec !== DEFAULT_ROTATION_DURATION_SEC) r.d = rc.durationSec
     if (rc.skillCastLossSec !== undefined && rc.skillCastLossSec !== DEFAULT_SKILL_CAST_LOSS_SEC) r.l = rc.skillCastLossSec
     if (rc.abilities && Object.keys(rc.abilities).length) r.ab = rc.abilities
@@ -848,6 +1122,13 @@ export function encodeCompactShareCode(snap = {}) {
   }
 
   return `DC2:${toBase64Url(JSON.stringify(min))}`
+}
+
+function clampHpPct(val, fallback = 100) {
+  if (val === undefined || val === null || val === '') return fallback
+  const n = Number(val)
+  if (!Number.isFinite(n)) return fallback
+  return Math.max(1, Math.min(100, Math.round(n)))
 }
 
 /**
@@ -880,11 +1161,13 @@ export function decodeSharePayload(raw) {
     atk: {
       ...DEFAULT_PANEL_ATK,
       ...atkRest,
+      selfHpPct: clampHpPct(atkRest.selfHpPct, 100),
       unitElemDamAddPct: { fire: 0, water: 0, wind: 0, earth: 0, ...elemPatch },
     },
     tgt: {
       ...DEFAULT_PANEL_TGT,
       ...(min.t || {}),
+      targetHpPct: clampHpPct(min.t?.targetHpPct, 100),
     },
     starSelection: {
       starLevels: min.st?.l || {},
@@ -902,6 +1185,7 @@ export function decodeSharePayload(raw) {
     },
     rotationConfig: {
       mode: min.rc?.m === 'c' ? 'custom' : 'auto',
+      uptimeMode: min.rc?.u === 'p' ? 'peak' : 'realistic',
       durationSec: min.rc?.d || DEFAULT_ROTATION_DURATION_SEC,
       skillCastLossSec: min.rc?.l ?? DEFAULT_SKILL_CAST_LOSS_SEC,
       abilities: min.rc?.ab || {},
