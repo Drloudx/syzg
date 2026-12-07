@@ -30,8 +30,12 @@
       @click="filterPanel.toggle"
     >
       <span>{{ filterPanel.expanded.value ? '收起' : '筛选' }}</span>
-      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path :d="filterPanel.expanded.value ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'" />
+      <svg
+        class="ui-search__chevron"
+        :class="{ 'is-expanded': filterPanel.expanded.value }"
+        viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+      >
+        <path d="M4 6l4 4 4-4" />
       </svg>
     </button>
   </div>
@@ -98,12 +102,26 @@ const clear = () => emit('update:modelValue', '')
   color: var(--text-muted, #6b5134);
   font: 600 13px var(--font-ui);
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background var(--dur-fast, 140ms) ease,
+    border-color var(--dur-fast, 140ms) ease,
+    color var(--dur-fast, 140ms) ease,
+    transform var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .ui-search__toggle:hover {
   background: var(--filter-pill-hover-bg, rgba(244, 235, 214, 0.94));
   border-color: var(--border-color);
   color: var(--text-main);
+}
+.ui-search__toggle:active {
+  transform: scale(0.96);
+}
+.ui-search__chevron {
+  transition: transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+  flex-shrink: 0;
+}
+.ui-search__chevron.is-expanded {
+  transform: rotate(180deg);
 }
 .ui-search__toggle:focus-visible {
   outline: 2px solid var(--accent-bright);
@@ -153,10 +171,13 @@ const clear = () => emit('update:modelValue', '')
   font-size: 13px;
   padding: 4px 6px;
   border-radius: 6px;
-  transition: all 0.15s ease;
+  transition: all var(--dur-fast, 140ms) ease;
 }
 .ui-search__clear:hover {
   color: var(--text-main, #3e2a14);
   background: var(--hover-bg, rgba(85, 117, 116, 0.14));
+}
+.ui-search__clear:active {
+  transform: scale(0.92);
 }
 </style>
