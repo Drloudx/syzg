@@ -480,26 +480,28 @@
 
     <!-- 6. 内置精美公告详情弹窗 (Teleport 挂到 body 顶层，确保遮罩覆盖全站视口) -->
     <Teleport to="body">
-      <div
-        v-if="activeModalNotice"
-        class="notice-modal-backdrop"
-        @click.self="closeNoticeDetail"
-      >
-        <div class="notice-modal-content paper-panel corner-nails">
-          <button class="notice-modal-close" @click="closeNoticeDetail" title="关闭">✕</button>
-          <div class="notice-modal-header">
-            <h3 class="notice-modal-title">{{ activeModalNotice.title }}</h3>
-            <span class="notice-modal-date">发布时间：{{ activeModalNotice.date }}</span>
-          </div>
-          <div class="notice-modal-body">
-            <!--
-              正文用 RichTextView 渲染（受限标记 → VNode，禁 v-html）。
-              老公告是纯文本，解析器无标记时原样输出，天然兼容。
-            -->
-            <RichTextView class="notice-paragraph" :content="activeModalNotice.content" />
+      <Transition name="notice-modal">
+        <div
+          v-if="activeModalNotice"
+          class="notice-modal-backdrop"
+          @click.self="closeNoticeDetail"
+        >
+          <div class="notice-modal-content paper-panel corner-nails">
+            <button class="notice-modal-close" @click="closeNoticeDetail" title="关闭">✕</button>
+            <div class="notice-modal-header">
+              <h3 class="notice-modal-title">{{ activeModalNotice.title }}</h3>
+              <span class="notice-modal-date">发布时间：{{ activeModalNotice.date }}</span>
+            </div>
+            <div class="notice-modal-body">
+              <!--
+                正文用 RichTextView 渲染（受限标记 → VNode，禁 v-html）。
+                老公告是纯文本，解析器无标记时原样输出，天然兼容。
+              -->
+              <RichTextView class="notice-paragraph" :content="activeModalNotice.content" />
+            </div>
           </div>
         </div>
-      </div>
+      </Transition>
     </Teleport>
   </div>
 </template>
@@ -1384,6 +1386,10 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 
+.poster-btn:active {
+  transform: scale(0.96);
+}
+
 .poster-btn::after {
   content: '';
   position: absolute;
@@ -1614,6 +1620,10 @@ onBeforeUnmount(() => {
   background: rgba(143, 115, 81, 0.2);
 }
 
+.notice-tab-btn:active {
+  transform: scale(0.96);
+}
+
 .notice-tab-btn.active {
   background: linear-gradient(180deg, #3a2717, #24170d);
   color: #f7ebd7;
@@ -1655,6 +1665,10 @@ onBeforeUnmount(() => {
   background: rgba(255, 246, 227, 0.96);
   border-color: rgba(198, 146, 52, 0.58);
   transform: translateY(-1px);
+}
+
+.notice-list-item:active {
+  transform: scale(0.99);
 }
 
 .notice-tag {
@@ -1953,6 +1967,10 @@ onBeforeUnmount(() => {
   transform: translateY(-1px);
 }
 
+.daily-check-item:active {
+  transform: scale(0.98);
+}
+
 .daily-check-item.is-done {
   background: rgba(235, 242, 230, 0.65);
   border-color: rgba(98, 140, 102, 0.28);
@@ -2083,6 +2101,10 @@ onBeforeUnmount(() => {
   background: rgba(249, 224, 184, 0.62);
   border-color: rgba(198, 146, 52, 0.62);
   transform: translateY(-1px);
+}
+
+.daily-meal-item:active {
+  transform: scale(0.98);
 }
 
 .daily-meal-item.is-active-window {
@@ -2255,6 +2277,10 @@ onBeforeUnmount(() => {
   box-shadow: 0 6px 14px rgba(50, 32, 14, 0.18), inset 0 0 10px rgba(198, 146, 52, 0.2);
 }
 
+.core-index-card:active {
+  transform: translateY(0) scale(0.985);
+}
+
 .core-index-icon-wrap {
   width: 48px;
   height: 48px;
@@ -2328,6 +2354,10 @@ onBeforeUnmount(() => {
   border-color: #c69234;
   background: linear-gradient(180deg, #f7ecda 0%, #ecdabf 100%);
   box-shadow: 0 6px 14px rgba(50, 32, 14, 0.18), inset 0 0 10px rgba(198, 146, 52, 0.2);
+}
+
+.tool-banner-card:active {
+  transform: translateY(0) scale(0.985);
 }
 
 /* 实用工具图标容器 (方案 5：微光透气圆座 + 42px 大图标) */
@@ -2469,6 +2499,10 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, #f9f0e1 0%, #ede0cb 100%);
   border-color: #c69234;
   box-shadow: 0 6px 15px rgba(50, 32, 14, 0.16);
+}
+
+.hero-chibi-card:active {
+  transform: translateY(-1px) scale(0.98);
 }
 
 /* 星级角标：固定左上角 (对齐角色图鉴品质色) */
@@ -2762,6 +2796,35 @@ onBeforeUnmount(() => {
   background-color: #f7ebd7;
   border: 1.5px solid #a88452;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.notice-modal-enter-active {
+  transition: opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.notice-modal-leave-active {
+  transition: opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
+}
+.notice-modal-enter-from,
+.notice-modal-leave-to {
+  opacity: 0;
+}
+.notice-modal-enter-active .notice-modal-content {
+  transition:
+    opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.notice-modal-leave-active .notice-modal-content {
+  transition:
+    opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1)),
+    transform var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
+}
+.notice-modal-enter-from .notice-modal-content {
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+}
+.notice-modal-leave-to .notice-modal-content {
+  opacity: 0;
+  transform: translateY(6px) scale(0.97);
 }
 
 .notice-modal-close {

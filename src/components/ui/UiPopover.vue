@@ -6,6 +6,7 @@
         :id="id"
         ref="panel"
         class="ui-popover-panel paper-panel corner-nails"
+        :class="{ 'is-align-start': align === 'start' }"
         role="dialog"
         :aria-label="title"
         tabindex="-1"
@@ -140,6 +141,9 @@ onBeforeUnmount(() => { lifecycle += 1; cleanup() })
   /* Same parchment surface and brown outline as the existing information sidebar. */
   transform-origin: bottom right;
 }
+.ui-popover-panel.is-align-start {
+  transform-origin: bottom left;
+}
 .ui-popover-panel.paper-panel {
   /* Keep the sidebar's paper color while hiding text and artwork underneath. */
   background-color: var(--paper);
@@ -174,9 +178,19 @@ onBeforeUnmount(() => { lifecycle += 1; cleanup() })
 .ui-popover-close:hover:not(.is-disabled) {
   color: var(--text-main, #3e2a14);
 }
-.ui-popover-enter-active { transition: opacity .15s ease, transform .15s ease; }
-.ui-popover-enter-from { opacity: 0; transform: translateY(8px); }
-@media (prefers-reduced-motion: reduce) {
-  .ui-popover-enter-active { transition: none; }
+.ui-popover-enter-active {
+  transition:
+    opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.ui-popover-leave-active {
+  transition:
+    opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1)),
+    transform var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
+}
+.ui-popover-enter-from,
+.ui-popover-leave-to {
+  opacity: 0;
+  transform: translateY(6px) scale(0.97);
 }
 </style>

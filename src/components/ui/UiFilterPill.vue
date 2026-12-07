@@ -39,7 +39,12 @@ const emit = defineEmits(['click'])
   color: var(--text-muted, #6b5134);
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    background var(--dur-fast, 140ms) ease,
+    border-color var(--dur-fast, 140ms) ease,
+    color var(--dur-fast, 140ms) ease,
+    box-shadow var(--dur-fast, 140ms) ease,
+    transform var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   font-family: var(--font-ui);
   box-shadow: none;
 }
@@ -47,6 +52,9 @@ const emit = defineEmits(['click'])
   background: var(--filter-pill-hover-bg, rgba(244, 235, 214, 0.94));
   color: var(--text-main, #3e2a14);
   border-color: var(--border-soft, rgba(143, 115, 81, 0.5));
+}
+.ui-filter-pill:active:not(.is-disabled) {
+  transform: scale(0.95);
 }
 .ui-filter-pill.is-active {
   background: var(--wood, #2b1f15);

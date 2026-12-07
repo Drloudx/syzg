@@ -293,14 +293,36 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.22);
   transform: scale(1.06);
 }
-
-.ui-lightbox-fade-enter-active,
-.ui-lightbox-fade-leave-active {
-  transition: opacity 0.18s ease;
+.ui-lightbox__close:active {
+  transform: scale(0.94);
 }
 
+.ui-lightbox-fade-enter-active {
+  transition: opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.ui-lightbox-fade-leave-active {
+  transition: opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
+}
 .ui-lightbox-fade-enter-from,
 .ui-lightbox-fade-leave-to {
   opacity: 0;
+}
+.ui-lightbox-fade-enter-active .ui-lightbox__img {
+  transition:
+    opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.ui-lightbox-fade-leave-active .ui-lightbox__img {
+  transition:
+    opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1)),
+    transform var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
+}
+.ui-lightbox-fade-enter-from .ui-lightbox__img {
+  opacity: 0;
+  transform: scale(0.93);
+}
+.ui-lightbox-fade-leave-to .ui-lightbox__img {
+  opacity: 0;
+  transform: scale(0.96);
 }
 </style>

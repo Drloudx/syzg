@@ -42,13 +42,13 @@ const emit = defineEmits(['click'])
   font-family: var(--font-ui);
   font-weight: 700;
   letter-spacing: 0.5px;
-  transition: all 0.18s ease;
+  transition: all var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   user-select: none;
   white-space: nowrap;
   box-sizing: border-box;
 }
 .ui-btn:active:not(.is-disabled) {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.98);
 }
 .ui-btn.is-disabled {
   opacity: 0.5;

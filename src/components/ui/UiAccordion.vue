@@ -12,8 +12,10 @@
       </svg>
     </button>
     <div class="ui-accordion__body" :class="{ 'is-open': isOpen }">
-      <div class="ui-accordion__inner">
-        <slot />
+      <div class="ui-accordion__clip">
+        <div class="ui-accordion__inner">
+          <slot />
+        </div>
       </div>
     </div>
   </div>
@@ -74,21 +76,34 @@ const toggle = () => {
 }
 .ui-accordion__chevron {
   color: var(--text-faint, #8a6d4d);
-  transition: transform 0.25s ease;
+  transition: transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   flex-shrink: 0;
 }
 .ui-accordion__chevron.is-open {
   transform: rotate(180deg);
 }
 .ui-accordion__body {
-  max-height: 0;
-  overflow: hidden;
-  transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
+  display: grid;
+  grid-template-rows: 0fr;
   opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--dur-fast, 140ms) ease,
+    visibility 0s linear var(--dur-base, 210ms);
 }
 .ui-accordion__body.is-open {
-  max-height: 30000px;
+  grid-template-rows: 1fr;
   opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--dur-base, 210ms) ease,
+    visibility 0s;
+}
+.ui-accordion__clip {
+  overflow: hidden;
+  min-height: 0;
 }
 .ui-accordion__inner {
   padding: 4px 12px 12px;

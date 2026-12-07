@@ -2,7 +2,9 @@
   <div class="navigation-wrapper" :class="{ 'is-desktop': isDesktop }">
     <!-- 1. 侧边栏模式 (默认) -->
     <template v-if="menuMode === 'side'">
-      <div v-if="isOpen && !isDesktop" class="nav-mask" @click="handleClose"></div>
+      <Transition name="fade">
+        <div v-if="isOpen && !isDesktop" class="nav-mask" @click="handleClose"></div>
+      </Transition>
       <Transition :name="isDesktop ? '' : 'slide-side'">
         <div v-if="isOpen || isDesktop" class="side-panel" :class="{ 'desktop-panel': isDesktop }">
           <div v-if="!isDesktop" class="side-header">
@@ -52,17 +54,25 @@
                   </svg>
                 </div>
 
-                <div v-show="!isCategoryCollapsed(cat.key)" class="nav-category-items">
-                  <div
-                    v-for="item in cat.items"
-                    :key="item.path"
-                    class="side-item"
-                    :class="{ active: currentRoute === item.path }"
-                    @click="handleNavigate(item.path)"
-                  >
-                    <img :src="getImageUrl(item.icon)" class="icon-img game-sprite" />
-                    <span class="item-name">{{ item.name }}</span>
-                    <span v-if="!isDesktop" class="arrow">›</span>
+                <div
+                  class="nav-category-collapse"
+                  :class="{ 'is-collapsed': isCategoryCollapsed(cat.key) }"
+                  @transitionend="syncSideScrollState"
+                >
+                  <div class="nav-category-collapse__clip">
+                    <div class="nav-category-items">
+                      <div
+                        v-for="item in cat.items"
+                        :key="item.path"
+                        class="side-item"
+                        :class="{ active: currentRoute === item.path }"
+                        @click="handleNavigate(item.path)"
+                      >
+                        <img :src="getImageUrl(item.icon)" class="icon-img game-sprite" />
+                        <span class="item-name">{{ item.name }}</span>
+                        <span v-if="!isDesktop" class="arrow">›</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -76,7 +86,9 @@
 
     <!-- 2. 底部抽屉模式 -->
     <template v-else-if="menuMode === 'bottom'">
-      <div v-if="isOpen" class="nav-mask" @click="handleClose"></div>
+      <Transition name="fade">
+        <div v-if="isOpen" class="nav-mask" @click="handleClose"></div>
+      </Transition>
       <Transition name="slide-bottom">
         <div v-if="isOpen" class="bottom-sheet paper-panel corner-nails">
           <div class="sheet-handle" @click="handleClose"></div>
@@ -111,16 +123,23 @@
                     <path d="M2.5 4.5L6 8L9.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
                 </div>
-                <div v-show="!isCategoryCollapsed(cat.key)" class="tools-grid">
-                  <div
-                    v-for="item in cat.items"
-                    :key="item.path"
-                    class="grid-item"
-                    :class="{ active: currentRoute === item.path }"
-                    @click="handleNavigate(item.path)"
-                  >
-                    <img :src="getImageUrl(item.icon)" class="icon-img game-sprite" />
-                    <span class="grid-item-name">{{ item.name }}</span>
+                <div
+                  class="nav-category-collapse"
+                  :class="{ 'is-collapsed': isCategoryCollapsed(cat.key) }"
+                >
+                  <div class="nav-category-collapse__clip">
+                    <div class="tools-grid">
+                      <div
+                        v-for="item in cat.items"
+                        :key="item.path"
+                        class="grid-item"
+                        :class="{ active: currentRoute === item.path }"
+                        @click="handleNavigate(item.path)"
+                      >
+                        <img :src="getImageUrl(item.icon)" class="icon-img game-sprite" />
+                        <span class="grid-item-name">{{ item.name }}</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -161,16 +180,23 @@
                     <path d="M2.5 4.5L6 8L9.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
                 </div>
-                <div v-show="!isCategoryCollapsed(cat.key)" class="tools-grid">
-                  <div
-                    v-for="item in cat.items"
-                    :key="item.path"
-                    class="grid-item"
-                    :class="{ active: currentRoute === item.path }"
-                    @click="handleNavigate(item.path)"
-                  >
-                    <img :src="getImageUrl(item.icon)" class="icon-img game-sprite" />
-                    <span class="grid-item-name">{{ item.name }}</span>
+                <div
+                  class="nav-category-collapse"
+                  :class="{ 'is-collapsed': isCategoryCollapsed(cat.key) }"
+                >
+                  <div class="nav-category-collapse__clip">
+                    <div class="tools-grid">
+                      <div
+                        v-for="item in cat.items"
+                        :key="item.path"
+                        class="grid-item"
+                        :class="{ active: currentRoute === item.path }"
+                        @click="handleNavigate(item.path)"
+                      >
+                        <img :src="getImageUrl(item.icon)" class="icon-img game-sprite" />
+                        <span class="grid-item-name">{{ item.name }}</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -356,33 +382,56 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 蒙版动画 */
-.fade-enter-active, .fade-leave-active {
-  transition: opacity 0.25s ease;
+.fade-enter-active {
+  transition: opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.fade-leave-active {
+  transition: opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
 }
 .fade-enter-from, .fade-leave-to {
   opacity: 0;
 }
 
 /* 侧边栏过渡 */
-.slide-side-enter-active, .slide-side-leave-active {
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+.slide-side-enter-active {
+  transition: transform var(--dur-slow, 280ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.slide-side-leave-active {
+  transition: transform var(--dur-base, 210ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
 }
 .slide-side-enter-from, .slide-side-leave-to {
   transform: translateX(100%);
 }
 
+/* 底部抽屉过渡 */
+.slide-bottom-enter-active {
+  transition: transform var(--dur-slow, 280ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.slide-bottom-leave-active {
+  transition: transform var(--dur-base, 210ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
+}
+.slide-bottom-enter-from, .slide-bottom-leave-to {
+  transform: translateY(100%);
+}
+
 /* 顶部下拉过渡 */
-.fade-top-enter-active, .fade-top-leave-active {
-  transition: opacity 0.2s ease;
+.fade-top-enter-active {
+  transition: opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.fade-top-leave-active {
+  transition: opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
 }
 .fade-top-enter-from, .fade-top-leave-to {
   opacity: 0;
 }
-.fade-top-enter-active .top-panel, .fade-top-leave-active .top-panel {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+.fade-top-enter-active .top-panel {
+  transition: transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.fade-top-leave-active .top-panel {
+  transition: transform var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
 }
 .fade-top-enter-from .top-panel, .fade-top-leave-to .top-panel {
-  transform: translateY(-15px);
+  transform: translateY(-14px);
 }
 
 /* --- 基础样式 --- */
@@ -1104,6 +1153,32 @@ onBeforeUnmount(() => {
 
 .nav-category-header.is-collapsed .nav-category-arrow {
   transform: rotate(-90deg);
+}
+
+/* 分组折叠平滑过渡（Grid 真实高度伸缩，收起后禁交互与焦点） */
+.nav-category-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--dur-base, 210ms) ease,
+    visibility 0s;
+}
+.nav-category-collapse.is-collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--dur-fast, 140ms) ease,
+    visibility 0s linear var(--dur-base, 210ms);
+}
+.nav-category-collapse__clip {
+  overflow: hidden;
+  min-height: 0;
 }
 
 /* 抽屉与顶部下拉下的分类标题间距微调 */

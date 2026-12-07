@@ -22,6 +22,12 @@
       >
         {{ opt.label }}
       </button>
+      <span
+        class="ui-tabs__indicator"
+        :class="{ 'is-ready': indicatorReady, 'is-visible': indicatorVisible }"
+        :style="indicatorStyle"
+        aria-hidden="true"
+      ></span>
     </div>
     <span v-if="canScroll && !isAtEnd" class="ui-tabs__scroll-cue" aria-hidden="true"></span>
   </div>
@@ -44,11 +50,44 @@ const tabsRef = ref(null)
 const canScroll = ref(false)
 const isAtEnd = ref(true)
 const isDragging = ref(false)
+const indicatorReady = ref(false)
+const indicatorVisible = ref(false)
+const indicatorStyle = ref({})
+let tabsResizeObserver = null
+let indicatorRaf1 = 0
+let indicatorRaf2 = 0
 let dragPointerId = null
 let dragStartX = 0
 let dragStartScrollLeft = 0
 let dragMoved = false
 let suppressNextClick = false
+
+const syncIndicator = () => {
+  const el = tabsRef.value
+  const active = el?.querySelector('.ui-tabs__item.is-active')
+  if (!el || !active || active.offsetWidth <= 0) {
+    indicatorVisible.value = false
+    return
+  }
+  const inset = Math.min(10, Math.floor(active.offsetWidth * 0.2))
+  const left = active.offsetLeft + inset
+  const width = Math.max(0, active.offsetWidth - inset * 2)
+  indicatorStyle.value = {
+    transform: `translateX(${left}px)`,
+    width: `${width}px`
+  }
+  indicatorVisible.value = true
+}
+
+const armIndicatorTransition = () => {
+  cancelAnimationFrame(indicatorRaf1)
+  cancelAnimationFrame(indicatorRaf2)
+  indicatorRaf1 = requestAnimationFrame(() => {
+    indicatorRaf2 = requestAnimationFrame(() => {
+      indicatorReady.value = true
+    })
+  })
+}
 
 const syncScrollState = () => {
   const el = tabsRef.value
@@ -127,13 +166,34 @@ onMounted(() => {
   nextTick(() => {
     syncScrollState()
     revealActiveTab()
+    syncIndicator()
+    armIndicatorTransition()
+    if ('ResizeObserver' in window && tabsRef.value) {
+      tabsResizeObserver = new ResizeObserver(() => {
+        syncScrollState()
+        syncIndicator()
+      })
+      tabsResizeObserver.observe(tabsRef.value)
+    }
+    document.fonts?.ready?.then(() => syncIndicator())
   })
   window.addEventListener('resize', syncScrollState)
 })
 
-onBeforeUnmount(() => window.removeEventListener('resize', syncScrollState))
+onBeforeUnmount(() => {
+  cancelAnimationFrame(indicatorRaf1)
+  cancelAnimationFrame(indicatorRaf2)
+  tabsResizeObserver?.disconnect()
+  window.removeEventListener('resize', syncScrollState)
+})
 
-watch(() => [props.modelValue, props.options.length], () => nextTick(revealActiveTab))
+watch(
+  () => [props.modelValue, props.options.length, props.options.map(o => o?.label).join('|')],
+  () => nextTick(() => {
+    revealActiveTab()
+    syncIndicator()
+  })
+)
 </script>
 
 <style scoped>
@@ -143,6 +203,7 @@ watch(() => [props.modelValue, props.options.length], () => nextTick(revealActiv
 }
 
 .ui-tabs {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -189,10 +250,13 @@ watch(() => [props.modelValue, props.options.length], () => nextTick(revealActiv
   cursor: pointer;
   white-space: nowrap;
   font-family: var(--font-ui);
-  transition: color 0.15s ease;
+  transition: color var(--dur-fast, 140ms) ease, transform var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .ui-tabs__item:hover {
   color: var(--text-main, #3e2a14);
+}
+.ui-tabs__item:active {
+  transform: scale(0.97);
 }
 .ui-tabs__item.is-active {
   color: var(--accent-ink, #557574);
@@ -201,15 +265,25 @@ watch(() => [props.modelValue, props.options.length], () => nextTick(revealActiv
 .dark-mode .ui-tabs__item.is-active {
   color: var(--accent-bright, #93b3b2);
 }
-.ui-tabs__item.is-active::after {
-  content: '';
+.ui-tabs__indicator {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: -2px;
+  left: 0;
+  bottom: 0;
   height: 3px;
   background: var(--accent-bright, #7a9a99);
   border-radius: 2px 2px 0 0;
   box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1;
+}
+.ui-tabs__indicator.is-visible {
+  opacity: 1;
+}
+.ui-tabs__indicator.is-ready {
+  transition:
+    transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    width var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--dur-fast, 140ms) ease;
 }
 </style>

@@ -202,15 +202,38 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 系统级 Teleport / fullscreen 弹窗保留动画；普通内嵌详情关闭时直接切回列表，避免滚动恢复期间双层画面叠帧。 */
-.ui-modal-fade-enter-active, .ui-modal-fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+.ui-modal-fade-enter-active {
+  transition: opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.ui-modal-fade-leave-active {
+  transition: opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
 }
 .ui-modal-fade-enter-from, .ui-modal-fade-leave-to {
   opacity: 0;
-  transform: translateY(4px);
 }
-.ui-modal-slide-enter-active, .ui-modal-slide-leave-active {
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+.ui-modal-fade-enter-active .ui-modal-window {
+  transition:
+    opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.ui-modal-fade-leave-active .ui-modal-window {
+  transition:
+    opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1)),
+    transform var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
+}
+.ui-modal-fade-enter-from .ui-modal-window {
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+}
+.ui-modal-fade-leave-to .ui-modal-window {
+  opacity: 0;
+  transform: translateY(6px) scale(0.97);
+}
+.ui-modal-slide-enter-active {
+  transition: transform var(--dur-slow, 280ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.ui-modal-slide-leave-active {
+  transition: transform var(--dur-base, 210ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
 }
 .ui-modal-slide-enter-from, .ui-modal-slide-leave-to {
   transform: translateY(100%);

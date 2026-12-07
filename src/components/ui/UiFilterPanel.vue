@@ -6,15 +6,24 @@
   -->
   <div class="filter-panel paper-panel" data-sticky-filter :class="{ 'is-filter-collapsed': !expanded }">
     <slot name="search" />
-    <div :id="contentId" v-show="expanded" class="ui-filter-content">
-      <slot />
+    <div
+      :id="contentId"
+      class="ui-filter-content"
+      :class="{ 'is-collapsed': !expanded }"
+      @transitionend="onCollapseTransitionEnd"
+    >
+      <div class="ui-filter-content__clip">
+        <div class="ui-filter-content__inner">
+          <slot />
+        </div>
+      </div>
     </div>
     <slot name="footer" />
   </div>
 </template>
 
 <script setup>
-import { provide, readonly, ref, toRef } from 'vue'
+import { nextTick, provide, readonly, ref, toRef } from 'vue'
 import { createFilterPanelId, filterPanelKey } from './filterPanelContext.js'
 
 /**
@@ -27,20 +36,61 @@ const props = defineProps({
 
 const expanded = ref(true)
 const contentId = createFilterPanelId()
+const notifyStickyClipSync = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('syzg:sticky-clip-sync'))
+  }
+}
+const onCollapseTransitionEnd = (event) => {
+  if (event.target === event.currentTarget && event.propertyName === 'grid-template-rows') {
+    notifyStickyClipSync()
+  }
+}
+
 provide(filterPanelKey, {
   expanded: readonly(expanded),
   collapsible: toRef(props, 'collapsible'),
   contentId,
-  toggle: () => { expanded.value = !expanded.value }
+  toggle: () => {
+    expanded.value = !expanded.value
+    nextTick(notifyStickyClipSync)
+  }
 })
 </script>
 
 <style scoped>
 .ui-filter-content {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  min-width: 0;
+  transition:
+    grid-template-rows var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    margin-top var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--dur-base, 210ms) ease,
+    visibility 0s;
+}
+.ui-filter-content.is-collapsed {
+  grid-template-rows: 0fr;
+  margin-top: -9px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    grid-template-rows var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    margin-top var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--dur-fast, 140ms) ease,
+    visibility 0s linear var(--dur-base, 210ms);
+}
+.ui-filter-content__clip {
+  overflow: hidden;
+  min-height: 0;
+}
+.ui-filter-content__inner {
   display: flex;
   flex-direction: column;
-  flex: 0 0 auto;
-  gap: inherit;
+  gap: 9px;
   min-width: 0;
 }
 </style>

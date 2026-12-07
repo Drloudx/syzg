@@ -108,28 +108,30 @@
     </div>
 
     <!-- 快捷搜索结果下拉 -->
-    <div v-if="isSearchOpen && query.trim()" class="global-search-dropdown paper-panel">
-      <div v-if="results.length === 0" class="search-empty">
-        未找到“{{ query }}”的相关结果
-      </div>
-      <div v-else class="search-result-list">
-        <div
-          v-for="item in results.slice(0, 15)"
-          :key="`${item.type}-${item.id}`"
-          class="search-result-item"
-          @click="handleSelect(item)"
-        >
-          <span class="item-type-badge" :class="item.type">
-            {{ typeLabel(item.type) }}
-          </span>
-          <span class="item-name" :class="`quality-text-${item.quality}`">{{ item.name }}</span>
-          <div class="item-tags-flex" v-if="item.categoryTags && item.categoryTags.length">
-            <span v-for="tag in item.categoryTags" :key="tag" class="category-tag-pill">{{ tag }}</span>
+    <Transition name="search-drop">
+      <div v-if="isSearchOpen && query.trim()" class="global-search-dropdown paper-panel">
+        <div v-if="results.length === 0" class="search-empty">
+          未找到“{{ query }}”的相关结果
+        </div>
+        <div v-else class="search-result-list">
+          <div
+            v-for="item in results.slice(0, 15)"
+            :key="`${item.type}-${item.id}`"
+            class="search-result-item"
+            @click="handleSelect(item)"
+          >
+            <span class="item-type-badge" :class="item.type">
+              {{ typeLabel(item.type) }}
+            </span>
+            <span class="item-name" :class="`quality-text-${item.quality}`">{{ item.name }}</span>
+            <div class="item-tags-flex" v-if="item.categoryTags && item.categoryTags.length">
+              <span v-for="tag in item.categoryTags" :key="tag" class="category-tag-pill">{{ tag }}</span>
+            </div>
+            <span v-else class="item-tag">{{ subTagLabel(item) }}</span>
           </div>
-          <span v-else class="item-tag">{{ subTagLabel(item) }}</span>
         </div>
       </div>
-    </div>
+    </Transition>
   </div>
 </template>
 
@@ -370,6 +372,23 @@ const subTagLabel = (item) => {
    * 混成看不清的灰褐色 —— 实心底色才能保证文字对比度。
    */
   background-color: var(--paper-soft, #e9dcc3);
+  transform-origin: top center;
+}
+
+.search-drop-enter-active {
+  transition:
+    opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.search-drop-leave-active {
+  transition:
+    opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1)),
+    transform var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
+}
+.search-drop-enter-from,
+.search-drop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
 }
 
 .search-empty {

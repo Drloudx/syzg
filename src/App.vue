@@ -102,44 +102,46 @@
               <!-- 点击外部关闭的透明遮罩 -->
               <div v-if="isSettingsOpen" class="settings-mask" @click.stop="isSettingsOpen = false"></div>
 
-              <div v-if="isSettingsOpen" class="settings-dropdown paper-panel">
-                <div class="dropdown-item" :class="{ 'mobile-only': !isNative }" @click="showMenuModeModal = true; isSettingsOpen = false">
-                  <img :src="getImageUrl('/ui/menu.svg')" class="item-icon" />
-                  <span>切换菜单模式</span>
-                </div>
-                <div class="dropdown-item" @click="showNoticeModal = true; isSettingsOpen = false">
-                  <img :src="getImageUrl('/ui/announcement.svg')" class="item-icon" />
-                  <span>公告</span>
-                </div>
-                <div class="dropdown-item" @click="showVersionCheckModal = true; isSettingsOpen = false">
-                  <img :src="getImageUrl('/ui/update.svg')" class="item-icon" />
-                  <span>版本检查</span>
-                </div>
-                <div class="dropdown-item" @click="showAboutModal = true; isSettingsOpen = false">
-                  <img :src="getImageUrl('/ui/we.svg')" class="item-icon" />
-                  <span>关于我们</span>
-                </div>
-                <div class="dropdown-item" @click="handleExportData(); isSettingsOpen = false">
-                  <img :src="getImageUrl('/ui/export .svg')" class="item-icon" />
-                  <span>导出数据</span>
-                </div>
-                <div class="dropdown-item" @click="triggerUniversalImport(); isSettingsOpen = false">
-                  <img :src="getImageUrl('/ui/output.svg')" class="item-icon" />
-                  <span>导入数据</span>
-                </div>
-                <!--
-                  后台入口：**只对管理员显示**（`role >= 1`）。
-                  此前没有任何界面入口，进后台必须手输 `#/admin` —— 现在有了角色概念，
-                  就该让管理员点得到；普通用户根本不该看到这一项。
+              <Transition name="settings-drop">
+                <div v-if="isSettingsOpen" class="settings-dropdown paper-panel">
+                  <div class="dropdown-item" :class="{ 'mobile-only': !isNative }" @click="showMenuModeModal = true; isSettingsOpen = false">
+                    <img :src="getImageUrl('/ui/menu.svg')" class="item-icon" />
+                    <span>切换菜单模式</span>
+                  </div>
+                  <div class="dropdown-item" @click="showNoticeModal = true; isSettingsOpen = false">
+                    <img :src="getImageUrl('/ui/announcement.svg')" class="item-icon" />
+                    <span>公告</span>
+                  </div>
+                  <div class="dropdown-item" @click="showVersionCheckModal = true; isSettingsOpen = false">
+                    <img :src="getImageUrl('/ui/update.svg')" class="item-icon" />
+                    <span>版本检查</span>
+                  </div>
+                  <div class="dropdown-item" @click="showAboutModal = true; isSettingsOpen = false">
+                    <img :src="getImageUrl('/ui/we.svg')" class="item-icon" />
+                    <span>关于我们</span>
+                  </div>
+                  <div class="dropdown-item" @click="handleExportData(); isSettingsOpen = false">
+                    <img :src="getImageUrl('/ui/export .svg')" class="item-icon" />
+                    <span>导出数据</span>
+                  </div>
+                  <div class="dropdown-item" @click="triggerUniversalImport(); isSettingsOpen = false">
+                    <img :src="getImageUrl('/ui/output.svg')" class="item-icon" />
+                    <span>导入数据</span>
+                  </div>
+                  <!--
+                    后台入口：**只对管理员显示**（`role >= 1`）。
+                    此前没有任何界面入口，进后台必须手输 `#/admin` —— 现在有了角色概念，
+                    就该让管理员点得到；普通用户根本不该看到这一项。
 
-                  ⚠️ 这只是**入口可见性**，不是权限：真正的准入在服务端
-                  （`adminSession` 查 `users.role`），伪造导航也进不去。
-                -->
-                <div v-if="isAdmin" class="dropdown-item" @click="goAdmin">
-                  <img :src="getImageUrl('/ui/setting.svg')" class="item-icon" />
-                  <span>后台管理</span>
+                    ⚠️ 这只是**入口可见性**，不是权限：真正的准入在服务端
+                    （`adminSession` 查 `users.role`），伪造导航也进不去。
+                  -->
+                  <div v-if="isAdmin" class="dropdown-item" @click="goAdmin">
+                    <img :src="getImageUrl('/ui/setting.svg')" class="item-icon" />
+                    <span>后台管理</span>
+                  </div>
                 </div>
-              </div>
+              </Transition>
             </div>
           </div>
         </div>
@@ -181,7 +183,7 @@
         <NavigationMenu :is-desktop="true" menu-mode="side" />
       </div>
 
-      <main class="app-main" @click="isSearchOpen = false">
+      <main class="app-main" @click="isSearchOpen = false" @animationend="scheduleStickyClipping">
         <!-- 全局物品详情弹窗 -->
         <ItemDetailModal 
           v-if="itemModalMounted"
@@ -1134,6 +1136,7 @@ const handleGlobalImageError = event => {
 onMounted(() => {
   document.addEventListener('error', handleGlobalImageError, true)
   window.addEventListener('resize', scheduleStickyClipping, { passive: true })
+  window.addEventListener('syzg:sticky-clip-sync', scheduleStickyClipping)
   scheduleStickyClipping()
   // 中间区内容变化（弹窗开合/列表渲染/懒加载）→ 节流重算三栏对齐与 sticky 剪裁
   const mainEl = document.querySelector('.app-main')
@@ -1204,6 +1207,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('error', handleGlobalImageError, true)
   window.removeEventListener('resize', scheduleStickyClipping)
+  window.removeEventListener('syzg:sticky-clip-sync', scheduleStickyClipping)
   recentDesktopMq?.removeEventListener('change', onRecentViewportChange)
   if (stickyClipFrame) window.cancelAnimationFrame(stickyClipFrame)
   if (pendingClearRaf) cancelAnimationFrame(pendingClearRaf)
@@ -1417,10 +1421,13 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   border-radius: 6px;
   padding: 2px 6px;
   margin-left: -6px;
-  transition: background 0.18s;
+  transition: background var(--dur-fast, 140ms) ease, transform var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .header-left--home:hover {
   background: rgba(255, 255, 255, 0.08);
+}
+.header-left--home:active {
+  transform: scale(0.985);
 }
 .header-left--home:focus-visible {
   outline: 2px solid #ffd78c;
@@ -1557,13 +1564,16 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   box-shadow: inset 0 1px 0 rgba(223, 206, 179, 0.15), 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 .mobile-nav-btn:hover,
 .mobile-nav-btn.is-active {
   background: rgba(85, 117, 116, 0.58);
   border-color: var(--accent-bright, #7a9a99);
+}
+.mobile-nav-btn:active {
+  transform: scale(0.95);
 }
 
 .header-right {
@@ -1585,12 +1595,15 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: all var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   box-shadow: inset 0 1px 0 rgba(223, 206, 179, 0.15), 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 .icon-btn:hover {
   background: rgba(85, 117, 116, 0.5);
   border-color: var(--accent-bright, #7a9a99);
+}
+.icon-btn:active {
+  transform: scale(0.93);
 }
 
 /* 当前正停留在这个入口对应的页面时（如讨论区）：给出选中态，
@@ -1640,17 +1653,22 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   border: 1px solid var(--border-color);
   border-radius: 10px;
   box-shadow: 0 12px 28px rgba(24, 14, 6, 0.36), 0 2px 6px rgba(24, 14, 6, 0.16);
-  animation: dropdownIn 0.2s ease-out;
+  transform-origin: top right;
 }
-@keyframes dropdownIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.settings-drop-enter-active {
+  transition:
+    opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.settings-drop-leave-active {
+  transition:
+    opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1)),
+    transform var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
+}
+.settings-drop-enter-from,
+.settings-drop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
 }
 .dropdown-item {
   display: flex;
@@ -1755,6 +1773,27 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.35), inset 0 0 20px rgba(135, 107, 72, 0.12);
   padding: 28px 40px;
   min-width: 200px;
+}
+
+.app-container:not(.is-gacha-stage):not(.is-boot-loading) .app-main > :deep(.page-view-container),
+.app-container:not(.is-gacha-stage):not(.is-boot-loading) .app-main > :deep(.home-view) {
+  animation: routeViewEnter var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+@keyframes routeViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-container .app-main > :deep(.page-view-container),
+  .app-container .app-main > :deep(.home-view) {
+    animation: none;
+  }
 }
 
 @media (min-width: 1025px) {
@@ -2233,6 +2272,9 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   transform: translateX(-2.5px);
   box-shadow: 0 2px 7px rgba(90, 60, 30, 0.14);
 }
+.recent-btn:active {
+  transform: translateX(-1px) scale(0.985);
+}
 .dark-mode .recent-btn {
   background: rgba(43, 31, 21, 0.65);
   border-color: rgba(143, 115, 81, 0.5);
@@ -2556,11 +2598,12 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
     padding: 4px 2px;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: color 0.16s ease, background-color 0.16s ease;
+    transition: color var(--dur-fast, 140ms) ease, background-color var(--dur-fast, 140ms) ease, transform var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   }
 
   .mobile-bottom-bar__btn:active {
     background: rgba(255, 240, 210, 0.08);
+    transform: scale(0.94);
   }
 
   .mobile-bottom-bar__btn.is-active {

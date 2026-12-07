@@ -3,7 +3,7 @@
     <div
       ref="scrollerRef"
       class="ui-segmented__scroller"
-      :class="{ 'is-dragging': isDragging }"
+      :class="{ 'is-dragging': isDragging, 'has-indicator': indicatorVisible }"
       role="tablist"
       @scroll="syncScrollState"
       @pointerdown="handlePointerDown"
@@ -11,6 +11,12 @@
       @pointerup="finishPointerDrag"
       @pointercancel="cancelPointerDrag"
     >
+      <span
+        class="ui-segmented__indicator"
+        :class="{ 'is-ready': indicatorReady, 'is-visible': indicatorVisible }"
+        :style="indicatorStyle"
+        aria-hidden="true"
+      ></span>
       <button
         v-for="opt in options"
         :key="getOptionValue(opt)"
@@ -43,11 +49,42 @@ const scrollerRef = ref(null)
 const canScroll = ref(false)
 const isAtEnd = ref(true)
 const isDragging = ref(false)
+const indicatorReady = ref(false)
+const indicatorVisible = ref(false)
+const indicatorStyle = ref({})
+let scrollerResizeObserver = null
+let indicatorRaf1 = 0
+let indicatorRaf2 = 0
 let dragPointerId = null
 let dragStartX = 0
 let dragStartScrollLeft = 0
 let dragMoved = false
 let suppressNextClick = false
+
+const syncIndicator = () => {
+  const el = scrollerRef.value
+  const active = el?.querySelector('.ui-segmented__item.is-active')
+  if (!el || !active || active.offsetWidth <= 0 || active.offsetHeight <= 0) {
+    indicatorVisible.value = false
+    return
+  }
+  indicatorStyle.value = {
+    transform: `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`,
+    width: `${active.offsetWidth}px`,
+    height: `${active.offsetHeight}px`
+  }
+  indicatorVisible.value = true
+}
+
+const armIndicatorTransition = () => {
+  cancelAnimationFrame(indicatorRaf1)
+  cancelAnimationFrame(indicatorRaf2)
+  indicatorRaf1 = requestAnimationFrame(() => {
+    indicatorRaf2 = requestAnimationFrame(() => {
+      indicatorReady.value = true
+    })
+  })
+}
 
 const getOptionValue = (opt) => {
   if (typeof opt === 'string' || typeof opt === 'number') return opt
@@ -129,13 +166,36 @@ const selectOption = value => {
 }
 
 onMounted(() => {
-  nextTick(revealActiveOption)
+  nextTick(() => {
+    revealActiveOption()
+    syncIndicator()
+    armIndicatorTransition()
+    if ('ResizeObserver' in window && scrollerRef.value) {
+      scrollerResizeObserver = new ResizeObserver(() => {
+        syncScrollState()
+        syncIndicator()
+      })
+      scrollerResizeObserver.observe(scrollerRef.value)
+    }
+    document.fonts?.ready?.then(() => syncIndicator())
+  })
   window.addEventListener('resize', syncScrollState)
 })
 
-onBeforeUnmount(() => window.removeEventListener('resize', syncScrollState))
+onBeforeUnmount(() => {
+  cancelAnimationFrame(indicatorRaf1)
+  cancelAnimationFrame(indicatorRaf2)
+  scrollerResizeObserver?.disconnect()
+  window.removeEventListener('resize', syncScrollState)
+})
 
-watch(() => [props.modelValue, props.options.length], () => nextTick(revealActiveOption))
+watch(
+  () => [props.modelValue, props.options.length, props.options.map(o => o?.label ?? o?.name ?? o?.title ?? o).join('|')],
+  () => nextTick(() => {
+    revealActiveOption()
+    syncIndicator()
+  })
+)
 </script>
 
 <style scoped>
@@ -153,6 +213,7 @@ watch(() => [props.modelValue, props.options.length], () => nextTick(revealActiv
   overflow: hidden;
 }
 .ui-segmented__scroller {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 3px;
@@ -188,7 +249,30 @@ watch(() => [props.modelValue, props.options.length], () => nextTick(revealActiv
   pointer-events: none;
   z-index: 1;
 }
+.ui-segmented__indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 4px;
+  background: var(--segmented-active-bg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 0;
+}
+.ui-segmented__indicator.is-visible {
+  opacity: 1;
+}
+.ui-segmented__indicator.is-ready {
+  transition:
+    transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    width var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    height var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--dur-fast, 140ms) ease;
+}
 .ui-segmented__item {
+  position: relative;
+  z-index: 1;
   flex: 0 0 auto;
   padding: 6px 14px;
   border-radius: 4px;
@@ -198,7 +282,7 @@ watch(() => [props.modelValue, props.options.length], () => nextTick(revealActiv
   font-weight: 500;
   color: var(--segmented-text);
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: color var(--dur-fast, 140ms) ease, transform var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   user-select: none;
   white-space: nowrap;
   font-family: var(--font-ui);
@@ -207,11 +291,18 @@ watch(() => [props.modelValue, props.options.length], () => nextTick(revealActiv
 .ui-segmented__item:hover {
   color: var(--segmented-text-hover);
 }
+.ui-segmented__item:active {
+  transform: scale(0.97);
+}
 .ui-segmented__item.is-active {
   background: var(--segmented-active-bg);
   color: var(--segmented-active-color);
   font-weight: 700;
   text-shadow: none;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.ui-segmented__scroller.has-indicator .ui-segmented__item.is-active {
+  background: transparent;
+  box-shadow: none;
 }
 </style>

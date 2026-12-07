@@ -89,14 +89,30 @@ onUnmounted(() => {
   justify-content: center;
   -webkit-tap-highlight-color: transparent;
   transform: translateZ(0);
-  will-change: opacity;
+  will-change: opacity, transform;
+  transition:
+    transform var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color var(--dur-fast, 140ms) ease,
+    background var(--dur-fast, 140ms) ease,
+    box-shadow var(--dur-fast, 140ms) ease;
   padding: 0;
 }
-.ui-btt-fade-enter-active, .ui-btt-fade-leave-active {
-  transition: opacity 0.25s ease;
+.ui-back-to-top:active {
+  transform: scale(0.94);
+}
+.ui-btt-fade-enter-active {
+  transition:
+    opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.ui-btt-fade-leave-active {
+  transition:
+    opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1)),
+    transform var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
 }
 .ui-btt-fade-enter-from, .ui-btt-fade-leave-to {
   opacity: 0;
+  transform: translateY(10px) scale(0.9);
 }
 @media (max-width: 1024px) {
   /* 移动端统一由贴边吸附挂件 EdgeFloatingWidget 提供「回到顶部」，隐藏旧的右下角固定圆球 */
@@ -118,6 +134,10 @@ onUnmounted(() => {
   .ui-back-to-top:hover {
     border-color: var(--accent-bright, #7a9a99);
     background: linear-gradient(180deg, var(--wood, #2b1f15), var(--wood-deep, #1e150d));
+    transform: translateY(-2px);
+  }
+  .ui-back-to-top:active {
+    transform: scale(0.94);
   }
 }
 </style>
