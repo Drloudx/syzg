@@ -11,7 +11,7 @@
     ],
     "heroCount": 40,
     "monsterFormCount": 121,
-    "effectCount": 35,
+    "effectCount": 42,
     "note": "伤害计算器专用精简表；由 scripts/dev/build-damage-calc-data.mjs 生成，勿手改"
   },
   "heroes": [
@@ -664,30 +664,95 @@
           "name": "炽热烈焰",
           "icon": "skill_01905",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能1间隔缩短并附加燃烧DoT",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "01902"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "更快更炽热的火焰！技能1：焚火冲击 造成伤害的间隔变为 0.33 秒，且伤害会使敌人进入 5 秒的 燃烧 状态。燃烧：每秒受到 10% 魔法攻击 加成的持续火属性魔法伤害。"
+              "des": "更快更炽热的火焰！技能1：焚火冲击 造成伤害的间隔变为 0.33 秒，且伤害会使敌人进入 5 秒的 燃烧 状态。燃烧：每秒受到 10% 魔法攻击 加成的持续火属性魔法伤害。",
+              "segmentTicksOverride": {
+                "0": 10
+              },
+              "dotSummaryOverride": "3s 喷射每 0.33s 1 跳（共 10 跳）+ 火种 1 段",
+              "extraDots": [
+                {
+                  "name": "燃烧（Buff DoT）",
+                  "damageType": "magicAtk",
+                  "elementType": "fire",
+                  "scaling": "magicAtk",
+                  "multiplier": 0.1,
+                  "baseDamage": 0,
+                  "ticks": 5
+                }
+              ],
+              "badge": "喷射0.33s(10跳)+燃烧10%/s×5s"
             },
             {
               "level": 2,
-              "des": "更快更炽热的火焰！技能1：焚火冲击 造成伤害的间隔变为 0.3 秒，且伤害会使敌人进入 5 秒的 燃烧 状态。燃烧：每秒受到 13% 魔法攻击 加成的持续火属性魔法伤害。"
+              "des": "更快更炽热的火焰！技能1：焚火冲击 造成伤害的间隔变为 0.3 秒，且伤害会使敌人进入 5 秒的 燃烧 状态。燃烧：每秒受到 13% 魔法攻击 加成的持续火属性魔法伤害。",
+              "segmentTicksOverride": {
+                "0": 10
+              },
+              "dotSummaryOverride": "3s 喷射每 0.3s 1 跳（共 10 跳）+ 火种 1 段",
+              "extraDots": [
+                {
+                  "name": "燃烧（Buff DoT）",
+                  "damageType": "magicAtk",
+                  "elementType": "fire",
+                  "scaling": "magicAtk",
+                  "multiplier": 0.13,
+                  "baseDamage": 0,
+                  "ticks": 5
+                }
+              ],
+              "badge": "喷射0.3s(10跳)+燃烧13%/s×5s"
             },
             {
               "level": 3,
-              "des": "更快更炽热的火焰！技能1：焚火冲击 造成伤害的间隔变为 0.27 秒，且伤害会使敌人进入 5 秒的 燃烧 状态。燃烧：每秒受到 16% 魔法攻击 加成的持续火属性魔法伤害。"
+              "des": "更快更炽热的火焰！技能1：焚火冲击 造成伤害的间隔变为 0.27 秒，且伤害会使敌人进入 5 秒的 燃烧 状态。燃烧：每秒受到 16% 魔法攻击 加成的持续火属性魔法伤害。",
+              "segmentTicksOverride": {
+                "0": 12
+              },
+              "dotSummaryOverride": "3s 喷射每 0.27s 1 跳（共 12 跳）+ 火种 1 段",
+              "extraDots": [
+                {
+                  "name": "燃烧（Buff DoT）",
+                  "damageType": "magicAtk",
+                  "elementType": "fire",
+                  "scaling": "magicAtk",
+                  "multiplier": 0.17,
+                  "baseDamage": 0,
+                  "ticks": 5
+                }
+              ],
+              "badge": "喷射0.27s(12跳)+燃烧17%/s×5s"
             },
             {
               "level": 4,
-              "des": "更快更炽热的火焰！技能1：焚火冲击 造成伤害的间隔变为 0.25 秒，且伤害会使敌人进入 5 秒的 燃烧 状态。燃烧：每秒受到 20% 魔法攻击 加成的持续火属性魔法伤害。"
+              "des": "更快更炽热的火焰！技能1：焚火冲击 造成伤害的间隔变为 0.25 秒，且伤害会使敌人进入 5 秒的 燃烧 状态。燃烧：每秒受到 20% 魔法攻击 加成的持续火属性魔法伤害。",
+              "segmentTicksOverride": {
+                "0": 12
+              },
+              "dotSummaryOverride": "3s 喷射每 0.25s 1 跳（共 12 跳）+ 火种 1 段",
+              "extraDots": [
+                {
+                  "name": "燃烧（Buff DoT）",
+                  "damageType": "magicAtk",
+                  "elementType": "fire",
+                  "scaling": "magicAtk",
+                  "multiplier": 0.2,
+                  "baseDamage": 0,
+                  "ticks": 5
+                }
+              ],
+              "badge": "喷射0.25s(12跳)+燃烧20%/s×5s"
             }
           ]
         },
@@ -705,6 +770,7 @@
           "when": {
             "skillId": "01903"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -754,6 +820,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -803,6 +870,7 @@
           "when": {
             "skillId": "01904"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -1300,6 +1368,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -1333,6 +1402,7 @@
           "when": {
             "skillId": "04303"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -1414,6 +1484,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -1447,6 +1518,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -1989,6 +2061,7 @@
           "when": {
             "skillId": "04901"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -2066,6 +2139,7 @@
           "when": {
             "skillId": "04902"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -2099,30 +2173,39 @@
           "name": "快速换箭",
           "icon": "skill_04907",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "周期性使下个技能冷却时间缩短50%",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "菲莉娜能娴熟地更换各种箭矢，每 30 秒 释放的第一个技能会获得 50% 的冷却缩短。"
+              "des": "菲莉娜能娴熟地更换各种箭矢，每 30 秒 释放的第一个技能会获得 50% 的冷却缩短。",
+              "periodicHalfCdIntervalSec": 30,
+              "badge": "每 30s 首个技能CD减半"
             },
             {
               "level": 2,
-              "des": "菲莉娜能娴熟地更换各种箭矢，每 26 秒 释放的第一个技能会获得 50% 的冷却缩短。"
+              "des": "菲莉娜能娴熟地更换各种箭矢，每 26 秒 释放的第一个技能会获得 50% 的冷却缩短。",
+              "periodicHalfCdIntervalSec": 26,
+              "badge": "每 26s 首个技能CD减半"
             },
             {
               "level": 3,
-              "des": "菲莉娜能娴熟地更换各种箭矢，每 22 秒 释放的第一个技能会获得 50% 的冷却缩短。"
+              "des": "菲莉娜能娴熟地更换各种箭矢，每 22 秒 释放的第一个技能会获得 50% 的冷却缩短。",
+              "periodicHalfCdIntervalSec": 22,
+              "badge": "每 22s 首个技能CD减半"
             },
             {
               "level": 4,
-              "des": "菲莉娜能娴熟地更换各种箭矢，每 18 秒 释放的第一个技能会获得 50% 的冷却缩短。"
+              "des": "菲莉娜能娴熟地更换各种箭矢，每 18 秒 释放的第一个技能会获得 50% 的冷却缩短。",
+              "periodicHalfCdIntervalSec": 18,
+              "badge": "每 18s 首个技能CD减半"
             }
           ]
         },
@@ -2140,6 +2223,7 @@
           "when": {
             "skillId": "04903"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -2683,6 +2767,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -2708,30 +2793,83 @@
           "name": "唯我独尊",
           "icon": "skill_05006",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "每次进入狂怒造成600%地属性范围物理伤害",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "米拉贝尔每次进入 狂怒 时，强大的气场会震晕并击退附近的敌人造成 300%物理攻击 加成的物理伤害，眩晕会持续 3 秒。"
+              "des": "米拉贝尔每次进入 狂怒 时，强大的气场会震晕并击退附近的敌人造成 300%物理攻击 加成的物理伤害，眩晕会持续 3 秒。",
+              "starProc": {
+                "id": "05006",
+                "name": "唯我独尊（进狂怒）",
+                "kind": "mirabelRage",
+                "damageType": "phyAtk",
+                "elementType": "earth",
+                "scaling": "phyAtk",
+                "multiplier": 3,
+                "form": "skill",
+                "allowCrit": false,
+                "ruleLabel": "每次进入狂怒造成 300% 地物理"
+              },
+              "badge": "进狂怒范围震击 300% 地伤"
             },
             {
               "level": 2,
-              "des": "米拉贝尔每次进入 狂怒 时，强大的气场会震晕并击退附近的敌人造成 400%物理攻击 加成的物理伤害，眩晕会持续 3 秒。"
+              "des": "米拉贝尔每次进入 狂怒 时，强大的气场会震晕并击退附近的敌人造成 400%物理攻击 加成的物理伤害，眩晕会持续 3 秒。",
+              "starProc": {
+                "id": "05006",
+                "name": "唯我独尊（进狂怒）",
+                "kind": "mirabelRage",
+                "damageType": "phyAtk",
+                "elementType": "earth",
+                "scaling": "phyAtk",
+                "multiplier": 4,
+                "form": "skill",
+                "allowCrit": false,
+                "ruleLabel": "每次进入狂怒造成 400% 地物理"
+              },
+              "badge": "进狂怒范围震击 400% 地伤"
             },
             {
               "level": 3,
-              "des": "米拉贝尔每次进入 狂怒 时，强大的气场会震晕并击退附近的敌人造成 500%物理攻击 加成的物理伤害，眩晕会持续 3 秒。"
+              "des": "米拉贝尔每次进入 狂怒 时，强大的气场会震晕并击退附近的敌人造成 500%物理攻击 加成的物理伤害，眩晕会持续 3 秒。",
+              "starProc": {
+                "id": "05006",
+                "name": "唯我独尊（进狂怒）",
+                "kind": "mirabelRage",
+                "damageType": "phyAtk",
+                "elementType": "earth",
+                "scaling": "phyAtk",
+                "multiplier": 5,
+                "form": "skill",
+                "allowCrit": false,
+                "ruleLabel": "每次进入狂怒造成 500% 地物理"
+              },
+              "badge": "进狂怒范围震击 500% 地伤"
             },
             {
               "level": 4,
-              "des": "米拉贝尔每次进入 狂怒 时，强大的气场会震晕并击退附近的敌人造成 600%物理攻击 加成的物理伤害，眩晕会持续 3 秒。"
+              "des": "米拉贝尔每次进入 狂怒 时，强大的气场会震晕并击退附近的敌人造成 600%物理攻击 加成的物理伤害，眩晕会持续 3 秒。",
+              "starProc": {
+                "id": "05006",
+                "name": "唯我独尊（进狂怒）",
+                "kind": "mirabelRage",
+                "damageType": "phyAtk",
+                "elementType": "earth",
+                "scaling": "phyAtk",
+                "multiplier": 6,
+                "form": "skill",
+                "allowCrit": false,
+                "ruleLabel": "每次进入狂怒造成 600% 地物理"
+              },
+              "badge": "进狂怒范围震击 600% 地伤"
             }
           ]
         },
@@ -2749,6 +2887,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -2782,6 +2921,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -3281,6 +3421,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -3330,6 +3471,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -3379,6 +3521,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -3428,6 +3571,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -4027,6 +4171,7 @@
           "when": {
             "skillId": "05302"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -4068,6 +4213,7 @@
           "when": {
             "skillId": "05303"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -4141,6 +4287,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -4186,18 +4333,34 @@
           "name": "御灵守护",
           "icon": "skill_05308",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "每15秒自动对最近敌人造成2×150%风属性普攻伤害",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "每当艾薇杜尔周围存在敌人，“朋友”就会自动现身，对最近的一名敌人发动范围攻击，造成 2 次 150%物理攻击 加成的物理伤害并击退他们。该技能每 15 秒只能触发一次。"
+              "des": "每当艾薇杜尔周围存在敌人，“朋友”就会自动现身，对最近的一名敌人发动范围攻击，造成 2 次 150%物理攻击 加成的物理伤害并击退他们。该技能每 15 秒只能触发一次。",
+              "starProc": {
+                "id": "05308",
+                "name": "御灵守护（星阶4）",
+                "kind": "fixedInterval",
+                "intervalSec": 15,
+                "hits": 2,
+                "damageType": "phyAtk",
+                "elementType": "wind",
+                "scaling": "phyAtk",
+                "multiplier": 1.5,
+                "form": "normalAtk",
+                "allowCrit": true,
+                "ruleLabel": "每 15s 自动 2×150% 风属性普攻"
+              },
+              "badge": "每15s自动 2×150%风伤"
             }
           ]
         }
@@ -4633,7 +4796,14 @@
                 ]
               ]
             }
-          ]
+          ],
+          "dotProfile": {
+            "dotKind": "channel",
+            "summaryLabel": "穿梭攻击 4 次",
+            "segmentTicks": {
+              "0": 4
+            }
+          }
         }
       ],
       "talentSkills": [
@@ -4704,6 +4874,7 @@
           "when": {
             "skillId": "05502"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -4769,30 +4940,63 @@
           "name": "身剑合一",
           "icon": "skill_05506",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "释放任意技能后攻速加成提高（持续5秒）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "迦南释放任意技能后，立刻使攻速加成提高 40%，持续 5 秒。"
+              "des": "迦南释放任意技能后，立刻使攻速加成提高 40%，持续 5 秒。",
+              "atkSpeedBuff": {
+                "id": "05506",
+                "name": "身剑合一",
+                "bonusPct": 40,
+                "durationSec": 5,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "放技能攻速+40%（5s）"
             },
             {
               "level": 2,
-              "des": "迦南释放任意技能后，立刻使攻速加成提高 55%，持续 5 秒。"
+              "des": "迦南释放任意技能后，立刻使攻速加成提高 55%，持续 5 秒。",
+              "atkSpeedBuff": {
+                "id": "05506",
+                "name": "身剑合一",
+                "bonusPct": 55,
+                "durationSec": 5,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "放技能攻速+55%（5s）"
             },
             {
               "level": 3,
-              "des": "迦南释放任意技能后，立刻使攻速加成提高 70%，持续 5 秒。"
+              "des": "迦南释放任意技能后，立刻使攻速加成提高 70%，持续 5 秒。",
+              "atkSpeedBuff": {
+                "id": "05506",
+                "name": "身剑合一",
+                "bonusPct": 70,
+                "durationSec": 5,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "放技能攻速+70%（5s）"
             },
             {
               "level": 4,
-              "des": "迦南释放任意技能后，立刻使攻速加成提高 85%，持续 5 秒。"
+              "des": "迦南释放任意技能后，立刻使攻速加成提高 85%，持续 5 秒。",
+              "atkSpeedBuff": {
+                "id": "05506",
+                "name": "身剑合一",
+                "bonusPct": 85,
+                "durationSec": 5,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "放技能攻速+85%（5s）"
             }
           ]
         },
@@ -4802,30 +5006,51 @@
           "name": "人剑合一",
           "icon": "skill_05507",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能2额外进行1次穿梭攻击（4 → 5 次）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "05503"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能2：奥义·神鸦渡 额外进行一次穿梭，且每次穿梭时都会获得一个 30% 物理攻击加成 的护盾，持续 10 秒。"
+              "des": "技能2：奥义·神鸦渡 额外进行一次穿梭，且每次穿梭时都会获得一个 30% 物理攻击加成 的护盾，持续 10 秒。",
+              "segmentTicksOverride": {
+                "0": 5
+              },
+              "dotSummaryOverride": "穿梭攻击 5 次",
+              "badge": "奥义·神鸦渡 穿梭 4 → 5 次"
             },
             {
               "level": 2,
-              "des": "技能2：奥义·神鸦渡 额外进行一次穿梭，且每次穿梭时都会获得一个 40% 物理攻击加成 的护盾，持续 10 秒。"
+              "des": "技能2：奥义·神鸦渡 额外进行一次穿梭，且每次穿梭时都会获得一个 40% 物理攻击加成 的护盾，持续 10 秒。",
+              "segmentTicksOverride": {
+                "0": 5
+              },
+              "dotSummaryOverride": "穿梭攻击 5 次",
+              "badge": "奥义·神鸦渡 穿梭 4 → 5 次"
             },
             {
               "level": 3,
-              "des": "技能2：奥义·神鸦渡 额外进行一次穿梭，且每次穿梭时都会获得一个 50% 物理攻击加成 的护盾，持续 10 秒。"
+              "des": "技能2：奥义·神鸦渡 额外进行一次穿梭，且每次穿梭时都会获得一个 50% 物理攻击加成 的护盾，持续 10 秒。",
+              "segmentTicksOverride": {
+                "0": 5
+              },
+              "dotSummaryOverride": "穿梭攻击 5 次",
+              "badge": "奥义·神鸦渡 穿梭 4 → 5 次"
             },
             {
               "level": 4,
-              "des": "技能2：奥义·神鸦渡 额外进行一次穿梭，且每次穿梭时都会获得一个 60% 物理攻击加成 的护盾，持续 10 秒。"
+              "des": "技能2：奥义·神鸦渡 额外进行一次穿梭，且每次穿梭时都会获得一个 60% 物理攻击加成 的护盾，持续 10 秒。",
+              "segmentTicksOverride": {
+                "0": 5
+              },
+              "dotSummaryOverride": "穿梭攻击 5 次",
+              "badge": "奥义·神鸦渡 穿梭 4 → 5 次"
             }
           ]
         },
@@ -4843,6 +5068,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -5070,7 +5296,8 @@
                 0.585,
                 0.6
               ],
-              "defaultDisabled": false
+              "defaultDisabled": false,
+              "noNormalDamage": false
             },
             {
               "id": "060_2",
@@ -5113,7 +5340,8 @@
                 0.234,
                 0.24
               ],
-              "defaultDisabled": false
+              "defaultDisabled": false,
+              "noNormalDamage": false
             }
           ]
         },
@@ -5502,6 +5730,7 @@
           "when": {
             "skillId": "06002"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -5554,6 +5783,7 @@
               "06003"
             ]
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -5603,6 +5833,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -5636,6 +5867,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -5944,7 +6176,15 @@
                 ]
               ]
             }
-          ]
+          ],
+          "dotProfile": {
+            "dotKind": "channel",
+            "summaryLabel": "旋转 8 次 + 收尾重击 1 段",
+            "segmentTicks": {
+              "0": 1,
+              "1": 8
+            }
+          }
         },
         {
           "id": "06103",
@@ -6334,30 +6574,67 @@
           "name": "破甲狱锤",
           "icon": "skill_06105",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能1旋转次数8→10次 & 命中降目标物理防御（8秒）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能1：狱锤风暴 旋转次数增加 2 次，并使被命中敌人的物理防御降低 10%，持续 8 秒。"
+              "des": "技能1：狱锤风暴 旋转次数增加 2 次，并使被命中敌人的物理防御降低 10%，持续 8 秒。",
+              "mods": {
+                "tgtPhyDefPct": -0.1
+              },
+              "skillTicksTargetId": "06102",
+              "segmentTicksOverrideOnTarget": {
+                "1": 10
+              },
+              "dotSummaryOverrideOnTarget": "旋转 10 次 + 收尾重击 1 段",
+              "badge": "狱锤旋转8→10次 · 目标物防-10%"
             },
             {
               "level": 2,
-              "des": "技能1：狱锤风暴 旋转次数增加 2 次，并使被命中敌人的物理防御降低 13%，持续 8 秒。"
+              "des": "技能1：狱锤风暴 旋转次数增加 2 次，并使被命中敌人的物理防御降低 13%，持续 8 秒。",
+              "mods": {
+                "tgtPhyDefPct": -0.13
+              },
+              "skillTicksTargetId": "06102",
+              "segmentTicksOverrideOnTarget": {
+                "1": 10
+              },
+              "dotSummaryOverrideOnTarget": "旋转 10 次 + 收尾重击 1 段",
+              "badge": "狱锤旋转8→10次 · 目标物防-13%"
             },
             {
               "level": 3,
-              "des": "技能1：狱锤风暴 旋转次数增加 2 次，并使被命中敌人的物理防御降低 16%，持续 8 秒。"
+              "des": "技能1：狱锤风暴 旋转次数增加 2 次，并使被命中敌人的物理防御降低 16%，持续 8 秒。",
+              "mods": {
+                "tgtPhyDefPct": -0.16
+              },
+              "skillTicksTargetId": "06102",
+              "segmentTicksOverrideOnTarget": {
+                "1": 10
+              },
+              "dotSummaryOverrideOnTarget": "旋转 10 次 + 收尾重击 1 段",
+              "badge": "狱锤旋转8→10次 · 目标物防-16%"
             },
             {
               "level": 4,
-              "des": "技能1：狱锤风暴 旋转次数增加 2 次，并使被命中敌人的物理防御降低 20%，持续 8 秒。"
+              "des": "技能1：狱锤风暴 旋转次数增加 2 次，并使被命中敌人的物理防御降低 20%，持续 8 秒。",
+              "mods": {
+                "tgtPhyDefPct": -0.2
+              },
+              "skillTicksTargetId": "06102",
+              "segmentTicksOverrideOnTarget": {
+                "1": 10
+              },
+              "dotSummaryOverrideOnTarget": "旋转 10 次 + 收尾重击 1 段",
+              "badge": "狱锤旋转8→10次 · 目标物防-20%"
             }
           ]
         },
@@ -6367,30 +6644,51 @@
           "name": "罪魂护体",
           "icon": "skill_06106",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能2罪魂裂痕直接伤害提高",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "06103"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能2：罪魂裂痕 造成的伤害提高 40%，同时使斯卡莉安受到的所有伤害降低 15%，持续 6 秒。"
+              "des": "技能2：罪魂裂痕 造成的伤害提高 40%，同时使斯卡莉安受到的所有伤害降低 15%，持续 6 秒。",
+              "segmentMultScales": {
+                "0": 0.4,
+                "1": 0.4
+              },
+              "badge": "罪魂裂痕直伤+40%"
             },
             {
               "level": 2,
-              "des": "技能2：罪魂裂痕 造成的伤害提高 53%，同时使斯卡莉安受到的所有伤害降低 15%，持续 6 秒。"
+              "des": "技能2：罪魂裂痕 造成的伤害提高 53%，同时使斯卡莉安受到的所有伤害降低 15%，持续 6 秒。",
+              "segmentMultScales": {
+                "0": 0.53,
+                "1": 0.53
+              },
+              "badge": "罪魂裂痕直伤+53%"
             },
             {
               "level": 3,
-              "des": "技能2：罪魂裂痕 造成的伤害提高 66%，同时使斯卡莉安受到的所有伤害降低 15%，持续 6 秒。"
+              "des": "技能2：罪魂裂痕 造成的伤害提高 66%，同时使斯卡莉安受到的所有伤害降低 15%，持续 6 秒。",
+              "segmentMultScales": {
+                "0": 0.66,
+                "1": 0.66
+              },
+              "badge": "罪魂裂痕直伤+66%"
             },
             {
               "level": 4,
-              "des": "技能2：罪魂裂痕 造成的伤害提高 80%，同时使斯卡莉安受到的所有伤害降低 15%，持续 6 秒。"
+              "des": "技能2：罪魂裂痕 造成的伤害提高 80%，同时使斯卡莉安受到的所有伤害降低 15%，持续 6 秒。",
+              "segmentMultScales": {
+                "0": 0.8,
+                "1": 0.8
+              },
+              "badge": "罪魂裂痕直伤+80%"
             }
           ]
         },
@@ -6400,30 +6698,51 @@
           "name": "赎罪之愿",
           "icon": "skill_06107",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
-          "maxStacks": 1,
-          "defaultStacks": 1,
-          "stackLabel": "",
+          "effectKind": "combat",
+          "label": "受击叠层提高物理伤害（一区物伤加成）",
+          "maxStacks": 8,
+          "defaultStacks": 8,
+          "stackLabel": "赎罪层数",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "斯卡莉安每次受到伤害时，使自身的物理攻击提高 1%，最多叠加 12 层，持续 10 秒。"
+              "des": "斯卡莉安每次受到伤害时，使自身的物理攻击提高 1%，最多叠加 12 层，持续 10 秒。",
+              "mods": {
+                "damAddPhy": 0.01
+              },
+              "maxStacksOverride": 12,
+              "badge": "物伤+1%/层(至多12层)"
             },
             {
               "level": 2,
-              "des": "斯卡莉安每次受到伤害时，使自身的物理攻击提高 2%，最多叠加 10 层，持续 10 秒。"
+              "des": "斯卡莉安每次受到伤害时，使自身的物理攻击提高 2%，最多叠加 10 层，持续 10 秒。",
+              "mods": {
+                "damAddPhy": 0.02
+              },
+              "maxStacksOverride": 10,
+              "badge": "物伤+2%/层(至多10层)"
             },
             {
               "level": 3,
-              "des": "斯卡莉安每次受到伤害时，使自身的物理攻击提高 3%，最多叠加 9 层，持续 10 秒。"
+              "des": "斯卡莉安每次受到伤害时，使自身的物理攻击提高 3%，最多叠加 9 层，持续 10 秒。",
+              "mods": {
+                "damAddPhy": 0.03
+              },
+              "maxStacksOverride": 9,
+              "badge": "物伤+3%/层(至多9层)"
             },
             {
               "level": 4,
-              "des": "斯卡莉安每次受到伤害时，使自身的物理攻击提高 4%，最多叠加 8 层，持续 10 秒。"
+              "des": "斯卡莉安每次受到伤害时，使自身的物理攻击提高 4%，最多叠加 8 层，持续 10 秒。",
+              "mods": {
+                "damAddPhy": 0.04
+              },
+              "maxStacksOverride": 8,
+              "badge": "物伤+4%/层(至多8层)"
             }
           ]
         },
@@ -6441,6 +6760,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -7047,6 +7367,7 @@
           "when": {
             "skillId": "06402"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -7088,6 +7409,7 @@
           "when": {
             "skillId": "06403"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -7153,30 +7475,63 @@
           "name": "先时激励",
           "icon": "skill_06407",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "每次释放技能后提高自身攻速（持续8秒）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "伽拉忒亚受到先时魔剑中魔力的鼓动，每次释放技能后都能提高 自身 40% 攻速加成，持续 8 秒。"
+              "des": "伽拉忒亚受到先时魔剑中魔力的鼓动，每次释放技能后都能提高 自身 40% 攻速加成，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "06407",
+                "name": "先时激励",
+                "bonusPct": 40,
+                "durationSec": 8,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "放技能攻速+40%（8s）"
             },
             {
               "level": 2,
-              "des": "伽拉忒亚受到先时魔剑中魔力的鼓动，每次释放技能后都能提高 自身 50% 攻速加成，持续 8 秒。"
+              "des": "伽拉忒亚受到先时魔剑中魔力的鼓动，每次释放技能后都能提高 自身 50% 攻速加成，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "06407",
+                "name": "先时激励",
+                "bonusPct": 50,
+                "durationSec": 8,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "放技能攻速+50%（8s）"
             },
             {
               "level": 3,
-              "des": "伽拉忒亚受到先时魔剑中魔力的鼓动，每次释放技能后都能提高 自身 60% 攻速加成，持续 8 秒。"
+              "des": "伽拉忒亚受到先时魔剑中魔力的鼓动，每次释放技能后都能提高 自身 60% 攻速加成，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "06407",
+                "name": "先时激励",
+                "bonusPct": 60,
+                "durationSec": 8,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "放技能攻速+60%（8s）"
             },
             {
               "level": 4,
-              "des": "伽拉忒亚受到先时魔剑中魔力的鼓动，每次释放技能后都能提高 自身 70% 攻速加成，持续 8 秒。"
+              "des": "伽拉忒亚受到先时魔剑中魔力的鼓动，每次释放技能后都能提高 自身 70% 攻速加成，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "06407",
+                "name": "先时激励",
+                "bonusPct": 70,
+                "durationSec": 8,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "放技能攻速+70%（8s）"
             }
           ]
         },
@@ -7194,6 +7549,7 @@
           "when": {
             "skillId": "06404"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -7416,7 +7772,8 @@
                 1.17,
                 1.2
               ],
-              "defaultDisabled": false
+              "defaultDisabled": false,
+              "noNormalDamage": false
             }
           ]
         },
@@ -7663,7 +8020,8 @@
               "atkPercents": [
                 1
               ],
-              "defaultDisabled": false
+              "defaultDisabled": false,
+              "noNormalDamage": false
             }
           ]
         }
@@ -7686,6 +8044,7 @@
               "06504"
             ]
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -7735,6 +8094,7 @@
           "when": {
             "skillId": "06503"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -7776,6 +8136,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -7812,6 +8173,7 @@
               "06504"
             ]
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -8366,7 +8728,14 @@
                 ]
               ]
             }
-          ]
+          ],
+          "dotProfile": {
+            "dotKind": "channel",
+            "summaryLabel": "每秒生成 3 枚幽夜法球（单次齐射）",
+            "segmentTicks": {
+              "0": 3
+            }
+          }
         }
       ],
       "talentSkills": [
@@ -8422,7 +8791,8 @@
               "atkPercents": [
                 0.5
               ],
-              "defaultDisabled": true
+              "defaultDisabled": true,
+              "noNormalDamage": false
             }
           ]
         }
@@ -8442,6 +8812,7 @@
           "when": {
             "skillId": "07102"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -8483,6 +8854,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -8508,30 +8880,51 @@
           "name": "高效契约",
           "icon": "skill_07107",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能2每秒幽夜法球数量增至4/5枚（并提升献祭伤害比）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "07103"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能2：鲜血契约 每秒生成的幽夜法球数量增加至 4 枚，每枚法球基于献祭生命值造成伤害的比率增加 2%。"
+              "des": "技能2：鲜血契约 每秒生成的幽夜法球数量增加至 4 枚，每枚法球基于献祭生命值造成伤害的比率增加 2%。",
+              "segmentTicksOverride": {
+                "0": 4
+              },
+              "dotSummaryOverride": "每秒生成 4 枚幽夜法球（单次齐射，献祭伤害比 +2%）",
+              "badge": "法球3→4枚 · 献祭比+2%"
             },
             {
               "level": 2,
-              "des": "技能2：鲜血契约 每秒生成的幽夜法球数量增加至 4 枚，每枚法球基于献祭生命值造成伤害的比率增加 4%。"
+              "des": "技能2：鲜血契约 每秒生成的幽夜法球数量增加至 4 枚，每枚法球基于献祭生命值造成伤害的比率增加 4%。",
+              "segmentTicksOverride": {
+                "0": 4
+              },
+              "dotSummaryOverride": "每秒生成 4 枚幽夜法球（单次齐射，献祭伤害比 +4%）",
+              "badge": "法球3→4枚 · 献祭比+4%"
             },
             {
               "level": 3,
-              "des": "技能2：鲜血契约 每秒生成的幽夜法球数量增加至 5 枚，每枚法球基于献祭生命值造成伤害的比率增加 4%。"
+              "des": "技能2：鲜血契约 每秒生成的幽夜法球数量增加至 5 枚，每枚法球基于献祭生命值造成伤害的比率增加 4%。",
+              "segmentTicksOverride": {
+                "0": 5
+              },
+              "dotSummaryOverride": "每秒生成 5 枚幽夜法球（单次齐射，献祭伤害比 +4%）",
+              "badge": "法球3→5枚 · 献祭比+4%"
             },
             {
               "level": 4,
-              "des": "技能2：鲜血契约 每秒生成的幽夜法球数量增加至 5 枚，每枚法球基于献祭生命值造成伤害的比率增加 6%。"
+              "des": "技能2：鲜血契约 每秒生成的幽夜法球数量增加至 5 枚，每枚法球基于献祭生命值造成伤害的比率增加 6%。",
+              "segmentTicksOverride": {
+                "0": 5
+              },
+              "dotSummaryOverride": "每秒生成 5 枚幽夜法球（单次齐射，献祭伤害比 +6%）",
+              "badge": "法球3→5枚 · 献祭比+6%"
             }
           ]
         },
@@ -8549,6 +8942,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -8963,6 +9357,7 @@
           "when": {
             "skillId": "01503"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -9036,6 +9431,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -9061,30 +9457,91 @@
           "name": "浊风的毒药剂",
           "icon": "skill_01507",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能1光环治愈按回复量倍率造成风属性范围技能伤",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "01502"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能2：光环治愈 造成治疗的同时，也额外对附近敌人造成生命回复量 200% 的风属性魔法伤害。"
+              "des": "技能2：光环治愈 造成治疗的同时，也额外对附近敌人造成生命回复量 200% 的风属性魔法伤害。",
+              "extraSegs": [
+                {
+                  "damageType": "magicAtk",
+                  "elementType": "wind",
+                  "scaling": "magicAtk",
+                  "multiplier": 0.7,
+                  "baseDamage": 0,
+                  "allowCrit": false
+                }
+              ],
+              "segmentTicksOverride": {
+                "0": 5
+              },
+              "dotSummaryOverride": "光环治愈每秒 70% 风属性技能伤（5s 共 5 跳）",
+              "badge": "治疗转风伤 70%/s×5s"
             },
             {
               "level": 2,
-              "des": "技能2：光环治愈 造成治疗的同时，也额外对附近敌人造成生命回复量 260% 的风属性魔法伤害。"
+              "des": "技能2：光环治愈 造成治疗的同时，也额外对附近敌人造成生命回复量 260% 的风属性魔法伤害。",
+              "extraSegs": [
+                {
+                  "damageType": "magicAtk",
+                  "elementType": "wind",
+                  "scaling": "magicAtk",
+                  "multiplier": 0.91,
+                  "baseDamage": 0,
+                  "allowCrit": false
+                }
+              ],
+              "segmentTicksOverride": {
+                "0": 5
+              },
+              "dotSummaryOverride": "光环治愈每秒 91% 风属性技能伤（5s 共 5 跳）",
+              "badge": "治疗转风伤 91%/s×5s"
             },
             {
               "level": 3,
-              "des": "技能2：光环治愈 造成治疗的同时，也额外对附近敌人造成生命回复量 320% 的风属性魔法伤害。"
+              "des": "技能2：光环治愈 造成治疗的同时，也额外对附近敌人造成生命回复量 320% 的风属性魔法伤害。",
+              "extraSegs": [
+                {
+                  "damageType": "magicAtk",
+                  "elementType": "wind",
+                  "scaling": "magicAtk",
+                  "multiplier": 1.12,
+                  "baseDamage": 0,
+                  "allowCrit": false
+                }
+              ],
+              "segmentTicksOverride": {
+                "0": 5
+              },
+              "dotSummaryOverride": "光环治愈每秒 112% 风属性技能伤（5s 共 5 跳）",
+              "badge": "治疗转风伤 112%/s×5s"
             },
             {
               "level": 4,
-              "des": "技能2：光环治愈 造成治疗的同时，也额外对附近敌人造成生命回复量 400% 的风属性魔法伤害。"
+              "des": "技能2：光环治愈 造成治疗的同时，也额外对附近敌人造成生命回复量 400% 的风属性魔法伤害。",
+              "extraSegs": [
+                {
+                  "damageType": "magicAtk",
+                  "elementType": "wind",
+                  "scaling": "magicAtk",
+                  "multiplier": 1.4,
+                  "baseDamage": 0,
+                  "allowCrit": false
+                }
+              ],
+              "segmentTicksOverride": {
+                "0": 5
+              },
+              "dotSummaryOverride": "光环治愈每秒 140% 风属性技能伤（5s 共 5 跳）",
+              "badge": "治疗转风伤 140%/s×5s"
             }
           ]
         },
@@ -9102,6 +9559,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -9611,6 +10069,7 @@
           "when": {
             "skillId": "02503"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -9652,6 +10111,7 @@
           "when": {
             "skillId": "02504"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -9693,6 +10153,7 @@
           "when": {
             "skillId": "02502"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -9758,18 +10219,21 @@
           "name": "三重射击",
           "icon": "skill_02508",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
-          "maxStacks": 1,
+          "effectKind": "combat",
+          "label": "技能1额外散射2支弩箭（同目标后续50%伤害）",
+          "maxStacks": 2,
           "defaultStacks": 1,
-          "stackLabel": "",
+          "stackLabel": "额外命中散射箭",
           "when": {
-            "always": false
+            "skillId": "02502"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能1：穿刺射击 额外散射 2 支贯穿弩箭。单个敌人连续受到的伤害会降至 50%。"
+              "des": "技能1：穿刺射击 额外散射 2 支贯穿弩箭。单个敌人连续受到的伤害会降至 50%。",
+              "skillMultScale": 0.5,
+              "badge": "每多命中1支散射箭+50%"
             }
           ]
         }
@@ -10249,7 +10713,8 @@
                 0.39,
                 0.4
               ],
-              "defaultDisabled": false
+              "defaultDisabled": false,
+              "noNormalDamage": false
             }
           ]
         }
@@ -10312,30 +10777,79 @@
           "name": "汲血剑",
           "icon": "skill_02605",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能1附加10秒撕裂物理DoT",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "02602"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能1：赤血剑术 会附加 撕裂 效果。撕裂：每秒受到施加者 15% 的物理伤害，持续 10 秒。"
+              "des": "技能1：赤血剑术 会附加 撕裂 效果。撕裂：每秒受到施加者 15% 的物理伤害，持续 10 秒。",
+              "extraDots": [
+                {
+                  "name": "撕裂（Buff DoT）",
+                  "damageType": "phyAtk",
+                  "elementType": "none",
+                  "scaling": "phyAtk",
+                  "multiplier": 0.15,
+                  "baseDamage": 0,
+                  "ticks": 10
+                }
+              ],
+              "badge": "技能1附加撕裂 15%/s×10s"
             },
             {
               "level": 2,
-              "des": "技能1：赤血剑术 会附加 撕裂 效果。撕裂：每秒受到施加者 20% 的物理伤害，持续 10 秒。"
+              "des": "技能1：赤血剑术 会附加 撕裂 效果。撕裂：每秒受到施加者 20% 的物理伤害，持续 10 秒。",
+              "extraDots": [
+                {
+                  "name": "撕裂（Buff DoT）",
+                  "damageType": "phyAtk",
+                  "elementType": "none",
+                  "scaling": "phyAtk",
+                  "multiplier": 0.2,
+                  "baseDamage": 0,
+                  "ticks": 10
+                }
+              ],
+              "badge": "技能1附加撕裂 20%/s×10s"
             },
             {
               "level": 3,
-              "des": "技能1：赤血剑术 会附加 撕裂 效果。撕裂：每秒受到施加者 25% 的物理伤害，持续 10 秒。"
+              "des": "技能1：赤血剑术 会附加 撕裂 效果。撕裂：每秒受到施加者 25% 的物理伤害，持续 10 秒。",
+              "extraDots": [
+                {
+                  "name": "撕裂（Buff DoT）",
+                  "damageType": "phyAtk",
+                  "elementType": "none",
+                  "scaling": "phyAtk",
+                  "multiplier": 0.25,
+                  "baseDamage": 0,
+                  "ticks": 10
+                }
+              ],
+              "badge": "技能1附加撕裂 25%/s×10s"
             },
             {
               "level": 4,
-              "des": "技能1：赤血剑术 会附加 撕裂 效果。撕裂：每秒受到施加者 30% 的物理伤害，持续 10 秒。"
+              "des": "技能1：赤血剑术 会附加 撕裂 效果。撕裂：每秒受到施加者 30% 的物理伤害，持续 10 秒。",
+              "extraDots": [
+                {
+                  "name": "撕裂（Buff DoT）",
+                  "damageType": "phyAtk",
+                  "elementType": "none",
+                  "scaling": "phyAtk",
+                  "multiplier": 0.3,
+                  "baseDamage": 0,
+                  "ticks": 10
+                }
+              ],
+              "badge": "技能1附加撕裂 30%/s×10s"
             }
           ]
         },
@@ -10353,6 +10867,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -10426,6 +10941,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -10459,6 +10975,7 @@
           "when": {
             "skillId": "02603"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -10971,6 +11488,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -11040,6 +11558,7 @@
           "when": {
             "skillId": "02702"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -11081,6 +11600,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -11130,6 +11650,7 @@
           "when": {
             "skillId": "02701"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -11493,7 +12014,8 @@
                 0.5,
                 0.5
               ],
-              "defaultDisabled": false
+              "defaultDisabled": false,
+              "noNormalDamage": false
             }
           ]
         },
@@ -11603,6 +12125,52 @@
               "des": "安娜拨动琴弦弹奏治愈之歌，为生命值百分比最低的伙伴及其周围友方单位恢复 {186% 魔法攻击加成} 的生命值，并在附近召唤 {1} 只继承自身 {50%} 属性的风精灵，持续 {10} 秒。风精灵会持续治疗附近的友方单位。",
               "segments": []
             }
+          ],
+          "summons": [
+            {
+              "id": "hero029_2",
+              "name": "风精灵",
+              "count": 1,
+              "durtime": 10,
+              "cd": 0,
+              "atkSpeed": 0.2,
+              "crit": 25,
+              "critDam": 125,
+              "floatMin": 0.9,
+              "floatMax": 1.1,
+              "damageType": "phyAtk",
+              "elementType": "none",
+              "scaling": "phyAtk",
+              "multiplier": 1,
+              "baseDamage": 0,
+              "phyAtkPenPercent": 0,
+              "magicAtkPenPercent": 0,
+              "atkPercents": [
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5,
+                0.5
+              ],
+              "defaultDisabled": false,
+              "noNormalDamage": true
+            }
           ]
         }
       ],
@@ -11644,30 +12212,83 @@
           "name": "轻快的和弦",
           "icon": "skill_02905",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "火精灵每3秒额外释放范围火属性魔法攻击",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "02902"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "由 技能1：星火之抒情诗 召唤的火精灵每 3 秒会攻击范围内的一名敌人，造成 70% 火精灵魔法攻击加成 的范围火属性魔法伤害。"
+              "des": "由 技能1：星火之抒情诗 召唤的火精灵每 3 秒会攻击范围内的一名敌人，造成 70% 火精灵魔法攻击加成 的范围火属性魔法伤害。",
+              "summonMods": {
+                "extraSkill": {
+                  "skillId": "02902",
+                  "name": "轻快和弦(每3s)",
+                  "intervalSec": 3,
+                  "multiplier": 0.7,
+                  "ticks": 1,
+                  "damageType": "magicAtk",
+                  "elementType": "fire",
+                  "crit": false
+                }
+              },
+              "badge": "火精灵每3s 70%范围火伤"
             },
             {
               "level": 2,
-              "des": "由 技能1：星火之抒情诗 召唤的火精灵每 3 秒会攻击范围内的一名敌人，造成 100% 火精灵魔法攻击加成 的范围火属性魔法伤害。"
+              "des": "由 技能1：星火之抒情诗 召唤的火精灵每 3 秒会攻击范围内的一名敌人，造成 100% 火精灵魔法攻击加成 的范围火属性魔法伤害。",
+              "summonMods": {
+                "extraSkill": {
+                  "skillId": "02902",
+                  "name": "轻快和弦(每3s)",
+                  "intervalSec": 3,
+                  "multiplier": 1,
+                  "ticks": 1,
+                  "damageType": "magicAtk",
+                  "elementType": "fire",
+                  "crit": false
+                }
+              },
+              "badge": "火精灵每3s 100%范围火伤"
             },
             {
               "level": 3,
-              "des": "由 技能1：星火之抒情诗 召唤的火精灵每 3 秒会攻击范围内的一名敌人，造成 130% 火精灵魔法攻击加成 的范围火属性魔法伤害。"
+              "des": "由 技能1：星火之抒情诗 召唤的火精灵每 3 秒会攻击范围内的一名敌人，造成 130% 火精灵魔法攻击加成 的范围火属性魔法伤害。",
+              "summonMods": {
+                "extraSkill": {
+                  "skillId": "02902",
+                  "name": "轻快和弦(每3s)",
+                  "intervalSec": 3,
+                  "multiplier": 1.3,
+                  "ticks": 1,
+                  "damageType": "magicAtk",
+                  "elementType": "fire",
+                  "crit": false
+                }
+              },
+              "badge": "火精灵每3s 130%范围火伤"
             },
             {
               "level": 4,
-              "des": "由 技能1：星火之抒情诗 召唤的火精灵每 3 秒会攻击范围内的一名敌人，造成 160% 火精灵魔法攻击加成 的范围火属性魔法伤害。"
+              "des": "由 技能1：星火之抒情诗 召唤的火精灵每 3 秒会攻击范围内的一名敌人，造成 160% 火精灵魔法攻击加成 的范围火属性魔法伤害。",
+              "summonMods": {
+                "extraSkill": {
+                  "skillId": "02902",
+                  "name": "轻快和弦(每3s)",
+                  "intervalSec": 3,
+                  "multiplier": 1.6,
+                  "ticks": 1,
+                  "damageType": "magicAtk",
+                  "elementType": "fire",
+                  "crit": false
+                }
+              },
+              "badge": "火精灵每3s 160%范围火伤"
             }
           ]
         },
@@ -11677,30 +12298,83 @@
           "name": "热情的和声",
           "icon": "skill_02906",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "风精灵每4秒施放4秒风暴造成每秒风魔伤",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "02903"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "由 技能2：熏风之小夜曲 召唤的风精灵每 4 秒对范围内一个敌方单位施放一个持续 4 秒的风暴，风暴会对范围内的敌方单位造成每秒风精灵 70% 魔法攻击加成 的风属性魔法伤害。"
+              "des": "由 技能2：熏风之小夜曲 召唤的风精灵每 4 秒对范围内一个敌方单位施放一个持续 4 秒的风暴，风暴会对范围内的敌方单位造成每秒风精灵 70% 魔法攻击加成 的风属性魔法伤害。",
+              "summonMods": {
+                "extraSkill": {
+                  "skillId": "02903",
+                  "name": "热情和声风暴(每4s×4跳)",
+                  "intervalSec": 4,
+                  "multiplier": 0.7,
+                  "ticks": 4,
+                  "damageType": "magicAtk",
+                  "elementType": "wind",
+                  "crit": false
+                }
+              },
+              "badge": "风精灵风暴每秒 70%×4s"
             },
             {
               "level": 2,
-              "des": "由 技能2：熏风之小夜曲 召唤的风精灵每 4 秒对范围内一个敌方单位施放一个持续 4 秒的风暴，风暴会对范围内的敌方单位造成每秒风精灵 100% 魔法攻击加成 的风属性魔法伤害。"
+              "des": "由 技能2：熏风之小夜曲 召唤的风精灵每 4 秒对范围内一个敌方单位施放一个持续 4 秒的风暴，风暴会对范围内的敌方单位造成每秒风精灵 100% 魔法攻击加成 的风属性魔法伤害。",
+              "summonMods": {
+                "extraSkill": {
+                  "skillId": "02903",
+                  "name": "热情和声风暴(每4s×4跳)",
+                  "intervalSec": 4,
+                  "multiplier": 1,
+                  "ticks": 4,
+                  "damageType": "magicAtk",
+                  "elementType": "wind",
+                  "crit": false
+                }
+              },
+              "badge": "风精灵风暴每秒 100%×4s"
             },
             {
               "level": 3,
-              "des": "由 技能2：熏风之小夜曲 召唤的风精灵每 4 秒对范围内一个敌方单位施放一个持续 4 秒的风暴，风暴会对范围内的敌方单位造成每秒风精灵 130% 魔法攻击加成 的风属性魔法伤害。"
+              "des": "由 技能2：熏风之小夜曲 召唤的风精灵每 4 秒对范围内一个敌方单位施放一个持续 4 秒的风暴，风暴会对范围内的敌方单位造成每秒风精灵 130% 魔法攻击加成 的风属性魔法伤害。",
+              "summonMods": {
+                "extraSkill": {
+                  "skillId": "02903",
+                  "name": "热情和声风暴(每4s×4跳)",
+                  "intervalSec": 4,
+                  "multiplier": 1.3,
+                  "ticks": 4,
+                  "damageType": "magicAtk",
+                  "elementType": "wind",
+                  "crit": false
+                }
+              },
+              "badge": "风精灵风暴每秒 130%×4s"
             },
             {
               "level": 4,
-              "des": "由 技能2：熏风之小夜曲 召唤的风精灵每 4 秒对范围内一个敌方单位施放一个持续 4 秒的风暴，风暴会对范围内的敌方单位造成每秒风精灵 160% 魔法攻击加成 的风属性魔法伤害。"
+              "des": "由 技能2：熏风之小夜曲 召唤的风精灵每 4 秒对范围内一个敌方单位施放一个持续 4 秒的风暴，风暴会对范围内的敌方单位造成每秒风精灵 160% 魔法攻击加成 的风属性魔法伤害。",
+              "summonMods": {
+                "extraSkill": {
+                  "skillId": "02903",
+                  "name": "热情和声风暴(每4s×4跳)",
+                  "intervalSec": 4,
+                  "multiplier": 1.6,
+                  "ticks": 4,
+                  "damageType": "magicAtk",
+                  "elementType": "wind",
+                  "crit": false
+                }
+              },
+              "badge": "风精灵风暴每秒 160%×4s"
             }
           ]
         },
@@ -11721,6 +12395,7 @@
               "02903"
             ]
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -11773,6 +12448,7 @@
               "02903"
             ]
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -12354,6 +13030,7 @@
           "when": {
             "skillId": "03002"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -12395,6 +13072,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -12428,6 +13106,7 @@
           "when": {
             "skillId": "03003"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -12461,18 +13140,23 @@
           "name": "逆境搏力",
           "icon": "skill_03008",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
-          "maxStacks": 1,
+          "effectKind": "combat",
+          "label": "周围每名敌人提高8%技能冷却缩减（上限32%）",
+          "maxStacks": 4,
           "defaultStacks": 1,
-          "stackLabel": "",
+          "stackLabel": "6u范围内敌人数",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "阿尔克丝在逆境中越战越勇。自身周围每有 1 名敌人，技能冷却缩减提高 8%，最多 32%。"
+              "des": "阿尔克丝在逆境中越战越勇。自身周围每有 1 名敌人，技能冷却缩减提高 8%，最多 32%。",
+              "mods": {
+                "coolDownPct": 8
+              },
+              "badge": "冷却缩减+8%/敌"
             }
           ]
         }
@@ -13044,6 +13728,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -13077,6 +13762,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -13126,6 +13812,7 @@
           "when": {
             "skillId": "03303"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -13167,6 +13854,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -13570,7 +14258,8 @@
                 0.78,
                 0.8
               ],
-              "defaultDisabled": false
+              "defaultDisabled": false,
+              "noNormalDamage": false
             }
           ]
         }
@@ -13640,6 +14329,7 @@
           "when": {
             "skillId": "03402"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -13673,30 +14363,47 @@
           "name": "水之亲和",
           "icon": "skill_03406",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "所有技能冷却时间缩短",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "露帕会对水系魔法的亲和力提高，最大法力值提高 5%，所有技能冷却时间缩短 5%。"
+              "des": "露帕会对水系魔法的亲和力提高，最大法力值提高 5%，所有技能冷却时间缩短 5%。",
+              "mods": {
+                "coolDownPct": 5
+              },
+              "badge": "冷却缩减+5%"
             },
             {
               "level": 2,
-              "des": "露帕会对水系魔法的亲和力提高，最大法力值提高 7%，所有技能冷却时间缩短 7%。"
+              "des": "露帕会对水系魔法的亲和力提高，最大法力值提高 7%，所有技能冷却时间缩短 7%。",
+              "mods": {
+                "coolDownPct": 7
+              },
+              "badge": "冷却缩减+7%"
             },
             {
               "level": 3,
-              "des": "露帕会对水系魔法的亲和力提高，最大法力值提高 9%，所有技能冷却时间缩短 9%。"
+              "des": "露帕会对水系魔法的亲和力提高，最大法力值提高 9%，所有技能冷却时间缩短 9%。",
+              "mods": {
+                "coolDownPct": 9
+              },
+              "badge": "冷却缩减+9%"
             },
             {
               "level": 4,
-              "des": "露帕会对水系魔法的亲和力提高，最大法力值提高 11%，所有技能冷却时间缩短 11%。"
+              "des": "露帕会对水系魔法的亲和力提高，最大法力值提高 11%，所有技能冷却时间缩短 11%。",
+              "mods": {
+                "coolDownPct": 11
+              },
+              "badge": "冷却缩减+11%"
             }
           ]
         },
@@ -13714,6 +14421,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -13763,6 +14471,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -14248,6 +14957,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -14297,6 +15007,7 @@
           "when": {
             "skillId": "03603"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -14338,6 +15049,7 @@
           "when": {
             "skillId": "03602"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -14379,18 +15091,30 @@
           "name": "水之领域",
           "icon": "skill_03608",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能2水之领域提供水伤+15%与敌方易伤+10%（10秒）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能2：水元素扩散 释放后，会在原地创造一片持续 10 秒的水之领域，领域内的敌方单位所受伤害提高 10%，领域内的友方单位获得 15%水属性伤害加成。"
+              "des": "技能2：水元素扩散 释放后，会在原地创造一片持续 10 秒的水之领域，领域内的敌方单位所受伤害提高 10%，领域内的友方单位获得 15%水属性伤害加成。",
+              "domainBuff": {
+                "id": "03608",
+                "name": "水之领域",
+                "skillId": "03603",
+                "durationSec": 10,
+                "damAddElement": {
+                  "water": 0.15
+                },
+                "unitDamageAdd": 0.1
+              },
+              "badge": "水之领域(10s) 水伤+15%·易伤+10%"
             }
           ]
         }
@@ -14696,7 +15420,15 @@
                 ]
               ]
             }
-          ]
+          ],
+          "dotProfile": {
+            "dotKind": "channel",
+            "summaryLabel": "主目标重击 1 段 + 周围溅射 1 段",
+            "segmentTicks": {
+              "0": 1,
+              "1": 1
+            }
+          }
         },
         {
           "id": "04503",
@@ -14945,6 +15677,7 @@
           "when": {
             "skillId": "04504"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -15022,6 +15755,7 @@
           "when": {
             "skillId": "04503"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -15063,6 +15797,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -15108,18 +15843,24 @@
           "name": "奔涌雷电",
           "icon": "skill_04508",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能1五雷轰顶重复施放一次",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "04502"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能1：五雷轰顶 还会向目标所在方向重复施放一次。"
+              "des": "技能1：五雷轰顶 还会向目标所在方向重复施放一次。",
+              "segmentTicksOverride": {
+                "1": 2
+              },
+              "dotSummaryOverride": "奔涌雷电对主目标重击 2 段 + 周围溅射 1 段",
+              "badge": "五雷轰顶主目标重击 ×2"
             }
           ]
         }
@@ -15687,6 +16428,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -15728,30 +16470,63 @@
           "name": "嗜血狂热",
           "icon": "skill_04706",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "普攻命中眩晕/撕裂目标提高攻速（8秒）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "阿迪拉每次对处于眩晕或撕裂状态的敌人进行的普通攻击，都会使自身的攻速加成提高 20%，持续 8 秒。"
+              "des": "阿迪拉每次对处于眩晕或撕裂状态的敌人进行的普通攻击，都会使自身的攻速加成提高 20%，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "04706",
+                "name": "嗜血狂热",
+                "bonusPct": 20,
+                "durationSec": 8,
+                "trigger": "always"
+              },
+              "badge": "对异常普攻攻速+20%（8s）"
             },
             {
               "level": 2,
-              "des": "阿迪拉每次对处于眩晕或撕裂状态的敌人进行的普通攻击，都会使自身的攻速加成提高 25%，持续 8 秒。"
+              "des": "阿迪拉每次对处于眩晕或撕裂状态的敌人进行的普通攻击，都会使自身的攻速加成提高 25%，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "04706",
+                "name": "嗜血狂热",
+                "bonusPct": 25,
+                "durationSec": 8,
+                "trigger": "always"
+              },
+              "badge": "对异常普攻攻速+25%（8s）"
             },
             {
               "level": 3,
-              "des": "阿迪拉每次对处于眩晕或撕裂状态的敌人进行的普通攻击，都会使自身的攻速加成提高 30%，持续 8 秒。"
+              "des": "阿迪拉每次对处于眩晕或撕裂状态的敌人进行的普通攻击，都会使自身的攻速加成提高 30%，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "04706",
+                "name": "嗜血狂热",
+                "bonusPct": 30,
+                "durationSec": 8,
+                "trigger": "always"
+              },
+              "badge": "对异常普攻攻速+30%（8s）"
             },
             {
               "level": 4,
-              "des": "阿迪拉每次对处于眩晕或撕裂状态的敌人进行的普通攻击，都会使自身的攻速加成提高 35%，持续 8 秒。"
+              "des": "阿迪拉每次对处于眩晕或撕裂状态的敌人进行的普通攻击，都会使自身的攻速加成提高 35%，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "04706",
+                "name": "嗜血狂热",
+                "bonusPct": 35,
+                "durationSec": 8,
+                "trigger": "always"
+              },
+              "badge": "对异常普攻攻速+35%（8s）"
             }
           ]
         },
@@ -15769,6 +16544,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -15802,6 +16578,7 @@
           "when": {
             "form": "normalAtk"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -16368,6 +17145,7 @@
           "when": {
             "skillId": "06602"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -16401,30 +17179,63 @@
           "name": "探险家的振奋",
           "icon": "skill_06606",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "击碎冰岩时提高攻速（持续8秒）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "每当奥格亲自击碎冰岩时，获得一个 100 + 30% 物理攻击加成 的护盾，并提高自身的攻速 20%，持续 8 秒。"
+              "des": "每当奥格亲自击碎冰岩时，获得一个 100 + 30% 物理攻击加成 的护盾，并提高自身的攻速 20%，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "06606",
+                "name": "探险家的振奋",
+                "bonusPct": 20,
+                "durationSec": 8,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "碎冰攻速+20%（8s）"
             },
             {
               "level": 2,
-              "des": "每当奥格亲自击碎冰岩时，获得一个 100 + 30% 物理攻击加成 的护盾，并提高自身的攻速 30%，持续 8 秒。"
+              "des": "每当奥格亲自击碎冰岩时，获得一个 100 + 30% 物理攻击加成 的护盾，并提高自身的攻速 30%，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "06606",
+                "name": "探险家的振奋",
+                "bonusPct": 30,
+                "durationSec": 8,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "碎冰攻速+30%（8s）"
             },
             {
               "level": 3,
-              "des": "每当奥格亲自击碎冰岩时，获得一个 100 + 30% 物理攻击加成 的护盾，并提高自身的攻速 40%，持续 8 秒。"
+              "des": "每当奥格亲自击碎冰岩时，获得一个 100 + 30% 物理攻击加成 的护盾，并提高自身的攻速 40%，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "06606",
+                "name": "探险家的振奋",
+                "bonusPct": 40,
+                "durationSec": 8,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "碎冰攻速+40%（8s）"
             },
             {
               "level": 4,
-              "des": "每当奥格亲自击碎冰岩时，获得一个 100 + 30% 物理攻击加成 的护盾，并提高自身的攻速 50%，持续 8 秒。"
+              "des": "每当奥格亲自击碎冰岩时，获得一个 100 + 30% 物理攻击加成 的护盾，并提高自身的攻速 50%，持续 8 秒。",
+              "atkSpeedBuff": {
+                "id": "06606",
+                "name": "探险家的振奋",
+                "bonusPct": 50,
+                "durationSec": 8,
+                "trigger": "doSkillEnd"
+              },
+              "badge": "碎冰攻速+50%（8s）"
             }
           ]
         },
@@ -16442,6 +17253,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -16475,6 +17287,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -17046,6 +17859,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -17095,6 +17909,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -17128,6 +17943,7 @@
           "when": {
             "skillId": "06903"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -17165,18 +17981,24 @@
           "name": "越战越勇",
           "icon": "skill_06908",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
-          "maxStacks": 1,
-          "defaultStacks": 1,
-          "stackLabel": "",
+          "effectKind": "combat",
+          "label": "攻击蜂毒目标叠层提高攻速（最高5层）",
+          "maxStacks": 5,
+          "defaultStacks": 5,
+          "stackLabel": "越战层数",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "修瓦莉每次所有伤害攻击被【蜂毒】影响的目标时，提升自身 8% 攻击速度和 10% 移动速度，持续 5 秒，最多叠加 5 层。"
+              "des": "修瓦莉每次所有伤害攻击被【蜂毒】影响的目标时，提升自身 8% 攻击速度和 10% 移动速度，持续 5 秒，最多叠加 5 层。",
+              "mods": {
+                "atkSpeedAddPct": 8
+              },
+              "maxStacksOverride": 5,
+              "badge": "攻速+8%/层(至多5层)"
             }
           ]
         }
@@ -17636,6 +18458,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -17669,6 +18492,7 @@
           "when": {
             "form": "normalAtk"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -17718,6 +18542,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -17763,18 +18588,24 @@
           "name": "斗榫无缝",
           "icon": "skill_00108",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "护盾消失时重置技能1冷却（8秒内置冷却）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "当护盾消失时，重置 技能1：重锤眩晕 的冷却时间。"
+              "des": "当护盾消失时，重置 技能1：重锤眩晕 的冷却时间。",
+              "skillResetHook": {
+                "skillId": "00102",
+                "intervalSec": 8
+              },
+              "badge": "破盾/消盾重置重锤眩晕（内置CD 8s）"
             }
           ]
         }
@@ -18259,6 +19090,7 @@
           "when": {
             "skillId": "00502"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -18308,6 +19140,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -18341,6 +19174,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -18374,6 +19208,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -18704,6 +19539,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -18737,6 +19573,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -18770,6 +19607,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -18819,6 +19657,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -19333,6 +20172,7 @@
           "when": {
             "skillId": "00802"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -19374,6 +20214,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -19423,6 +20264,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -19448,18 +20290,31 @@
           "name": "烈焰舞步",
           "icon": "skill_00808",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能2沙炎舞步附加5秒灼烧DoT",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "00803"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能2：沙炎之舞 还会使受 沙炎舞步 影响的友方单位的伤害附加 灼烧 效果。灼烧：每秒受到夏库塔拉 30% 魔法攻击 加成的火属性魔法伤害，持续 5 秒。"
+              "des": "技能2：沙炎之舞 还会使受 沙炎舞步 影响的友方单位的伤害附加 灼烧 效果。灼烧：每秒受到夏库塔拉 30% 魔法攻击 加成的火属性魔法伤害，持续 5 秒。",
+              "extraDots": [
+                {
+                  "name": "烈焰舞步灼烧（Buff DoT）",
+                  "damageType": "magicAtk",
+                  "elementType": "fire",
+                  "scaling": "magicAtk",
+                  "multiplier": 0.3,
+                  "baseDamage": 0,
+                  "ticks": 5
+                }
+              ],
+              "badge": "技能2附加灼烧 30%/s×5s"
             }
           ]
         }
@@ -19763,7 +20618,16 @@
                 ]
               ]
             }
-          ]
+          ],
+          "dotProfile": {
+            "dotKind": "buff",
+            "summaryLabel": "直伤 1 段 + 夜鳞毒每秒 1 跳（5s 共 5 跳）",
+            "buffDurationSec": 5,
+            "segmentTicks": {
+              "0": 1,
+              "1": 5
+            }
+          }
         },
         {
           "id": "00903",
@@ -19947,7 +20811,14 @@
                 ]
               ]
             }
-          ]
+          ],
+          "dotProfile": {
+            "dotKind": "channel",
+            "summaryLabel": "共发射 9 枚月光箭（对单全命中）",
+            "segmentTicks": {
+              "0": 9
+            }
+          }
         }
       ],
       "talentSkills": [
@@ -19988,30 +20859,47 @@
           "name": "扩散猛毒",
           "icon": "skill_00905",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能1夜鳞毒倍率提高并范围扩散",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "00902"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能1：夜鳞毒粉 对目标附近的所有敌人附加 夜鳞毒 效果；夜鳞毒 造成的伤害提高 120%。"
+              "des": "技能1：夜鳞毒粉 对目标附近的所有敌人附加 夜鳞毒 效果；夜鳞毒 造成的伤害提高 120%。",
+              "segmentMuPowerAdd": {
+                "1": 1.2
+              },
+              "badge": "夜鳞毒倍率+120%"
             },
             {
               "level": 2,
-              "des": "技能1：夜鳞毒粉 对目标附近的所有敌人附加 夜鳞毒 效果；夜鳞毒 造成的伤害提高 150%。"
+              "des": "技能1：夜鳞毒粉 对目标附近的所有敌人附加 夜鳞毒 效果；夜鳞毒 造成的伤害提高 150%。",
+              "segmentMuPowerAdd": {
+                "1": 1.5
+              },
+              "badge": "夜鳞毒倍率+150%"
             },
             {
               "level": 3,
-              "des": "技能1：夜鳞毒粉 对目标附近的所有敌人附加 夜鳞毒 效果；夜鳞毒 造成的伤害提高 180%。"
+              "des": "技能1：夜鳞毒粉 对目标附近的所有敌人附加 夜鳞毒 效果；夜鳞毒 造成的伤害提高 180%。",
+              "segmentMuPowerAdd": {
+                "1": 1.8
+              },
+              "badge": "夜鳞毒倍率+180%"
             },
             {
               "level": 4,
-              "des": "技能1：夜鳞毒粉 对目标附近的所有敌人附加 夜鳞毒 效果；夜鳞毒 造成的伤害提高 210%。"
+              "des": "技能1：夜鳞毒粉 对目标附近的所有敌人附加 夜鳞毒 效果；夜鳞毒 造成的伤害提高 210%。",
+              "segmentMuPowerAdd": {
+                "1": 2.1
+              },
+              "badge": "夜鳞毒倍率+210%"
             }
           ]
         },
@@ -20029,6 +20917,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -20062,6 +20951,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -20103,18 +20993,24 @@
           "name": "月华齐射",
           "icon": "skill_00908",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能2改为发射16枚月光箭（对单全命中）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "00903"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能2：月光华舞 改为向附近至多 5 名敌人发射共计 16 枚月光箭。"
+              "des": "技能2：月光华舞 改为向附近至多 5 名敌人发射共计 16 枚月光箭。",
+              "segmentTicksOverride": {
+                "0": 16
+              },
+              "dotSummaryOverride": "月华齐射 16 枚月光箭（对单全命中）",
+              "badge": "月光箭 9 → 16 枚"
             }
           ]
         }
@@ -20589,30 +21485,79 @@
           "name": "结晶化",
           "icon": "skill_01105",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能2附加5秒结晶持续魔法伤害",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "01103"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "技能2：晶脉爆碎 的伤害将对敌人附加 结晶 效果。结晶：每秒受到缇莎 30% 魔法攻击 加成的魔法伤害，持续 5 秒。"
+              "des": "技能2：晶脉爆碎 的伤害将对敌人附加 结晶 效果。结晶：每秒受到缇莎 30% 魔法攻击 加成的魔法伤害，持续 5 秒。",
+              "extraDots": [
+                {
+                  "name": "结晶（Buff DoT）",
+                  "damageType": "magicAtk",
+                  "elementType": "none",
+                  "scaling": "magicAtk",
+                  "multiplier": 0.3,
+                  "baseDamage": 0,
+                  "ticks": 5
+                }
+              ],
+              "badge": "结晶 30%/s×5s"
             },
             {
               "level": 2,
-              "des": "技能2：晶脉爆碎 的伤害将对敌人附加 结晶 效果。结晶：每秒受到缇莎 40% 魔法攻击 加成的魔法伤害，持续 5 秒。"
+              "des": "技能2：晶脉爆碎 的伤害将对敌人附加 结晶 效果。结晶：每秒受到缇莎 40% 魔法攻击 加成的魔法伤害，持续 5 秒。",
+              "extraDots": [
+                {
+                  "name": "结晶（Buff DoT）",
+                  "damageType": "magicAtk",
+                  "elementType": "none",
+                  "scaling": "magicAtk",
+                  "multiplier": 0.4,
+                  "baseDamage": 0,
+                  "ticks": 5
+                }
+              ],
+              "badge": "结晶 40%/s×5s"
             },
             {
               "level": 3,
-              "des": "技能2：晶脉爆碎 的伤害将对敌人附加 结晶 效果。结晶：每秒受到缇莎 50% 魔法攻击 加成的魔法伤害，持续 5 秒。"
+              "des": "技能2：晶脉爆碎 的伤害将对敌人附加 结晶 效果。结晶：每秒受到缇莎 50% 魔法攻击 加成的魔法伤害，持续 5 秒。",
+              "extraDots": [
+                {
+                  "name": "结晶（Buff DoT）",
+                  "damageType": "magicAtk",
+                  "elementType": "none",
+                  "scaling": "magicAtk",
+                  "multiplier": 0.5,
+                  "baseDamage": 0,
+                  "ticks": 5
+                }
+              ],
+              "badge": "结晶 50%/s×5s"
             },
             {
               "level": 4,
-              "des": "技能2：晶脉爆碎 的伤害将对敌人附加 结晶 效果。结晶：每秒受到缇莎 60% 魔法攻击 加成的魔法伤害，持续 5 秒。"
+              "des": "技能2：晶脉爆碎 的伤害将对敌人附加 结晶 效果。结晶：每秒受到缇莎 60% 魔法攻击 加成的魔法伤害，持续 5 秒。",
+              "extraDots": [
+                {
+                  "name": "结晶（Buff DoT）",
+                  "damageType": "magicAtk",
+                  "elementType": "none",
+                  "scaling": "magicAtk",
+                  "multiplier": 0.6,
+                  "baseDamage": 0,
+                  "ticks": 5
+                }
+              ],
+              "badge": "结晶 60%/s×5s"
             }
           ]
         },
@@ -20630,6 +21575,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -20655,30 +21601,51 @@
           "name": "连续施法",
           "icon": "skill_01107",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "每触发天赋无尽魔力减少全技能冷却",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "每当缇莎触发 被动：无尽魔力 后，立刻减少全技能 1.5 秒的冷却时间。"
+              "des": "每当缇莎触发 被动：无尽魔力 后，立刻减少全技能 1.5 秒的冷却时间。",
+              "normalEveryCooldownCut": {
+                "every": 5,
+                "cdDownSec": 1.5
+              },
+              "badge": "每5次普攻全技能CD -1.5s"
             },
             {
               "level": 2,
-              "des": "每当缇莎触发 被动：无尽魔力 后，立刻减少全技能 2 秒的冷却时间。"
+              "des": "每当缇莎触发 被动：无尽魔力 后，立刻减少全技能 2 秒的冷却时间。",
+              "normalEveryCooldownCut": {
+                "every": 5,
+                "cdDownSec": 2
+              },
+              "badge": "每5次普攻全技能CD -2s"
             },
             {
               "level": 3,
-              "des": "每当缇莎触发 被动：无尽魔力 后，立刻减少全技能 2.5 秒的冷却时间。"
+              "des": "每当缇莎触发 被动：无尽魔力 后，立刻减少全技能 2.5 秒的冷却时间。",
+              "normalEveryCooldownCut": {
+                "every": 5,
+                "cdDownSec": 2.5
+              },
+              "badge": "每5次普攻全技能CD -2.5s"
             },
             {
               "level": 4,
-              "des": "每当缇莎触发 被动：无尽魔力 后，立刻减少全技能 3 秒的冷却时间。"
+              "des": "每当缇莎触发 被动：无尽魔力 后，立刻减少全技能 3 秒的冷却时间。",
+              "normalEveryCooldownCut": {
+                "every": 5,
+                "cdDownSec": 3
+              },
+              "badge": "每5次普攻全技能CD -3s"
             }
           ]
         },
@@ -20688,18 +21655,32 @@
           "name": "地脉潜能",
           "icon": "skill_01108",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "施放技能后下1次普攻附加60%魔攻魔法伤害",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "每当缇莎施放技能后，溢出的地脉魔力将激励所有友方单位，使其下 1 次普通攻击附加缇莎 60% 魔法攻击 加成的魔法伤害。"
+              "des": "每当缇莎施放技能后，溢出的地脉魔力将激励所有友方单位，使其下 1 次普通攻击附加缇莎 60% 魔法攻击 加成的魔法伤害。",
+              "starProc": {
+                "id": "01108",
+                "name": "地脉潜能（星阶4）",
+                "kind": "perSkillCast",
+                "damageType": "magicAtk",
+                "elementType": "none",
+                "scaling": "magicAtk",
+                "multiplier": 0.6,
+                "form": "normalAtk",
+                "allowCrit": false,
+                "ruleLabel": "每次放技能后下1次普攻附加 60% 魔伤"
+              },
+              "badge": "放技能后下1次普攻+60%魔攻"
             }
           ]
         }
@@ -21266,6 +22247,7 @@
           "when": {
             "skillId": "01201"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -21299,30 +22281,47 @@
           "name": "歼灭行动",
           "icon": "skill_01206",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "房间仅剩1名敌人时攻速加成提高",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "沃夫加善于追踪独行的猎物。若房间内仅剩 1 名敌人，沃夫加的攻速加成提高 30%。"
+              "des": "沃夫加善于追踪独行的猎物。若房间内仅剩 1 名敌人，沃夫加的攻速加成提高 30%。",
+              "mods": {
+                "atkSpeedAddPct": 30
+              },
+              "badge": "对单攻速+30%"
             },
             {
               "level": 2,
-              "des": "沃夫加善于追踪独行的猎物。若房间内仅剩 1 名敌人，沃夫加的攻速加成提高 37%。"
+              "des": "沃夫加善于追踪独行的猎物。若房间内仅剩 1 名敌人，沃夫加的攻速加成提高 37%。",
+              "mods": {
+                "atkSpeedAddPct": 37
+              },
+              "badge": "对单攻速+37%"
             },
             {
               "level": 3,
-              "des": "沃夫加善于追踪独行的猎物。若房间内仅剩 1 名敌人，沃夫加的攻速加成提高 44%。"
+              "des": "沃夫加善于追踪独行的猎物。若房间内仅剩 1 名敌人，沃夫加的攻速加成提高 44%。",
+              "mods": {
+                "atkSpeedAddPct": 44
+              },
+              "badge": "对单攻速+44%"
             },
             {
               "level": 4,
-              "des": "沃夫加善于追踪独行的猎物。若房间内仅剩 1 名敌人，沃夫加的攻速加成提高 50%。"
+              "des": "沃夫加善于追踪独行的猎物。若房间内仅剩 1 名敌人，沃夫加的攻速加成提高 50%。",
+              "mods": {
+                "atkSpeedAddPct": 50
+              },
+              "badge": "对单攻速+50%"
             }
           ]
         },
@@ -21340,6 +22339,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -21373,6 +22373,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -21969,6 +22970,7 @@
           "when": {
             "skillId": "01402"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -22021,6 +23023,7 @@
               "01403"
             ]
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -22070,6 +23073,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -22095,18 +23099,32 @@
           "name": "山狐技巧",
           "icon": "skill_01408",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "普攻附加5秒15%物攻流血DoT",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "皮塔施展山狐族的残忍绝技，普通攻击 能对敌人附加 5 秒的 流血 效果，使其每秒受到 15%物理攻击 加成的物理伤害。"
+              "des": "皮塔施展山狐族的残忍绝技，普通攻击 能对敌人附加 5 秒的 流血 效果，使其每秒受到 15%物理攻击 加成的物理伤害。",
+              "starProc": {
+                "id": "01408",
+                "name": "山狐流血（星阶4）",
+                "kind": "sustainedBuffDot",
+                "damageType": "phyAtk",
+                "elementType": "none",
+                "scaling": "phyAtk",
+                "multiplier": 0.15,
+                "form": "buff",
+                "allowCrit": false,
+                "ruleLabel": "普攻维持流血每秒 15% 物攻"
+              },
+              "badge": "普攻附加流血 15%/s"
             }
           ]
         }
@@ -22642,6 +23660,7 @@
           "when": {
             "form": "skill"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -22691,6 +23710,7 @@
           "when": {
             "skillId": "02301"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -22732,6 +23752,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -22781,6 +23802,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -23349,6 +24371,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -23382,6 +24405,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -23423,30 +24447,51 @@
           "name": "射手激励",
           "icon": "skill_03107",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "每次触发天赋钉刺箭袋减少全技能冷却",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "每次触发 天赋：钉刺箭袋 时，使自身所有技能的冷却时间缩减 1 秒。"
+              "des": "每次触发 天赋：钉刺箭袋 时，使自身所有技能的冷却时间缩减 1 秒。",
+              "normalEveryCooldownCut": {
+                "every": 5,
+                "cdDownSec": 1
+              },
+              "badge": "每5次普攻全技能CD -1s"
             },
             {
               "level": 2,
-              "des": "每次触发 天赋：钉刺箭袋 时，使自身所有技能的冷却时间缩减 2 秒。"
+              "des": "每次触发 天赋：钉刺箭袋 时，使自身所有技能的冷却时间缩减 2 秒。",
+              "normalEveryCooldownCut": {
+                "every": 5,
+                "cdDownSec": 2
+              },
+              "badge": "每5次普攻全技能CD -2s"
             },
             {
               "level": 3,
-              "des": "每次触发 天赋：钉刺箭袋 时，使自身所有技能的冷却时间缩减 3 秒。"
+              "des": "每次触发 天赋：钉刺箭袋 时，使自身所有技能的冷却时间缩减 3 秒。",
+              "normalEveryCooldownCut": {
+                "every": 5,
+                "cdDownSec": 3
+              },
+              "badge": "每5次普攻全技能CD -3s"
             },
             {
               "level": 4,
-              "des": "每次触发 天赋：钉刺箭袋 时，使自身所有技能的冷却时间缩减 4 秒。"
+              "des": "每次触发 天赋：钉刺箭袋 时，使自身所有技能的冷却时间缩减 4 秒。",
+              "normalEveryCooldownCut": {
+                "every": 5,
+                "cdDownSec": 4
+              },
+              "badge": "每5次普攻全技能CD -4s"
             }
           ]
         },
@@ -23456,18 +24501,24 @@
           "name": "多重连射",
           "icon": "skill_03108",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能1额外再射击一轮五发箭矢（对单2箭）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "03102"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "波特温施放 技能1：多重射击 能额外进行一轮射击，再次散射出五发箭矢。"
+              "des": "波特温施放 技能1：多重射击 能额外进行一轮射击，再次散射出五发箭矢。",
+              "segmentTicksOverride": {
+                "0": 2
+              },
+              "dotSummaryOverride": "额外再射一轮五箭（对单共 2 箭命中）",
+              "badge": "多重射击再射一轮(对单×2)"
             }
           ]
         }
@@ -24004,6 +25055,7 @@
           "when": {
             "skillId": "03202"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -24044,6 +25096,13 @@
           "stackLabel": "",
           "when": {
             "skillId": "03203"
+          },
+          "hpCondition": {
+            "target": "target",
+            "op": "lt",
+            "threshold": 50,
+            "suggestedHp": 40,
+            "label": "目标 HP < 50%"
           },
           "levels": [
             {
@@ -24086,6 +25145,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -24111,18 +25171,31 @@
           "name": "极致快感",
           "icon": "skill_03208",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "追猎印记上限升至5层 & 技能命中半血以下返还15%冷却",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
+          },
+          "hpCondition": {
+            "target": "target",
+            "op": "lt",
+            "threshold": 50,
+            "suggestedHp": 40,
+            "label": "目标 HP < 50%"
           },
           "levels": [
             {
               "level": 1,
-              "des": "猎杀快感 效果的最大层数提高至 5 层。技能命中生命值低于 50% 的单位时，返还该技能 15% 的冷却时间；每次施放技能最多触发 1 次。"
+              "des": "猎杀快感 效果的最大层数提高至 5 层。技能命中生命值低于 50% 的单位时，返还该技能 15% 的冷却时间；每次施放技能最多触发 1 次。",
+              "mods": {
+                "phyAtkPct": 0.06,
+                "atkSpeedAddPct": 6
+              },
+              "skillCdMult": 0.85,
+              "badge": "目标<50%HP 额外+2层追猎(+6%物攻/攻速) · 技能CD×0.85"
             }
           ]
         }
@@ -24628,6 +25701,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -24661,6 +25735,7 @@
           "when": {
             "skillId": "04102"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -24694,30 +25769,79 @@
           "name": "血澜刺",
           "icon": "skill_04107",
           "maxLevel": 4,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "技能2对命中目标附加3秒流血DoT",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "skillId": "04103"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "埃迪蒂施放 技能2：狂澜刺 将击中敌人的要害，对命中目标附加 3 秒的 流血 效果，使其每秒受到 50% 物理攻击加成 的物理伤害。"
+              "des": "埃迪蒂施放 技能2：狂澜刺 将击中敌人的要害，对命中目标附加 3 秒的 流血 效果，使其每秒受到 50% 物理攻击加成 的物理伤害。",
+              "extraDots": [
+                {
+                  "name": "血澜流血（Buff DoT）",
+                  "damageType": "phyAtk",
+                  "elementType": "none",
+                  "scaling": "phyAtk",
+                  "multiplier": 0.5,
+                  "baseDamage": 0,
+                  "ticks": 3
+                }
+              ],
+              "badge": "狂澜刺附加流血 50%/s×3s"
             },
             {
               "level": 2,
-              "des": "埃迪蒂施放 技能2：狂澜刺 将击中敌人的要害，对命中目标附加 3 秒的 流血 效果，使其每秒受到 66% 物理攻击加成 的物理伤害。"
+              "des": "埃迪蒂施放 技能2：狂澜刺 将击中敌人的要害，对命中目标附加 3 秒的 流血 效果，使其每秒受到 66% 物理攻击加成 的物理伤害。",
+              "extraDots": [
+                {
+                  "name": "血澜流血（Buff DoT）",
+                  "damageType": "phyAtk",
+                  "elementType": "none",
+                  "scaling": "phyAtk",
+                  "multiplier": 0.66,
+                  "baseDamage": 0,
+                  "ticks": 3
+                }
+              ],
+              "badge": "狂澜刺附加流血 66%/s×3s"
             },
             {
               "level": 3,
-              "des": "埃迪蒂施放 技能2：狂澜刺 将击中敌人的要害，对命中目标附加 3 秒的 流血 效果，使其每秒受到 83% 物理攻击加成 的物理伤害。"
+              "des": "埃迪蒂施放 技能2：狂澜刺 将击中敌人的要害，对命中目标附加 3 秒的 流血 效果，使其每秒受到 83% 物理攻击加成 的物理伤害。",
+              "extraDots": [
+                {
+                  "name": "血澜流血（Buff DoT）",
+                  "damageType": "phyAtk",
+                  "elementType": "none",
+                  "scaling": "phyAtk",
+                  "multiplier": 0.83,
+                  "baseDamage": 0,
+                  "ticks": 3
+                }
+              ],
+              "badge": "狂澜刺附加流血 83%/s×3s"
             },
             {
               "level": 4,
-              "des": "埃迪蒂施放 技能2：狂澜刺 将击中敌人的要害，对命中目标附加 3 秒的 流血 效果，使其每秒受到 100% 物理攻击加成 的物理伤害。"
+              "des": "埃迪蒂施放 技能2：狂澜刺 将击中敌人的要害，对命中目标附加 3 秒的 流血 效果，使其每秒受到 100% 物理攻击加成 的物理伤害。",
+              "extraDots": [
+                {
+                  "name": "血澜流血（Buff DoT）",
+                  "damageType": "phyAtk",
+                  "elementType": "none",
+                  "scaling": "phyAtk",
+                  "multiplier": 1,
+                  "baseDamage": 0,
+                  "ticks": 3
+                }
+              ],
+              "badge": "狂澜刺附加流血 100%/s×3s"
             }
           ]
         },
@@ -24735,6 +25859,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -25200,6 +26325,7 @@
           "when": {
             "skillId": "04603"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -25273,6 +26399,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -25306,6 +26433,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -25339,6 +26467,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -25879,6 +27008,7 @@
           "when": {
             "skillId": "06202"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -25920,6 +27050,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -25969,6 +27100,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -25994,18 +27126,23 @@
           "name": "盛宴补给",
           "icon": "skill_06208",
           "maxLevel": 1,
-          "effectKind": "utility",
-          "label": "生存 / 回复 / 冷缩 / 召唤机制向星阶",
+          "effectKind": "combat",
+          "label": "盛宴补给提供全队伤害+8%（前2房间生效，每3房循环）",
           "maxStacks": 1,
           "defaultStacks": 1,
           "stackLabel": "",
           "when": {
-            "always": false
+            "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
-              "des": "进入新房间时，露比特为大家额外提供一餐盛宴补给，为所有伙伴提高 8% 造成的伤害与 10% 的物理、魔法防御。该效果持续 2 个房间且每 3 个新房间生效一次。"
+              "des": "进入新房间时，露比特为大家额外提供一餐盛宴补给，为所有伙伴提高 8% 造成的伤害与 10% 的物理、魔法防御。该效果持续 2 个房间且每 3 个新房间生效一次。",
+              "mods": {
+                "unitAtkDamAdd": 0.08
+              },
+              "badge": "盛宴全伤+8%（2/3房间覆盖）"
             }
           ]
         }
@@ -26649,6 +27786,7 @@
           "when": {
             "skillId": "new00202"
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -26690,6 +27828,7 @@
           "when": {
             "always": true
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -26751,6 +27890,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -26784,6 +27924,7 @@
           "when": {
             "always": false
           },
+          "hpCondition": null,
           "levels": [
             {
               "level": 1,
@@ -28489,6 +29630,15 @@
         "when": {
           "always": true
         },
+        "hpCondition": null,
+        "uptimeRule": {
+          "kind": "timedBuff",
+          "triggerSource": "normalAtkInterval",
+          "intervalHits": 3,
+          "durationSec": 10,
+          "cdSec": 15,
+          "label": "15s冷却+3次普攻触发10s"
+        },
         "levels": [
           {
             "level": 1,
@@ -28556,6 +29706,8 @@
         "when": {
           "form": "normalAtk"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -28644,6 +29796,8 @@
         "when": {
           "form": "skill"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -28732,6 +29886,8 @@
         "when": {
           "elementType": "earth"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -28813,6 +29969,14 @@
         "when": {
           "always": true
         },
+        "hpCondition": {
+          "target": "self",
+          "op": "gt",
+          "threshold": 80,
+          "suggestedHp": 85,
+          "label": "自身 HP > 80%"
+        },
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -28880,6 +30044,14 @@
         "when": {
           "form": "skill"
         },
+        "hpCondition": null,
+        "uptimeRule": {
+          "kind": "timedBuff",
+          "triggerSource": "interval",
+          "intervalSec": 10,
+          "durationSec": 5,
+          "label": "每10s持续5s"
+        },
         "levels": [
           {
             "level": 1,
@@ -28940,12 +30112,19 @@
         "traitName": "衍生枝条",
         "effectLabel": "放技能后下次普攻独立倍率",
         "synergyLabel": "",
-        "note": "按事件连乘区(BuffNextNorAtkDamAdd)结算",
+        "note": "",
         "maxStacks": 1,
         "defaultStacks": 1,
         "stackLabel": "",
         "when": {
           "form": "normalAtk"
+        },
+        "hpCondition": null,
+        "uptimeRule": {
+          "kind": "nextNormalAtk",
+          "triggerSource": "skillCasts",
+          "cdSec": 0,
+          "label": "放技能强化下1刀普攻"
         },
         "levels": [
           {
@@ -29014,6 +30193,8 @@
         "when": {
           "elementType": "water"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29095,6 +30276,8 @@
         "when": {
           "always": true
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29162,6 +30345,8 @@
         "when": {
           "always": true
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29229,6 +30414,8 @@
         "when": {
           "always": true
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29296,6 +30483,8 @@
         "when": {
           "always": true
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29363,6 +30552,8 @@
         "when": {
           "always": true
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29437,6 +30628,8 @@
         "when": {
           "damageType": "phyAtk"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29504,6 +30697,8 @@
         "when": {
           "elementType": "fire"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29585,6 +30780,15 @@
         "when": {
           "always": true
         },
+        "hpCondition": null,
+        "uptimeRule": {
+          "kind": "cdReductionTimedDebuff",
+          "baseCdSec": 60,
+          "normReduceSec": 2,
+          "skillReduceSec": 10,
+          "durationSec": 8,
+          "label": "60s冷却(普攻-2s/技能-10s)持续8s"
+        },
         "levels": [
           {
             "level": 1,
@@ -29652,6 +30856,8 @@
         "when": {
           "always": true
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29719,6 +30925,8 @@
         "when": {
           "always": true
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29779,13 +30987,15 @@
         "traitName": "纯白标记",
         "effectLabel": "对【纯白标记】目标魔法独立连乘",
         "synergyLabel": "",
-        "note": "按事件区(unitDamage *= 1 + rate)结算",
+        "note": "",
         "maxStacks": 1,
         "defaultStacks": 1,
         "stackLabel": "",
         "when": {
           "damageType": "magicAtk"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29846,7 +31056,7 @@
         "traitName": "虹彩标记",
         "effectLabel": "对【虹彩标记】目标普攻/技能独立连乘",
         "synergyLabel": "",
-        "note": "按事件区(unitDamage *= 1 + rate)结算",
+        "note": "",
         "maxStacks": 1,
         "defaultStacks": 1,
         "stackLabel": "",
@@ -29856,6 +31066,8 @@
             "skill"
           ]
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -29923,6 +31135,20 @@
         "when": {
           "always": true
         },
+        "hpCondition": {
+          "target": "self",
+          "op": "gte",
+          "threshold": 70,
+          "suggestedHp": 75,
+          "label": "自身 HP ≥ 70%"
+        },
+        "uptimeRule": {
+          "kind": "timedBuff",
+          "triggerSource": "skillCasts",
+          "durationSec": 8,
+          "cdSec": 8,
+          "label": "放技能持续8s（8s冷却）"
+        },
         "levels": [
           {
             "level": 1,
@@ -29983,13 +31209,15 @@
         "traitName": "骑士团军势",
         "effectLabel": "按召唤物数量提高召唤师与友方召唤物全伤",
         "synergyLabel": "",
-        "note": "按 PetBuff_10604 源码同步作用于角色本体及所有友方召唤物",
+        "note": "同步作用于角色本体及所有友方召唤物",
         "maxStacks": 4,
         "defaultStacks": 1,
         "stackLabel": "友方召唤物数",
         "when": {
           "always": true
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "levels": [
           {
             "level": 1,
@@ -30065,6 +31293,8 @@
         "when": {
           "form": "skill"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "mods": {
           "eventMult": 0.07
         }
@@ -30083,6 +31313,8 @@
         "when": {
           "form": "skill"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "mods": {
           "eventMult": 0.13
         }
@@ -30100,6 +31332,13 @@
         "stackLabel": "",
         "when": {
           "form": "normalAtk"
+        },
+        "hpCondition": null,
+        "uptimeRule": {
+          "kind": "nextNormalAtk",
+          "triggerSource": "skillCasts",
+          "cdSec": 12,
+          "label": "放技能强化下1刀普攻（12s冷却）"
         },
         "mods": {
           "eventMult": 0.4
@@ -30119,6 +31358,8 @@
         "when": {
           "form": "skill"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "mods": {
           "eventMult": 0.07
         }
@@ -30136,6 +31377,13 @@
         "stackLabel": "",
         "when": {
           "form": "normalAtk"
+        },
+        "hpCondition": null,
+        "uptimeRule": {
+          "kind": "nextNormalAtk",
+          "triggerSource": "interval",
+          "intervalSec": 5,
+          "label": "每5s强化下1刀普攻必暴"
         },
         "mods": {
           "realCrit": true
@@ -30155,6 +31403,8 @@
         "when": {
           "form": "skill"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "mods": {
           "eventMult": 0.13
         }
@@ -30173,6 +31423,14 @@
         "when": {
           "form": "normalAtk"
         },
+        "hpCondition": {
+          "target": "self",
+          "op": "lt",
+          "threshold": 65,
+          "suggestedHp": 60,
+          "label": "自身 HP < 65%"
+        },
+        "uptimeRule": null,
         "mods": {
           "unitNormalDamAdd": 0.3
         }
@@ -30191,12 +31449,109 @@
         "when": {
           "damageType": "magicAtk"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "mods": {
           "damAddMagic": 0.2
         }
       }
     ],
     "equips": [
+      {
+        "id": "equip_001",
+        "name": "弱毒",
+        "effectLabel": "普攻20%概率叠5秒20%魔攻毒DoT",
+        "des": "普通攻击有 20% 概率附加 弱毒 效果，持续 5 秒。弱毒：每秒受到施加者 20%魔法攻击 加成的魔法伤害，持续 5 秒。",
+        "maxStacks": 1,
+        "defaultStacks": 1,
+        "stackLabel": "",
+        "when": {
+          "form": "normalAtk"
+        },
+        "hpCondition": null,
+        "uptimeRule": null,
+        "mods": {},
+        "extraAttack": {
+          "kind": "normalProbDot",
+          "prob": 0.2,
+          "cdSec": 3,
+          "durationSec": 5,
+          "tickSec": 1,
+          "damageType": "magicAtk",
+          "elementType": "none",
+          "scaling": "magicAtk",
+          "multiplier": 0.2,
+          "form": "buff",
+          "allowCrit": false
+        }
+      },
+      {
+        "id": "equip_007",
+        "name": "闪电",
+        "effectLabel": "每3次普攻释放50%物攻闪电",
+        "note": "实机按物理伤害单目标 1 跳结算",
+        "des": "每 3 次攻击，释放一道最多传导 3 次闪电，闪电造成 50%物理攻击 加成的魔法伤害。",
+        "maxStacks": 1,
+        "defaultStacks": 1,
+        "stackLabel": "",
+        "when": {
+          "form": "normalAtk"
+        },
+        "hpCondition": null,
+        "uptimeRule": null,
+        "mods": {},
+        "extraAttack": {
+          "kind": "everyNormalAttacks",
+          "every": 3,
+          "damageType": "phyAtk",
+          "elementType": "none",
+          "scaling": "phyAtk",
+          "multiplier": 0.5,
+          "form": "buff",
+          "allowCrit": false
+        }
+      },
+      {
+        "id": "equip_011",
+        "name": "水刃",
+        "effectLabel": "普攻附带10%物攻水属性伤害",
+        "des": "普通攻击额外造成 10% 物理攻击加成的水属性伤害。",
+        "maxStacks": 1,
+        "defaultStacks": 1,
+        "stackLabel": "",
+        "when": {
+          "form": "normalAtk"
+        },
+        "hpCondition": null,
+        "uptimeRule": null,
+        "mods": {},
+        "extraAttack": {
+          "kind": "perNormalAtk",
+          "damageType": "phyAtk",
+          "elementType": "water",
+          "scaling": "phyAtk",
+          "multiplier": 0.1,
+          "form": "buff",
+          "allowCrit": false
+        }
+      },
+      {
+        "id": "equip_015",
+        "name": "疾影",
+        "effectLabel": "普攻叠层 +4% 攻速/层（至多4层）",
+        "des": "每次普通攻击获得 4%攻速加成 与 5%移速 提高，效果持续 8 秒，最多可叠加 4 层。",
+        "maxStacks": 4,
+        "defaultStacks": 4,
+        "stackLabel": "层数",
+        "when": {
+          "always": true
+        },
+        "hpCondition": null,
+        "uptimeRule": null,
+        "mods": {
+          "atkSpeedPct": 4
+        }
+      },
       {
         "id": "equip_sp0102_1",
         "name": "高温",
@@ -30208,6 +31563,8 @@
         "when": {
           "elementType": "fire"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "mods": {
           "unitElemDamAdd": {
             "fire": 0.15
@@ -30228,6 +31585,8 @@
             "skill"
           ]
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "mods": {
           "eventMult": 0.2
         }
@@ -30243,6 +31602,8 @@
         "when": {
           "elementType": "earth"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "mods": {
           "damAddElement": {
             "earth": 0.18
@@ -30260,8 +31621,58 @@
         "when": {
           "form": "skill"
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "mods": {
           "eventMult": 0.03
+        }
+      },
+      {
+        "id": "equip_302",
+        "name": "溃敌",
+        "effectLabel": "普攻暴击额外造成50%普攻伤害",
+        "note": "单目标时也可命中自身",
+        "des": "当你普通攻击触发暴击时，对目标半径为3的范围内所有敌方单位造成基于这次普通攻击的(50%)伤害。",
+        "maxStacks": 1,
+        "defaultStacks": 1,
+        "stackLabel": "",
+        "when": {
+          "form": "normalAtk"
+        },
+        "hpCondition": null,
+        "uptimeRule": null,
+        "mods": {},
+        "extraAttack": {
+          "kind": "critEchoNormal",
+          "multiplierScale": 0.5,
+          "form": "normalAtk",
+          "allowCrit": false
+        }
+      },
+      {
+        "id": "equip_304",
+        "name": "泼溅",
+        "effectLabel": "每2次技能喷射100%水属性魔伤",
+        "note": "单目标时命中 1 发",
+        "des": "每2次释放技能时，会对最近2个敌人射出史莱姆粘液，造成100%水属性魔法伤害。",
+        "maxStacks": 1,
+        "defaultStacks": 1,
+        "stackLabel": "",
+        "when": {
+          "always": true
+        },
+        "hpCondition": null,
+        "uptimeRule": null,
+        "mods": {},
+        "extraAttack": {
+          "kind": "everySkills",
+          "every": 2,
+          "damageType": "magicAtk",
+          "elementType": "water",
+          "scaling": "magicAtk",
+          "multiplier": 1,
+          "form": "buff",
+          "allowCrit": false
         }
       },
       {
@@ -30275,9 +31686,70 @@
         "when": {
           "always": true
         },
+        "hpCondition": null,
+        "uptimeRule": null,
         "mods": {
           "phyAtkPct": 0.1
         }
+      },
+      {
+        "id": "equip_sp0101",
+        "name": "幽界薄雾",
+        "effectLabel": "放技能+3层/普攻耗1层：+5%攻速/层，满级2技能CD-1.5s",
+        "note": "1~3阶仅攻速生效；4阶满级每次耗层可缩减 2 技能当前冷却 1.5s",
+        "des": "释放技能后，获得 3 层 幽界薄雾，最多叠加 6 层，持续 15 秒。每层 幽界薄雾 使受到的技能伤害降低 12%，攻速加成提高 5%。普通攻击时消耗 1 层 幽界薄雾，恢复自身 2% 最大生命值，并缩短技能二的冷却时间 1.5 秒。",
+        "maxStacks": 1,
+        "defaultStacks": 1,
+        "stackLabel": "",
+        "defaultLevel": 4,
+        "levels": [
+          {
+            "level": 1,
+            "label": "1阶",
+            "des": "释放技能后，获得 3 层 幽界薄雾，最多叠加 6 层，持续 15 秒。每层 幽界薄雾 使攻速加成提高 5%。普通攻击时消耗 1 层 幽界薄雾。",
+            "addLayers": 3,
+            "maxStacks": 6,
+            "durationSec": 15,
+            "attackSpeedAdd": 5,
+            "skill2CdReduce": 0
+          },
+          {
+            "level": 2,
+            "label": "2阶",
+            "des": "释放技能后，获得 3 层 幽界薄雾，最多叠加 6 层，持续 15 秒。每层 幽界薄雾 使受到的技能伤害降低 12%，攻速加成提高 5%。普通攻击时消耗 1 层 幽界薄雾。",
+            "addLayers": 3,
+            "maxStacks": 6,
+            "durationSec": 15,
+            "attackSpeedAdd": 5,
+            "skill2CdReduce": 0
+          },
+          {
+            "level": 3,
+            "label": "3阶",
+            "des": "释放技能后，获得 3 层 幽界薄雾，最多叠加 6 层，持续 15 秒。每层 幽界薄雾 使受到的技能伤害降低 12%，攻速加成提高 5%。普通攻击时消耗 1 层 幽界薄雾，恢复自身 2% 最大生命值。",
+            "addLayers": 3,
+            "maxStacks": 6,
+            "durationSec": 15,
+            "attackSpeedAdd": 5,
+            "skill2CdReduce": 0
+          },
+          {
+            "level": 4,
+            "label": "4阶(满)",
+            "des": "释放技能后，获得 3 层 幽界薄雾，最多叠加 6 层，持续 15 秒。每层 幽界薄雾 使受到的技能伤害降低 12%，攻速加成提高 5%。普通攻击时消耗 1 层 幽界薄雾，恢复自身 2% 最大生命值，并缩短技能二的冷却时间 1.5 秒。",
+            "addLayers": 3,
+            "maxStacks": 6,
+            "durationSec": 15,
+            "attackSpeedAdd": 5,
+            "skill2CdReduce": 1.5
+          }
+        ],
+        "when": {
+          "always": true
+        },
+        "hpCondition": null,
+        "uptimeRule": null,
+        "mods": {}
       }
     ]
   }
