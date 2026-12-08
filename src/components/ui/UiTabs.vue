@@ -1,24 +1,28 @@
 <template>
   <div class="ui-tabs-shell" :class="{ 'is-scrollable': canScroll, 'is-at-end': isAtEnd }">
     <div
-      ref="tabsRef"
+      ref="containerRef"
       class="ui-tabs"
       :class="{ 'is-dragging': isDragging }"
       role="tablist"
       @scroll="syncScrollState"
+      @keydown="onKeydown"
       @pointerdown="handlePointerDown"
       @pointermove="handlePointerMove"
       @pointerup="finishPointerDrag"
       @pointercancel="cancelPointerDrag"
     >
       <button
-        v-for="opt in options"
+        v-for="(opt, index) in options"
         :key="opt.value"
         type="button"
         role="tab"
         class="ui-tabs__item"
         :class="{ 'is-active': modelValue === opt.value }"
-        @click="selectOption(opt.value)"
+        :aria-selected="modelValue === opt.value"
+        :disabled="Boolean(opt.disabled)"
+        :tabindex="getTabIndex(index, options, modelValue, getOptionValue)"
+        @click="selectOption(opt)"
       >
         {{ opt.label }}
       </button>
@@ -34,11 +38,12 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, watch } from 'vue'
+import { useTablist } from '../../composables/useTablist.js'
 
 /**
  * UiTabs —— 墨迹下划线页签（详情页内部子页签）
- * options: [{ value, label }]
+ * options: [{ value, label, disabled? }]
  */
 const props = defineProps({
   modelValue: { type: [String, Number], default: '' },
@@ -46,146 +51,51 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 
-const tabsRef = ref(null)
-const canScroll = ref(false)
-const isAtEnd = ref(true)
-const isDragging = ref(false)
-const indicatorReady = ref(false)
-const indicatorVisible = ref(false)
-const indicatorStyle = ref({})
-let tabsResizeObserver = null
-let indicatorRaf1 = 0
-let indicatorRaf2 = 0
-let dragPointerId = null
-let dragStartX = 0
-let dragStartScrollLeft = 0
-let dragMoved = false
-let suppressNextClick = false
+const getOptionValue = (opt) => opt?.value
 
-const syncIndicator = () => {
-  const el = tabsRef.value
-  const active = el?.querySelector('.ui-tabs__item.is-active')
-  if (!el || !active || active.offsetWidth <= 0) {
-    indicatorVisible.value = false
-    return
-  }
-  const inset = Math.min(10, Math.floor(active.offsetWidth * 0.2))
-  const left = active.offsetLeft + inset
-  const width = Math.max(0, active.offsetWidth - inset * 2)
-  indicatorStyle.value = {
-    transform: `translateX(${left}px)`,
-    width: `${width}px`
-  }
-  indicatorVisible.value = true
-}
-
-const armIndicatorTransition = () => {
-  cancelAnimationFrame(indicatorRaf1)
-  cancelAnimationFrame(indicatorRaf2)
-  indicatorRaf1 = requestAnimationFrame(() => {
-    indicatorRaf2 = requestAnimationFrame(() => {
-      indicatorReady.value = true
-    })
-  })
-}
-
-const syncScrollState = () => {
-  const el = tabsRef.value
-  if (!el) return
-  canScroll.value = el.scrollWidth > el.clientWidth + 1
-  isAtEnd.value = !canScroll.value || el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
-}
-
-const revealActiveTab = () => {
-  const el = tabsRef.value
-  const active = el?.querySelector('.ui-tabs__item.is-active')
-  if (!el || !active) {
-    syncScrollState()
-    return
-  }
-
-  const containerRect = el.getBoundingClientRect()
-  const activeRect = active.getBoundingClientRect()
-  if (activeRect.left < containerRect.left) {
-    el.scrollBy({ left: activeRect.left - containerRect.left - 12, behavior: 'smooth' })
-  } else if (activeRect.right > containerRect.right) {
-    el.scrollBy({ left: activeRect.right - containerRect.right + 12, behavior: 'smooth' })
-  }
-  requestAnimationFrame(syncScrollState)
-}
-
-const handlePointerDown = event => {
-  const el = tabsRef.value
-  if (!el || !canScroll.value || event.pointerType !== 'mouse' || event.button !== 0) return
-  dragPointerId = event.pointerId
-  dragStartX = event.clientX
-  dragStartScrollLeft = el.scrollLeft
-  dragMoved = false
-}
-
-const handlePointerMove = event => {
-  const el = tabsRef.value
-  if (!el || dragPointerId !== event.pointerId) return
-  const deltaX = event.clientX - dragStartX
-  if (!dragMoved && Math.abs(deltaX) < 4) return
-  if (!dragMoved) el.setPointerCapture(event.pointerId)
-  dragMoved = true
-  suppressNextClick = true
-  isDragging.value = true
-  event.preventDefault()
-  el.scrollLeft = dragStartScrollLeft - deltaX
-}
-
-const finishPointerDrag = event => {
-  const el = tabsRef.value
-  if (!el || dragPointerId !== event.pointerId) return
-  if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId)
-  dragPointerId = null
-  isDragging.value = false
-  syncScrollState()
-  if (dragMoved) window.setTimeout(() => { suppressNextClick = false }, 0)
-}
-
-const cancelPointerDrag = event => {
-  if (dragPointerId !== event.pointerId) return
-  dragPointerId = null
-  dragMoved = false
-  suppressNextClick = false
-  isDragging.value = false
-}
-
-const selectOption = value => {
-  if (suppressNextClick) {
-    suppressNextClick = false
-    return
-  }
-  emit('update:modelValue', value)
-}
-
-onMounted(() => {
-  nextTick(() => {
-    syncScrollState()
-    revealActiveTab()
-    syncIndicator()
-    armIndicatorTransition()
-    if ('ResizeObserver' in window && tabsRef.value) {
-      tabsResizeObserver = new ResizeObserver(() => {
-        syncScrollState()
-        syncIndicator()
-      })
-      tabsResizeObserver.observe(tabsRef.value)
+const {
+  containerRef,
+  canScroll,
+  isAtEnd,
+  isDragging,
+  indicatorReady,
+  indicatorVisible,
+  indicatorStyle,
+  syncScrollState,
+  syncIndicator,
+  revealActiveTab,
+  handlePointerDown,
+  handlePointerMove,
+  finishPointerDrag,
+  cancelPointerDrag,
+  consumeDragClick,
+  getTabIndex,
+  handleTabKeydown
+} = useTablist({
+  activeSelector: '.ui-tabs__item.is-active',
+  revealPadding: 12,
+  computeIndicator: (active) => {
+    if (active.offsetWidth <= 0) return null
+    const inset = Math.min(10, Math.floor(active.offsetWidth * 0.2))
+    const left = active.offsetLeft + inset
+    const width = Math.max(0, active.offsetWidth - inset * 2)
+    return {
+      transform: `translateX(${left}px)`,
+      width: `${width}px`
     }
-    document.fonts?.ready?.then(() => syncIndicator())
-  })
-  window.addEventListener('resize', syncScrollState)
+  }
 })
 
-onBeforeUnmount(() => {
-  cancelAnimationFrame(indicatorRaf1)
-  cancelAnimationFrame(indicatorRaf2)
-  tabsResizeObserver?.disconnect()
-  window.removeEventListener('resize', syncScrollState)
-})
+const selectOption = (opt) => {
+  if (consumeDragClick() || opt?.disabled) return
+  emit('update:modelValue', getOptionValue(opt))
+}
+
+const onKeydown = (event) => {
+  handleTabKeydown(event, props.options, props.modelValue, getOptionValue, (value) => {
+    emit('update:modelValue', value)
+  })
+}
 
 watch(
   () => [props.modelValue, props.options.length, props.options.map(o => o?.label).join('|')],

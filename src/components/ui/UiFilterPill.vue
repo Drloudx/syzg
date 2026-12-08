@@ -7,6 +7,7 @@
       quality ? `quality-text-${quality}` : '',
       { 'is-disabled': disabled }
     ]"
+    :aria-pressed="active"
     :disabled="disabled"
     @click="emit('click')"
   >

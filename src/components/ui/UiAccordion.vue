@@ -1,17 +1,32 @@
 <template>
   <div class="ui-accordion">
-    <button type="button" class="ui-accordion__head" @click="toggle">
+    <button
+      :id="headId"
+      type="button"
+      class="ui-accordion__head"
+      :aria-expanded="isOpen"
+      :aria-controls="panelId"
+      @click="toggle"
+    >
       <span class="ui-accordion__title"><slot name="title">{{ title }}</slot></span>
       <svg
         class="ui-accordion__chevron"
         :class="{ 'is-open': isOpen }"
         viewBox="0 0 24 24" width="18" height="18" fill="none"
         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+        aria-hidden="true"
       >
         <polyline points="6 9 12 15 18 9"></polyline>
       </svg>
     </button>
-    <div class="ui-accordion__body" :class="{ 'is-open': isOpen }">
+    <div
+      :id="panelId"
+      class="ui-accordion__body"
+      :class="{ 'is-open': isOpen }"
+      role="region"
+      :aria-labelledby="headId"
+      :aria-hidden="!isOpen"
+    >
       <div class="ui-accordion__clip">
         <div class="ui-accordion__inner">
           <slot />
@@ -33,6 +48,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 
+const accordionUid = ++nextAccordionId
+const headId = `ui-accordion-head-${accordionUid}`
+const panelId = `ui-accordion-panel-${accordionUid}`
+
 const isOpen = ref(props.modelValue)
 watch(() => props.modelValue, (v) => { isOpen.value = v })
 
@@ -40,6 +59,10 @@ const toggle = () => {
   isOpen.value = !isOpen.value
   emit('update:modelValue', isOpen.value)
 }
+</script>
+
+<script>
+let nextAccordionId = 0
 </script>
 
 <style scoped>

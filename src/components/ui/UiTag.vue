@@ -43,8 +43,7 @@ defineEmits(['click'])
   border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.25));
 }
 .dark-mode .ui-tag--default,
-.dark-theme .ui-tag--default,
-.dark-mode .ui-tag--default {
+.dark-theme .ui-tag--default {
   background: rgba(143, 115, 81, 0.18);
   color: var(--text-main);
   border-color: rgba(143, 115, 81, 0.32);
@@ -56,8 +55,7 @@ defineEmits(['click'])
   border: 1px solid rgba(122, 154, 153, 0.45);
 }
 .dark-mode .ui-tag--accent,
-.dark-theme .ui-tag--accent,
-.dark-mode .ui-tag--accent {
+.dark-theme .ui-tag--accent {
   background: rgba(127, 174, 169, 0.18);
   color: var(--accent-bright, #9ec9c5);
   border-color: rgba(127, 174, 169, 0.4);
@@ -69,8 +67,7 @@ defineEmits(['click'])
   border: 1px solid rgba(139, 0, 0, 0.3);
 }
 .dark-mode .ui-tag--danger,
-.dark-theme .ui-tag--danger,
-.dark-mode .ui-tag--danger {
+.dark-theme .ui-tag--danger {
   background: rgba(226, 90, 90, 0.18);
   color: #f28b82;
   border-color: rgba(226, 90, 90, 0.4);
@@ -82,8 +79,7 @@ defineEmits(['click'])
   border: 1px solid rgba(138, 106, 31, 0.4);
 }
 .dark-mode .ui-tag--gold,
-.dark-theme .ui-tag--gold,
-.dark-mode .ui-tag--gold {
+.dark-theme .ui-tag--gold {
   background: rgba(216, 175, 86, 0.18);
   color: var(--gold, #d8af56);
   border-color: rgba(216, 175, 86, 0.4);
@@ -109,8 +105,7 @@ defineEmits(['click'])
   border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.25));
 }
 .dark-mode .ui-tag--muted,
-.dark-theme .ui-tag--muted,
-.dark-mode .ui-tag--muted {
+.dark-theme .ui-tag--muted {
   background: rgba(143, 115, 81, 0.14);
   color: var(--text-muted);
   border-color: rgba(143, 115, 81, 0.28);

@@ -6,6 +6,7 @@
       type="button"
       class="seg-btn"
       :class="{ 'is-active': modelValue === opt.value }"
+      :aria-pressed="modelValue === opt.value"
       :title="opt.title || opt.label"
       @click="$emit('update:modelValue', opt.value)"
     >{{ opt.label }}</button>
