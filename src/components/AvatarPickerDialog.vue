@@ -20,7 +20,7 @@
       </div>
     </div>
 
-    <UiEmptyState v-if="avatarCatalogState === 'loading'" type="loading" text="头像加载中…" />
+    <UiEmptyState v-if="avatarCatalogState === 'loading'" type="loading" compact text="头像加载中…" />
     <p v-else-if="avatarCatalogState === 'error'" class="picker-hint">
       头像列表暂时加载不出来。可以先跳过，稍后在个人中心设置。
     </p>

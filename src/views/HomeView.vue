@@ -16,8 +16,18 @@
         🔴 只在「没有兜底内容」时出现 —— `bannerList` 有 DEFAULT_BANNERS 兜底，
         但首次渲染时配置尚未回来，`bannerList` 可能是空数组，此时黑块最刺眼。
       -->
-      <div v-if="configLoading && !bannerList.length" class="poster-loading">
-        <UiEmptyState type="loading" text="正在加载海报..." />
+      <div v-if="configLoading && !bannerList.length" class="poster-loading" data-loading-skeleton aria-hidden="true">
+        <div class="poster-skeleton-content">
+          <div class="poster-skeleton-tags">
+            <span class="poster-skeleton-line poster-skeleton-tag"></span>
+            <span class="poster-skeleton-line poster-skeleton-subtag"></span>
+          </div>
+          <span class="poster-skeleton-line poster-skeleton-title"></span>
+          <span class="poster-skeleton-line poster-skeleton-desc"></span>
+          <span class="poster-skeleton-line poster-skeleton-desc is-short"></span>
+          <span class="poster-skeleton-line poster-skeleton-btn"></span>
+        </div>
+        <div class="poster-skeleton-art"></div>
       </div>
       <template v-else>
       <!-- 左右切换箭头 -->
@@ -38,6 +48,7 @@
           v-for="(banner, vIndex) in loopBanners"
           :key="'v-slide-' + vIndex"
           class="poster-slide"
+          :class="{ 'is-active-slide': vIndex === currentVirtualIndex, 'is-instant-jump': !isAnimated }"
           :style="{
             backgroundColor: banner.bgColor
           }"
@@ -129,11 +140,13 @@
             🔴 必须与「暂无公告」分开 —— 前者是「还在取」，后者是「取到了但被停用」。
             之前两者共用空态，首次进页面会先闪一下「暂无公告」，看着像坏了。
           -->
-          <UiEmptyState
-            v-if="configLoading && !currentNoticesList.length"
-            type="loading"
-            text="正在加载公告..."
-          />
+          <div v-if="configLoading && !currentNoticesList.length" class="notice-skeleton-list" data-loading-skeleton aria-hidden="true">
+            <div v-for="n in 4" :key="`notice-sk-${n}`" class="notice-skeleton-row">
+              <span class="parchment-skeleton notice-skeleton-tag"></span>
+              <span class="parchment-skeleton notice-skeleton-title"></span>
+              <span class="parchment-skeleton notice-skeleton-date"></span>
+            </div>
+          </div>
           <!--
             空态：该频道公告全被停用时显示占位，而不是留一片空白。
             Tab 与区块本身保留 —— 它们是页面固定结构，消失会让布局塌陷。
@@ -319,7 +332,19 @@
         </div>
         </template>
         <!-- 加载中：占满整行，避免标题下方出现刺眼的空白 -->
-        <UiEmptyState v-else-if="configLoading" class="section-loading" type="loading" text="正在加载图鉴入口..." />
+        <template v-else-if="configLoading">
+          <div
+            v-for="n in 4"
+            :key="`core-sk-${n}`"
+            class="core-index-card paper-panel is-skeleton"
+            data-loading-skeleton
+            aria-hidden="true"
+          >
+            <div class="parchment-skeleton skeleton-circle skeleton-core-icon"></div>
+            <div class="parchment-skeleton skeleton-core-name"></div>
+            <div class="parchment-skeleton skeleton-core-desc"></div>
+          </div>
+        </template>
       </div>
     </section>
 
@@ -358,7 +383,21 @@
           </div>
         </div>
         </template>
-        <UiEmptyState v-else-if="configLoading" class="section-loading" type="loading" text="正在加载工具入口..." />
+        <template v-else-if="configLoading">
+          <div
+            v-for="n in 4"
+            :key="`tool-sk-${n}`"
+            class="tool-banner-card paper-panel is-skeleton"
+            data-loading-skeleton
+            aria-hidden="true"
+          >
+            <div class="parchment-skeleton skeleton-circle skeleton-tool-icon"></div>
+            <div class="tool-info">
+              <div class="parchment-skeleton skeleton-tool-title"></div>
+              <div class="parchment-skeleton skeleton-tool-desc"></div>
+            </div>
+          </div>
+        </template>
       </div>
     </section>
 
@@ -382,6 +421,7 @@
           v-for="hero in featuredHeroes"
           :key="hero.id"
           class="hero-chibi-card"
+          :class="{ 'is-high-rare': Number(hero.rare) >= 5 }"
           role="link"
           tabindex="0"
           :title="`查看「${hero.name}」的角色详情`"
@@ -431,7 +471,20 @@
           </div>
         </div>
         </template>
-        <UiEmptyState v-else-if="configLoading" class="section-loading" type="loading" text="正在加载角色..." />
+        <template v-else-if="configLoading">
+          <div
+            v-for="n in 6"
+            :key="`hero-sk-${n}`"
+            class="hero-chibi-card is-skeleton"
+            data-loading-skeleton
+            aria-hidden="true"
+          >
+            <div class="parchment-skeleton skeleton-hero-art"></div>
+            <div class="parchment-skeleton skeleton-hero-name"></div>
+            <div class="parchment-skeleton skeleton-hero-tags"></div>
+            <div class="parchment-skeleton skeleton-hero-tip"></div>
+          </div>
+        </template>
         <!--
           加载完仍无角色（后台 home_heroes 为空）时给一句说明。
           外框保留、高度不变 —— 见本段开头的注释：整块不能靠 v-if 消失。
@@ -514,7 +567,6 @@ import { fetchWithFallback } from '../utils/request.js'
 import { loadHomeConfig, hasHomeConfigCache, buildRouteTarget, DEFAULT_DAILY_BLOCK, resolveDailyBlock } from '../utils/homeConfig.js'
 import { navIconOf } from '../config/navRoutes.js'
 import RichTextView from '../components/ui/RichTextView.vue'
-import UiEmptyState from '../components/ui/UiEmptyState.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -1228,13 +1280,56 @@ onBeforeUnmount(() => {
   inset: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
-  color: #d9c9ac;
+  justify-content: space-between;
+  padding: 0 32px;
+  gap: 24px;
+  background: linear-gradient(120deg, #1d140b 0%, #2a1d12 58%, #21160d 100%);
+  box-sizing: border-box;
 }
-
-.poster-loading :deep(.ui-empty-state__text),
-.poster-loading :deep(.ui-empty-state__spinner) {
-  color: #d9c9ac;
+.poster-skeleton-content {
+  width: 44%;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.poster-skeleton-tags {
+  display: flex;
+  gap: 8px;
+}
+.poster-skeleton-line {
+  position: relative;
+  overflow: hidden;
+  display: block;
+  border-radius: 5px;
+  background-color: rgba(223, 206, 179, 0.12);
+}
+.poster-skeleton-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 232, 190, 0) 20%,
+    rgba(255, 232, 190, 0.16) 50%,
+    rgba(255, 232, 190, 0) 80%
+  );
+  transform: translateX(-100%);
+  animation: parchmentShimmer 1.8s linear infinite;
+}
+.poster-skeleton-tag { width: 64px; height: 20px; }
+.poster-skeleton-subtag { width: 52px; height: 20px; }
+.poster-skeleton-title { width: 78%; height: 26px; }
+.poster-skeleton-desc { width: 92%; height: 14px; }
+.poster-skeleton-desc.is-short { width: 64%; }
+.poster-skeleton-btn { width: 98px; height: 24px; margin-top: 4px; }
+.poster-skeleton-art {
+  flex: 1;
+  max-width: 42%;
+  height: 76%;
+  border-radius: 8px;
+  background: radial-gradient(circle at 55% 48%, rgba(223, 206, 179, 0.11), rgba(223, 206, 179, 0.03) 65%, transparent 78%);
 }
 
 /*
@@ -1364,6 +1459,28 @@ onBeforeUnmount(() => {
 
 .poster-btn-wrap {
   margin-top: 6px;
+}
+
+/* 焦点海报文字错峰入场（仅激活滑块且非无缝克隆瞬间跳回时触发） */
+.poster-slide.is-active-slide:not(.is-instant-jump) .poster-tags,
+.poster-slide.is-active-slide:not(.is-instant-jump) .poster-title,
+.poster-slide.is-active-slide:not(.is-instant-jump) .poster-desc,
+.poster-slide.is-active-slide:not(.is-instant-jump) .poster-btn-wrap {
+  animation: posterContentReveal 260ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+.poster-slide.is-active-slide:not(.is-instant-jump) .poster-tags { animation-delay: 0ms; }
+.poster-slide.is-active-slide:not(.is-instant-jump) .poster-title { animation-delay: 45ms; }
+.poster-slide.is-active-slide:not(.is-instant-jump) .poster-desc { animation-delay: 90ms; }
+.poster-slide.is-active-slide:not(.is-instant-jump) .poster-btn-wrap { animation-delay: 135ms; }
+@keyframes posterContentReveal {
+  from {
+    opacity: 0.25;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* 前往按钮 (方案 7：无框微光流线文本链 - 纯净排印与动态引线) */
@@ -1934,10 +2051,17 @@ onBeforeUnmount(() => {
   color: #2f653e;
   background: rgba(111, 168, 123, 0.2);
   border-color: rgba(78, 124, 88, 0.5);
+  box-shadow: 0 0 0 2px rgba(111, 168, 123, 0.16);
 }
 
 .progress-spark {
   font-size: 10px;
+  display: inline-block;
+  animation: progressSparkPop var(--dur-base, 210ms) var(--ease-spring, cubic-bezier(0.34, 1.4, 0.64, 1));
+}
+@keyframes progressSparkPop {
+  from { transform: scale(0.5); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
 
 /* 上半区：8 项常驻日常（2 × 4 均匀分布） */
@@ -2177,6 +2301,15 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   padding: 1px 4px;
   flex-shrink: 0;
+  animation: mealLivePulse 2.6s ease-in-out infinite;
+}
+@keyframes mealLivePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(214, 130, 52, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(214, 130, 52, 0);
+  }
 }
 
 /* ==========================================================================
@@ -2503,6 +2636,96 @@ onBeforeUnmount(() => {
 
 .hero-chibi-card:active {
   transform: translateY(-1px) scale(0.98);
+}
+
+/* 高星热门角色卡：仅悬停时掠过一道柔和暖金斜向扫光 */
+.hero-chibi-card.is-high-rare::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 28%,
+    rgba(255, 240, 200, 0.38) 50%,
+    transparent 72%
+  );
+  transform: translateX(-130%);
+  pointer-events: none;
+  z-index: 2;
+}
+.hero-chibi-card.is-high-rare:hover::after {
+  transform: translateX(130%);
+  transition: transform 0.55s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.dark-mode .hero-chibi-card.is-high-rare::after,
+.dark-theme .hero-chibi-card.is-high-rare::after {
+  background: linear-gradient(
+    115deg,
+    transparent 28%,
+    rgba(255, 218, 138, 0.22) 50%,
+    transparent 72%
+  );
+}
+
+/* 首页暖羊皮纸骨架屏（占位高度对齐成品卡片） */
+.notice-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.notice-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  background: rgba(255, 251, 244, 0.56);
+  border: 1px solid rgba(143, 115, 81, 0.18);
+}
+.notice-skeleton-tag { width: 42px; height: 18px; border-radius: 999px; flex-shrink: 0; }
+.notice-skeleton-title { flex: 1; height: 15px; }
+.notice-skeleton-date { width: 58px; height: 13px; flex-shrink: 0; }
+
+.core-index-card.is-skeleton,
+.tool-banner-card.is-skeleton,
+.hero-chibi-card.is-skeleton {
+  pointer-events: none;
+  cursor: default;
+}
+.skeleton-circle { border-radius: 50%; }
+.skeleton-core-icon { width: 48px; height: 48px; margin-bottom: 8px; }
+.skeleton-core-name { width: 62%; height: 16px; margin-bottom: 6px; }
+.skeleton-core-desc { width: 84%; height: 12px; }
+
+.skeleton-tool-icon { width: 46px; height: 46px; flex-shrink: 0; }
+.skeleton-tool-title { width: 56%; height: 15px; margin-bottom: 6px; }
+.skeleton-tool-desc { width: 88%; height: 12px; }
+
+.skeleton-hero-art { width: 76px; height: 76px; border-radius: 12px; margin: 16px auto 10px; }
+.skeleton-hero-name { width: 64%; height: 14px; margin-bottom: 6px; }
+.skeleton-hero-tags { width: 82%; height: 16px; margin-bottom: 6px; }
+.skeleton-hero-tip { width: 70%; height: 14px; border-radius: 999px; }
+
+.dark-mode .notice-skeleton-row,
+.dark-theme .notice-skeleton-row {
+  background: rgba(43, 31, 21, 0.5);
+  border-color: rgba(143, 115, 81, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poster-slide.is-active-slide:not(.is-instant-jump) .poster-tags,
+  .poster-slide.is-active-slide:not(.is-instant-jump) .poster-title,
+  .poster-slide.is-active-slide:not(.is-instant-jump) .poster-desc,
+  .poster-slide.is-active-slide:not(.is-instant-jump) .poster-btn-wrap,
+  .progress-spark,
+  .daily-meal-live-tag {
+    animation: none;
+  }
+  .poster-skeleton-line::after,
+  .hero-chibi-card.is-high-rare::after {
+    animation: none;
+    display: none;
+  }
 }
 
 /* 星级角标：固定左上角 (对齐角色图鉴品质色) */

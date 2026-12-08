@@ -14,7 +14,7 @@
 
     <!-- 状态盒子 -->
     <div class="status-box">
-      <UiEmptyState v-if="isChecking" type="loading" text="正在检查更新..." />
+      <UiEmptyState v-if="isChecking" type="loading" compact text="正在检查更新..." />
       <UiEmptyState v-else-if="checkError" type="error" :text="checkError" />
       <div v-else-if="updateInfo" class="update-available">
         <div class="update-icon">!</div>

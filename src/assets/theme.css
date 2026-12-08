@@ -449,7 +449,10 @@ input, textarea, select {
 .paper-panel {
   background-color: rgba(223, 206, 179, 0.94);
   border: 2px solid var(--border-color);
-  box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.35), inset 0 0 20px rgba(135, 107, 72, 0.12);
+  box-shadow:
+    2px 2px 8px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 248, 232, 0.58),
+    inset 0 0 20px rgba(135, 107, 72, 0.12);
   border-radius: 4px;
   position: relative;
   /* 本组件有 2px 边框，必须用 border-box：否则 `width: 100%` 的元素（如角色详情的
@@ -462,21 +465,27 @@ input, textarea, select {
   background-color: rgba(46, 34, 23, 0.9);
 }
 
-/* 面板四角装饰钉 */
+/* 面板四角装饰钉：借顶底双层伪元素左右渐变一次画出完整四颗暗铜铆钉 */
 .paper-panel.corner-nails::before,
 .paper-panel.corner-nails::after {
   content: '';
   position: absolute;
-  width: 8px;
+  left: 8px;
+  right: 8px;
+  width: auto;
   height: 8px;
-  border-radius: 50%;
-  background: #5c4327;
-  box-shadow: inset 1px 1px 2px rgba(255, 255, 255, 0.3);
+  border-radius: 0;
+  background-color: transparent;
+  background-image:
+    radial-gradient(circle at 4px 4px, rgba(255, 242, 214, 0.45) 0 1px, #6a4d2d 1.5px 3.5px, rgba(43, 31, 21, 0.35) 3.8px, transparent 4.2px),
+    radial-gradient(circle at calc(100% - 4px) 4px, rgba(255, 242, 214, 0.45) 0 1px, #6a4d2d 1.5px 3.5px, rgba(43, 31, 21, 0.35) 3.8px, transparent 4.2px);
+  background-repeat: no-repeat;
+  box-shadow: none;
   z-index: 1;
   pointer-events: none;
 }
-.paper-panel.corner-nails::before { top: 8px; left: 8px; }
-.paper-panel.corner-nails::after { bottom: 8px; right: 8px; }
+.paper-panel.corner-nails::before { top: 8px; }
+.paper-panel.corner-nails::after { bottom: 8px; }
 
 /* 不透明面板（表格/密集数据区） */
 .paper-panel-solid {
@@ -1074,8 +1083,11 @@ input, textarea, select {
 .dark-mode .paper-panel.corner-nails::after,
 .dark-theme .paper-panel.corner-nails::before,
 .dark-theme .paper-panel.corner-nails::after {
-  background: #7a5c3d;
-  box-shadow: inset 1px 1px 2px rgba(255, 215, 140, 0.25);
+  background-color: transparent;
+  background-image:
+    radial-gradient(circle at 4px 4px, rgba(255, 224, 168, 0.38) 0 1px, #876642 1.5px 3.5px, rgba(16, 10, 5, 0.55) 3.8px, transparent 4.2px),
+    radial-gradient(circle at calc(100% - 4px) 4px, rgba(255, 224, 168, 0.38) 0 1px, #876642 1.5px 3.5px, rgba(16, 10, 5, 0.55) 3.8px, transparent 4.2px);
+  box-shadow: none;
 }
 
 .dark-mode .paper-panel-solid,
@@ -1151,15 +1163,64 @@ input, textarea, select {
 .dark-theme textarea:focus,
 .dark-theme select:focus {
   border-color: var(--accent-bright);
+  box-shadow: 0 0 0 2px rgba(158, 201, 197, 0.24);
   outline: none;
 }
 
-/* ====== 11. 减弱动态效果全局降级（仅收紧动效变量，不覆盖第三方/精灵图特定动画） ====== */
+/* ====== 11. 暖羊皮纸骨架屏 & 键盘焦点环 ====== */
+.parchment-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: rgba(168, 136, 98, 0.22);
+}
+.parchment-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 248, 232, 0) 20%,
+    rgba(255, 248, 232, 0.45) 50%,
+    rgba(255, 248, 232, 0) 80%
+  );
+  transform: translateX(-100%);
+  animation: parchmentShimmer 1.8s linear infinite;
+}
+.dark-mode .parchment-skeleton,
+.dark-theme .parchment-skeleton {
+  background-color: rgba(143, 115, 81, 0.18);
+}
+.dark-mode .parchment-skeleton::after,
+.dark-theme .parchment-skeleton::after {
+  background: linear-gradient(
+    110deg,
+    rgba(255, 224, 168, 0) 20%,
+    rgba(255, 224, 168, 0.16) 50%,
+    rgba(255, 224, 168, 0) 80%
+  );
+}
+@keyframes parchmentShimmer {
+  0% { transform: translateX(-100%); }
+  72%, 100% { transform: translateX(100%); }
+}
+
+:where(button, a[href], [role="button"], [role="link"], [role="tab"], [role="checkbox"], summary):focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+/* ====== 12. 减弱动态效果全局降级（仅收紧动效变量，不覆盖第三方/精灵图特定动画） ====== */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0.01ms;
     --dur-base: 0.01ms;
     --dur-slow: 0.01ms;
+  }
+  .parchment-skeleton::after {
+    animation: none;
+    display: none;
   }
 }
 

@@ -10,7 +10,7 @@
     :data-count="comments.length"
   >
     <!-- 加载 / 错误 / 空 三态：统一用 UiEmptyState -->
-    <UiEmptyState v-if="(loading || waitingForViewport) && !comments.length" type="loading" text="评论加载中..." />
+    <UiEmptyState v-if="(loading || waitingForViewport) && !comments.length" type="loading" compact text="评论加载中..." />
 
     <template v-else>
       <div v-if="errorMessage" class="comments-error" role="alert">

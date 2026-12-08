@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { closeItemDetail } from '../utils/itemModalState'
+import HomeView from '../views/HomeView.vue'
 
 /**
  * 路由切换加载态（跨页面共享）。
@@ -24,6 +25,7 @@ import { closeItemDetail } from '../utils/itemModalState'
  */
 export const routeLoading = ref(false)
 export const routeLoadingText = ref('正在打开页面...')
+export const routeLoadingTitle = ref('')
 
 /**
  * 「导航进行中」的**即时**信号（与 `routeLoading` 的区别见下）。
@@ -40,7 +42,7 @@ export const routeLoadingText = ref('正在打开页面...')
 export const routeNavigating = ref(false)
 
 /** 加载态至少延迟这么久才显示：本地/已预取时切换只要 20~120ms，闪一下反而更差。 */
-const LOADING_DELAY_MS = 150
+const LOADING_DELAY_MS = 90
 let loadingTimer = 0
 let navigatingPollRaf = 0
 
@@ -55,7 +57,8 @@ const beginRouteLoading = to => {
     navigatingPollRaf = 0
   }
   routeNavigating.value = true
-  const title = to?.meta?.title
+  const title = to?.meta?.title || ''
+  routeLoadingTitle.value = title
   routeLoadingText.value = title ? `正在打开「${title}」...` : '正在打开页面...'
   clearTimeout(loadingTimer)
   loadingTimer = setTimeout(() => { routeLoading.value = true }, LOADING_DELAY_MS)
@@ -66,6 +69,7 @@ const endRouteLoading = () => {
   clearTimeout(loadingTimer)
   loadingTimer = 0
   routeLoading.value = false
+  routeLoadingTitle.value = ''
   scheduleNavigatingEnd()
 }
 
@@ -118,7 +122,7 @@ const routes = [
   {
     path: '/',
     name: 'home',
-    component: () => import('../views/HomeView.vue'),
+    component: HomeView,
     meta: { title: '书院首页' }
   },
   {

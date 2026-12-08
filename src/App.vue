@@ -174,6 +174,7 @@
           </button>
         </div>
       </div>
+      <div class="header-progress-bar" :class="{ 'is-active': routeLoading && !isAdminRoute }" aria-hidden="true"></div>
     </header>
 
     <!-- 主区域 -->
@@ -235,7 +236,19 @@
               ref="recentDiscussionsRef"
               class="recent-discussions"
             >
-              <UiEmptyState v-if="recentLoading" type="loading" text="加载中..." />
+              <ul v-if="recentLoading" class="recent-skeleton-list" data-loading-skeleton aria-hidden="true">
+                <li v-for="n in 4" :key="`recent-sk-${n}`" class="recent-skeleton-item">
+                  <span class="parchment-skeleton recent-skeleton-avatar"></span>
+                  <span class="recent-skeleton-main">
+                    <span class="recent-skeleton-head">
+                      <span class="parchment-skeleton recent-skeleton-nick"></span>
+                      <span class="parchment-skeleton recent-skeleton-time"></span>
+                    </span>
+                    <span class="parchment-skeleton recent-skeleton-body"></span>
+                    <span class="parchment-skeleton recent-skeleton-body is-short"></span>
+                  </span>
+                </li>
+              </ul>
               <p v-else-if="!recentComments.length" class="info-note">还没有讨论。</p>
               <ul v-else class="recent-list">
                 <li v-for="c in recentComments" :key="c.id" class="recent-item">
@@ -472,7 +485,7 @@ import { fetchItemListData } from './utils/itemParser'
 import { formatResourceLoadError } from './utils/resourceClient.js'
 import { resetModalScrollCoordinator } from './utils/modalScrollCoordinator.js'
 import { loadNavPreferences } from './utils/navPreferences.js'
-import { prefetchRouteChunks, routeLoading, routeLoadingText, routeNavigating } from './router/index.js'
+import { prefetchRouteChunks, routeLoading, routeLoadingText, routeLoadingTitle, routeNavigating } from './router/index.js'
 
 const UpdateModal = defineAsyncComponent(() => import('./components/UpdateModal.vue'))
 const MenuModeModal = defineAsyncComponent(() => import('./components/MenuModeModal.vue'))
@@ -551,6 +564,7 @@ const PAGE_TITLES = {
 }
 
 const pageTitle = computed(() => {
+  if (routeLoading.value && routeLoadingTitle.value) return routeLoadingTitle.value
   return PAGE_TITLES[route.path] || navRouteOf(route.path)?.name || route.meta?.title || '资源库'
 })
 
@@ -1165,7 +1179,7 @@ onMounted(() => {
       const page =
         document.querySelector('.page-view-container') ||
         document.querySelector('.app-main > *:not(.ui-modal-host)')
-      const ready = page && !page.querySelector('.ui-empty-state--loading, .ui-empty-state--error')
+      const ready = page && !page.querySelector('.ui-empty-state--loading, .ui-empty-state--error, [data-loading-skeleton]')
       if (ready) doneFrames++
       else doneFrames = 0
       if (doneFrames >= 2 || performance.now() - started > 4000) {
@@ -1185,7 +1199,7 @@ onMounted(() => {
       const page =
         document.querySelector('.page-view-container') ||
         document.querySelector('.app-main > *:not(.ui-modal-host)')
-      const ready = page && !page.querySelector('.ui-empty-state--loading, .ui-empty-state--error')
+      const ready = page && !page.querySelector('.ui-empty-state--loading, .ui-empty-state--error, [data-loading-skeleton]')
       if (ready || performance.now() - started > 4000) {
         prefetchRouteChunks()
         return
@@ -1341,12 +1355,50 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 }
 
 .app-header {
+  position: relative;
   flex-shrink: 0;
   background-color: var(--wood, #2b1f15);
   z-index: 10000;
   padding-top: var(--safe-top);
   box-shadow: 0 4px 10px #00000080;
   border-bottom: 2px solid var(--border-color, #6b5134);
+}
+.header-progress-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  pointer-events: none;
+  opacity: 0;
+  overflow: hidden;
+  transition: opacity var(--dur-fast, 140ms) ease;
+}
+.header-progress-bar::before {
+  content: '';
+  display: block;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--gold, #c69234), var(--accent-bright, #7a9a99), transparent);
+  transform: translateX(-100%);
+}
+.header-progress-bar.is-active {
+  opacity: 1;
+}
+.header-progress-bar.is-active::before {
+  animation: headerProgressSlide 1.15s ease-in-out infinite;
+}
+@keyframes headerProgressSlide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(320%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .header-progress-bar.is-active::before {
+    width: 100%;
+    transform: none;
+    animation: none;
+    background: var(--gold, #c69234);
+  }
 }
 
 @media (min-width: 1025px) {
@@ -1767,15 +1819,43 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 }
 
 .route-loading > :deep(.ui-empty-state) {
-  background-color: rgba(223, 206, 179, 0.94);
-  border: 2px solid var(--border-color);
-  border-radius: 6px;
-  box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.35), inset 0 0 20px rgba(135, 107, 72, 0.12);
-  padding: 28px 40px;
-  min-width: 200px;
+  margin: 0;
 }
 
-.app-container:not(.is-gacha-stage):not(.is-boot-loading) .app-main > :deep(.page-view-container),
+/*
+ * 统一页面级加载态位置：
+ * 无论页面上方是否有筛选栏（高度各不相同），加载卡片始终在 .app-main 正中展示，
+ * 与 .route-loading 保持完全一致的位置，消除切页与跨页加载时的上下跳动。
+ */
+.app-main:has(.route-loading),
+.app-main:has(> .page-view-container > .ui-empty-state--loading),
+.app-main:has(> .page-view-container .dc-wrap > .ui-empty-state--loading) {
+  box-shadow: inset 0 0 110px rgba(43, 31, 21, 0.14);
+}
+.dark-mode .app-main:has(.route-loading),
+.dark-mode .app-main:has(> .page-view-container > .ui-empty-state--loading),
+.dark-mode .app-main:has(> .page-view-container .dc-wrap > .ui-empty-state--loading),
+.dark-theme .app-main:has(.route-loading),
+.dark-theme .app-main:has(> .page-view-container > .ui-empty-state--loading),
+.dark-theme .app-main:has(> .page-view-container .dc-wrap > .ui-empty-state--loading) {
+  box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.38);
+}
+
+.app-main :deep(.page-view-container:has(> .ui-empty-state--loading) > :not(.ui-empty-state--loading)) {
+  opacity: 0;
+  pointer-events: none;
+}
+.app-main :deep(.page-view-container > .ui-empty-state--loading),
+.app-main :deep(.page-view-container .dc-wrap > .ui-empty-state--loading) {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  z-index: 5;
+}
+
+.app-container:not(.is-gacha-stage):not(.is-boot-loading) .app-main > :deep(.page-view-container:not(:has(> .ui-empty-state--loading, .dc-wrap > .ui-empty-state--loading))),
 .app-container:not(.is-gacha-stage):not(.is-boot-loading) .app-main > :deep(.home-view) {
   animation: routeViewEnter var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
@@ -2244,6 +2324,52 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   flex-direction: column;
   gap: 5px;
 }
+.recent-skeleton-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.recent-skeleton-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 5px;
+  background: rgba(247, 240, 227, 0.56);
+  border: 1px solid rgba(143, 115, 81, 0.25);
+  border-left: 3.5px solid rgba(168, 132, 82, 0.45);
+}
+.dark-mode .recent-skeleton-item {
+  background: rgba(43, 31, 21, 0.5);
+  border-color: rgba(143, 115, 81, 0.35);
+  border-left-color: rgba(212, 163, 89, 0.45);
+}
+.recent-skeleton-avatar {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.recent-skeleton-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.recent-skeleton-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.recent-skeleton-nick { width: 46%; height: 11px; }
+.recent-skeleton-time { width: 26%; height: 10px; }
+.recent-skeleton-body { width: 94%; height: 11px; }
+.recent-skeleton-body.is-short { width: 68%; }
 .recent-item {
   min-width: 0;
 }

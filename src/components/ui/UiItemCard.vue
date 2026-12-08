@@ -1,12 +1,13 @@
 <template>
   <div
     class="ui-item-card"
+    :class="qualityFrame >= 4 ? `ui-item-card--q${qualityFrame}` : ''"
     :title="name"
     @click="emit('click')"
   >
     <div
       class="ui-item-card__slot"
-      :style="{ backgroundImage: `url('${getImageUrl(`/ItemBagPanel/item_f_${getQualityFrame(quality)}.webp`)}')` }"
+      :style="{ backgroundImage: `url('${getImageUrl(`/ItemBagPanel/item_f_${qualityFrame}.webp`)}')` }"
     >
       <img
         v-if="img && isImgReady"
@@ -35,7 +36,7 @@
  * UiItemCard —— 图鉴网格卡片
  * 使用游戏原生 ItemBagPanel 背景框（item_f_1 ~ item_f_6.png）
  */
-import { ref, watch, inject } from 'vue'
+import { computed, ref, watch, inject } from 'vue'
 import { getImageUrl } from '../../utils/env'
 
 const props = defineProps({
@@ -109,6 +110,8 @@ const getQualityFrame = (q) => {
   if (num > 6) return 6
   return Math.floor(num)
 }
+
+const qualityFrame = computed(() => getQualityFrame(props.quality))
 </script>
 
 <style scoped>
@@ -133,6 +136,24 @@ const getQualityFrame = (q) => {
 .ui-item-card:hover {
   transform: translateY(-3px);
   filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+}
+.ui-item-card--q4:hover {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.42)) drop-shadow(0 0 7px rgba(196, 86, 206, 0.34));
+}
+.ui-item-card--q5:hover {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.42)) drop-shadow(0 0 7px rgba(226, 152, 46, 0.38));
+}
+.ui-item-card--q6:hover {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.42)) drop-shadow(0 0 8px rgba(224, 52, 92, 0.4));
+}
+.dark-mode .ui-item-card--q4:hover {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 8px rgba(232, 118, 240, 0.36));
+}
+.dark-mode .ui-item-card--q5:hover {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 8px rgba(255, 190, 94, 0.4));
+}
+.dark-mode .ui-item-card--q6:hover {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 9px rgba(255, 90, 128, 0.44));
 }
 
 .ui-item-card:active {
