@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-06 ｜ **最近代码提交**：`c29b1b6e`（本次提交前） ｜ **分支**：`main`
+**核对时间**：2026-12-08 ｜ **最近代码提交**：`907c5b6a` ｜ **分支**：`main`
 
 ---
 
@@ -18,12 +18,19 @@
 | 线上域名 | `https://syzgwiki.top`（**已上线 2026-10-21**；经 EdgeOne → Cloudflare 双层，详见 [DOMAIN_MIGRATION](DOMAIN_MIGRATION.md) §九） |
 | 仓库 | `Drloudx/syzg`（`main`） |
 | 部署 | Cloudflare Pages 项目 `syzg`，推送即上线 |
-| 后端 | `functions/api/[[path]].js`（单文件）+ D1 `myrzg-comments` |
+| 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `myrzg-comments` |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
-| 单测 | `npm run test:unit` 579 项全绿；`vite build` 通过 |
-| 最近重点修复 | 移动端单行顶栏与 4 键底栏（含老用户方案 A 迁移）、路由拆分（`/damage` + `/monster-team`、`/pvp` + `/hidden`）、重型列表虚拟化、全局搜索支持全站页面与别名、讨论区聊天流与个人中心定位 |
-| 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-11-09)；蜘蛛头冠幼体数量异常等反馈已提交 |
+| 单测 | `npm run test:unit` 582 项全绿；`vite build` 通过 |
+| 最近重点修复 | 全站星盘 Loading / 首页骨架屏与 UI 组件 WAI-ARIA 键盘导航；`/damage` 全角色战斗星阶接入（78→115）、装备词条/魔物特性卡片交互统一与顶部吸顶结果栏 |
+| 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-12-08-核对)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
+
+### 本次推送（2026-12-08）
+
+- **全站加载态、首页骨架屏、UI 无障碍及伤害计算器升级（详情见 [2026-12-08 开发汇总](../history/dev-logs/2026-12/2026-12-08.md)）**：
+  - [UiEmptyState.vue](../../src/components/ui/UiEmptyState.vue)、[HomeView.vue](../../src/views/HomeView.vue)、[App.vue](../../src/App.vue)、[router/index.js](../../src/router/index.js)、[theme.css](../../src/assets/theme.css) 与 [UiItemCard.vue](../../src/components/ui/UiItemCard.vue) 落地星盘整屏 Loading、`compact` 紧凑加载态、羊皮纸骨架屏、顶栏路由进度条与四角暗铜铆钉；
+  - 新增 [useTablist.js](../../src/composables/useTablist.js) 并统一 [UiTabs.vue](../../src/components/ui/UiTabs.vue)、[UiSegmentedTabs.vue](../../src/components/ui/UiSegmentedTabs.vue)、[UiAccordion.vue](../../src/components/ui/UiAccordion.vue)、[UiFilterPill.vue](../../src/components/ui/UiFilterPill.vue) 与 [UiSegmentedToggle.vue](../../src/components/ui/UiSegmentedToggle.vue) 的 WAI-ARIA 状态与键盘导航（[ui-a11y.spec.js](../../tests/ui/ui-a11y.spec.js) 8/8 通过）；
+  - [heroStarsDamage.js](../../src/utils/heroStarsDamage.js)、[damageDoTAndSummons.js](../../src/utils/damageDoTAndSummons.js)、[damageDps.js](../../src/utils/damageDps.js) 与 [damageEffects.js](../../src/utils/damageEffects.js) 补齐全部战斗向星阶（78→115）、装备词条分段选择与「溃敌」单目标机制，[DamageView.vue](../../src/views/DamageView.vue) + [DamageCalculatorPanel.vue](../../src/components/sims/DamageCalculatorPanel.vue) 落地顶部吸顶紧凑结果栏与魔物特性描述展示（`npm run test:unit` 582/582、`damage-calculator.spec.js` + `damage-equip-effects.spec.js` 4/4、`sticky-clip.spec.js -g /damage` 2/2 全部通过）。
 
 ### 本次推送（2026-12-06）
 
