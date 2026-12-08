@@ -264,163 +264,203 @@
         </div>
       </div>
 
-      <!-- 2. 实时计算结果与八步拆解（置顶紧随技能选择，改面板时同屏可见跳字） -->
-      <div class="dc-panel paper-panel dc-result-card">
-        <div class="dc-card-head">
-          <div class="dc-effects-head-title">
-            <h4 class="dc-card-title">结算伤害结果</h4>
-            <span v-if="!hasDamageSegments && primarySummon" class="dc-crit-summary">
-              召唤物暴击率：<strong>{{ Math.round(primarySummon.critChance * 1000) / 10 }}%</strong>
-              · 暴伤 {{ primarySummon.critDam }}%（取召唤物配置）
-            </span>
-            <span v-else class="dc-crit-summary">
-              有效暴击率：<strong>{{ Math.round(calcResult.critChance * 1000) / 10 }}%</strong>
-              <template v-if="!calcResult.allowCrit">（当前技能默认不可暴击）</template>
-            </span>
+      <!-- 2. 顶部吸顶紧凑结果栏（桌面端通过 Teleport 进 UiFilterPanel 吸顶，切换下方属性/套装时实时同屏可见） -->
+      <Teleport :to="stickyHostEl" :disabled="!stickyHostEl">
+        <div
+          v-if="selectedHero"
+          class="dc-result-card dc-result-card--sticky"
+          :class="stickyHostEl ? 'is-teleported' : 'dc-panel paper-panel'"
+        >
+          <div class="dc-card-head dc-sticky-head">
+            <div class="dc-effects-head-title">
+              <h4 class="dc-card-title">{{ selectedHero.name }} · {{ selectedSkill?.name || '结算伤害结果' }}</h4>
+              <span v-if="!hasDamageSegments && primarySummon" class="dc-crit-summary">
+                召唤物暴击率：<strong>{{ Math.round(primarySummon.critChance * 1000) / 10 }}%</strong>
+                · 暴伤 {{ primarySummon.critDam }}%（取召唤物配置）
+              </span>
+              <span v-else class="dc-crit-summary">
+                有效暴击率：<strong>{{ Math.round(calcResult.critChance * 1000) / 10 }}%</strong>
+                <template v-if="!calcResult.allowCrit">（当前技能默认不可暴击）</template>
+              </span>
+              <span v-if="stickyCollapsed" class="dc-sticky-collapsed-nums">
+                <template v-if="hasDamageSegments">
+                  · 期望 <strong>{{ formatNumber(calcResult.expected) }}</strong>
+                </template>
+                · DPS <strong class="dc-metric-val--dps">{{ formatNumber(Math.round(dpsResult.totalDps)) }}/s</strong>
+                <span v-if="dpsCompare" class="dc-delta-badge is-inline" :class="`is-${dpsCompare.direction}`">
+                  {{ formatDeltaText(dpsCompare) }}
+                </span>
+              </span>
+            </div>
+            <div class="dc-target-actions">
+              <button
+                type="button"
+                class="dc-mini-btn"
+                :class="{ 'is-active': Boolean(benchmarkA) }"
+                @click="lockBenchmarkA"
+              >{{ benchmarkA ? '更新基准 A' : '设为对比基准 A' }}</button>
+              <button
+                v-if="benchmarkA"
+                type="button"
+                class="dc-mini-btn"
+                @click="clearBenchmarkA"
+              >取消对比</button>
+              <button
+                type="button"
+                class="dc-mini-btn"
+                :aria-expanded="!stickyCollapsed"
+                @click="stickyCollapsed = !stickyCollapsed"
+              >{{ stickyCollapsed ? '展开指标 ▼' : '收起指标 ▲' }}</button>
+            </div>
           </div>
-          <div class="dc-target-actions">
-            <button
-              type="button"
-              class="dc-mini-btn"
-              :class="{ 'is-active': Boolean(benchmarkA) }"
-              @click="lockBenchmarkA"
-            >{{ benchmarkA ? '更新基准 A' : '设为对比基准 A' }}</button>
-            <button
-              v-if="benchmarkA"
-              type="button"
-              class="dc-mini-btn"
-              @click="clearBenchmarkA"
-            >取消对比</button>
+
+          <div v-if="benchmarkA" class="dc-benchmark-bar">
+            <span>对比基准 A：<strong>{{ benchmarkA.label }}</strong>（单发期望 {{ formatNumber(benchmarkA.expected) }} · 综合 DPS {{ formatNumber(Math.round(benchmarkA.dps)) }}/s）</span>
+          </div>
+
+          <div v-show="!stickyCollapsed" class="dc-result-grid">
+            <template v-if="hasDamageSegments">
+              <div class="dc-metric-box">
+                <div class="dc-metric-label">不暴击伤害</div>
+                <div class="dc-metric-val">{{ formatNumber(calcResult.noCrit.mid) }}</div>
+                <div v-if="calcResult.needFloat" class="dc-metric-range">
+                  区间：{{ formatNumber(calcResult.noCrit.min) }} ~ {{ formatNumber(calcResult.noCrit.max) }}
+                </div>
+                <div v-else class="dc-metric-range">无浮动（F = 1.0）</div>
+              </div>
+
+              <div class="dc-metric-box" :class="{ 'is-muted': calcResult.critChance <= 0 }">
+                <div class="dc-metric-label">暴击伤害</div>
+                <div class="dc-metric-val dc-metric-val--crit">
+                  {{ calcResult.allowCrit || effectiveRealCrit ? formatNumber(calcResult.crit.mid) : '—' }}
+                </div>
+                <div v-if="(calcResult.allowCrit || effectiveRealCrit) && calcResult.needFloat" class="dc-metric-range">
+                  区间：{{ formatNumber(calcResult.crit.min) }} ~ {{ formatNumber(calcResult.crit.max) }}
+                </div>
+                <div v-else class="dc-metric-range">
+                  {{ calcResult.allowCrit || effectiveRealCrit ? `暴伤倍率 ×${((atk.critDam + activeEffects.critDam + starEffects.critDam) / 100).toFixed(2)}` : '未启用暴击' }}
+                </div>
+              </div>
+
+              <div class="dc-metric-box dc-metric-box--accent">
+                <div class="dc-metric-label">综合期望伤害</div>
+                <div class="dc-metric-val dc-metric-val--exp">{{ formatNumber(calcResult.expected) }}</div>
+                <div class="dc-metric-range">
+                  按净暴击率 {{ Math.round(calcResult.critChance * 1000) / 10 }}% 加权
+                </div>
+                <div v-if="expectedCompare" class="dc-delta-badge" :class="`is-${expectedCompare.direction}`">
+                  较 A：{{ formatDeltaText(expectedCompare) }}
+                </div>
+              </div>
+            </template>
+            <template v-else-if="activeSummons.length">
+              <template v-if="activeSummons.length === 1 && primarySummon">
+                <div class="dc-metric-box">
+                  <div class="dc-metric-label">
+                    召唤单次普攻 · {{ primarySummon.name }}{{ primarySummon.count > 1 ? ` ×${primarySummon.count}` : '' }}
+                  </div>
+                  <div class="dc-metric-val">{{ formatNumber(primarySummon.singleExpected) }}</div>
+                  <div class="dc-metric-range">
+                    不暴 {{ formatNumber(primarySummon.singleNoCrit) }} / 暴击 {{ formatNumber(primarySummon.singleCrit) }}
+                  </div>
+                </div>
+
+                <div class="dc-metric-box">
+                  <div class="dc-metric-label">
+                    {{ primarySummon.durtime > 0 ? `单轮 ${primarySummon.durtime}s 总期望` : '常驻属性与加成' }}
+                  </div>
+                  <div class="dc-metric-val dc-metric-val--crit">
+                    <template v-if="primarySummon.durtime > 0">{{ formatNumber(Math.round(primarySummon.singleCastExpected)) }}</template>
+                    <template v-else>{{ formatNumber(Math.round(primarySummon.steadyDps)) }}<small>/s</small></template>
+                  </div>
+                  <div class="dc-metric-range">
+                    继承攻 {{ Math.round(primarySummon.atkPct * 100) }}% · 自身攻速 {{ primarySummon.atkSpeed }}/s（不继承人物面板攻速）
+                    <template v-if="primarySummon.summonPhyAtkPct > 0"> · 物攻 +{{ Math.round(primarySummon.summonPhyAtkPct * 100) }}%</template>
+                    <template v-if="primarySummon.summonUnitAtkDamAdd > 0"> · 召唤增伤 +{{ Math.round(primarySummon.summonUnitAtkDamAdd * 100) }}%</template>
+                    <template v-if="primarySummon.expiryBlastPerUnit > 0"> · 自爆 {{ formatNumber(Math.round(primarySummon.expiryBlastPerUnit)) }}/只</template>
+                  </div>
+                </div>
+
+                <div class="dc-metric-box dc-metric-box--accent">
+                  <div class="dc-metric-label">召唤物折算秒伤</div>
+                  <div class="dc-metric-val dc-metric-val--exp">{{ formatNumber(Math.round(primarySummon.steadyDps)) }}<small>/s</small></div>
+                  <div class="dc-metric-range">
+                    {{ primarySummon.durtime > 0 ? `覆盖率 ${Math.round(primarySummon.uptimeRatio * 100)}%` : '常驻出战' }} · 吃圣骑士/星阶召唤加成
+                  </div>
+                </div>
+              </template>
+              <template v-else>
+                <div class="dc-metric-box dc-metric-box--span2">
+                  <div class="dc-metric-label">召唤物明细（{{ activeSummons.length }} 种单位 · 不继承人物面板攻速）</div>
+                  <div class="dc-summon-top-list">
+                    <div v-for="sum in activeSummons" :key="sum.id" class="dc-summon-top-row">
+                      <div class="dc-summon-top-name">
+                        <strong>{{ sum.name }}{{ sum.count > 1 ? ` ×${sum.count}` : '' }}</strong>
+                        <span class="dc-summon-top-meta">攻{{ Math.round(sum.atkPct * 100) }}% · 速{{ sum.atkSpeed }}/s</span>
+                      </div>
+                      <div class="dc-summon-top-vals">
+                        <span>单发 <strong>{{ formatNumber(sum.singleExpected) }}</strong> <small>({{ formatNumber(sum.singleNoCrit) }}/{{ formatNumber(sum.singleCrit) }})</small></span>
+                        <strong class="dc-summon-top-dps">{{ formatNumber(Math.round(sum.steadyDps)) }}/s</strong>
+                      </div>
+                    </div>
+                  </div>
+                  <div v-if="totalSummonUnitDamAdd > 0" class="dc-metric-range">
+                    召唤物全伤加成 +{{ Math.round(totalSummonUnitDamAdd * 100) }}%
+                  </div>
+                </div>
+
+                <div class="dc-metric-box dc-metric-box--accent">
+                  <div class="dc-metric-label">召唤物合计折算秒伤</div>
+                  <div class="dc-metric-val dc-metric-val--exp">{{ formatNumber(Math.round(totalSummonSteadyDps)) }}<small>/s</small></div>
+                  <div class="dc-metric-range">
+                    共 {{ totalSummonUnitCount }} 个召唤单位 · 吃圣骑士/星阶召唤加成
+                  </div>
+                </div>
+              </template>
+            </template>
+            <div v-else class="dc-metric-box dc-metric-box--span3">
+              <UiEmptyState
+                :text="selectedSkill?.isTalent
+                  ? '该角色被动属于机制/增益/触发型被动（无直接一段式命中倍率），可参考上方说明并填入左侧面板参数参与结算。'
+                  : '该技能为治疗/增益等非直接伤害技能，暂无直伤段数值。'"
+              />
+            </div>
+
+            <div class="dc-metric-box dc-metric-box--dps">
+              <div class="dc-metric-label">综合循环 DPS</div>
+              <div class="dc-metric-val dc-metric-val--dps">{{ formatNumber(Math.round(dpsResult.totalDps)) }}<small>/s</small></div>
+              <div class="dc-metric-range">
+                {{ dpsResult.mode === 'auto' ? `${dpsResult.durationSec}s 自动循环` : `${dpsResult.durationSec}s 爆发轴` }}
+                · 总伤 {{ formatNumber(Math.round(dpsResult.totalDamage)) }}
+              </div>
+              <div v-if="dpsCompare" class="dc-delta-badge" :class="`is-${dpsCompare.direction}`">
+                较 A：{{ formatDeltaText(dpsCompare) }}
+              </div>
+            </div>
           </div>
         </div>
+      </Teleport>
 
-        <div v-if="benchmarkA" class="dc-benchmark-bar">
-          <span>对比基准 A：<strong>{{ benchmarkA.label }}</strong>（单发期望 {{ formatNumber(benchmarkA.expected) }} · 综合 DPS {{ formatNumber(Math.round(benchmarkA.dps)) }}/s）</span>
+      <!-- 2b. 详细伤害构成、持续伤害与八步公式拆解（留在滚动区，避免撑高顶部吸顶区） -->
+      <div
+        v-if="(selectedSkill?.form === 'normalAtk' && activeNextNormalEffects.length)
+          || activeEquipExtraHits.length
+          || activeDotSummary?.hasDot
+          || (hasDamageSegments && activeSummons.length)
+          || calcResult.segments.length > 1
+          || firstSegmentSteps"
+        class="dc-panel paper-panel dc-breakdown-card"
+      >
+        <div class="dc-card-head">
+          <h4 class="dc-card-title">伤害构成详情与公式拆解</h4>
         </div>
 
         <div v-if="selectedSkill?.form === 'normalAtk' && activeNextNormalEffects.length" class="dc-next-normal-note">
           ⓘ 单发结果展示触发【{{ activeNextNormalEffects.map((x) => x.label).join(' + ') }}】后的强化普攻；下方 DPS 已按循环技能/冷却次数自动折算强化刀数
         </div>
 
-        <div class="dc-result-grid">
-          <template v-if="hasDamageSegments">
-            <div class="dc-metric-box">
-              <div class="dc-metric-label">不暴击伤害</div>
-              <div class="dc-metric-val">{{ formatNumber(calcResult.noCrit.mid) }}</div>
-              <div v-if="calcResult.needFloat" class="dc-metric-range">
-                区间：{{ formatNumber(calcResult.noCrit.min) }} ~ {{ formatNumber(calcResult.noCrit.max) }}
-              </div>
-              <div v-else class="dc-metric-range">无浮动（F = 1.0）</div>
-            </div>
-
-            <div class="dc-metric-box" :class="{ 'is-muted': calcResult.critChance <= 0 }">
-              <div class="dc-metric-label">暴击伤害</div>
-              <div class="dc-metric-val dc-metric-val--crit">
-                {{ calcResult.allowCrit || effectiveRealCrit ? formatNumber(calcResult.crit.mid) : '—' }}
-              </div>
-              <div v-if="(calcResult.allowCrit || effectiveRealCrit) && calcResult.needFloat" class="dc-metric-range">
-                区间：{{ formatNumber(calcResult.crit.min) }} ~ {{ formatNumber(calcResult.crit.max) }}
-              </div>
-              <div v-else class="dc-metric-range">
-                {{ calcResult.allowCrit || effectiveRealCrit ? `暴伤倍率 ×${((atk.critDam + activeEffects.critDam + starEffects.critDam) / 100).toFixed(2)}` : '未启用暴击' }}
-              </div>
-            </div>
-
-            <div class="dc-metric-box dc-metric-box--accent">
-              <div class="dc-metric-label">综合期望伤害</div>
-              <div class="dc-metric-val dc-metric-val--exp">{{ formatNumber(calcResult.expected) }}</div>
-              <div class="dc-metric-range">
-                按净暴击率 {{ Math.round(calcResult.critChance * 1000) / 10 }}% 加权
-              </div>
-              <div v-if="expectedCompare" class="dc-delta-badge" :class="`is-${expectedCompare.direction}`">
-                较 A：{{ formatDeltaText(expectedCompare) }}
-              </div>
-            </div>
-          </template>
-          <template v-else-if="activeSummons.length">
-            <template v-if="activeSummons.length === 1 && primarySummon">
-              <div class="dc-metric-box">
-                <div class="dc-metric-label">
-                  召唤单次普攻 · {{ primarySummon.name }}{{ primarySummon.count > 1 ? ` ×${primarySummon.count}` : '' }}
-                </div>
-                <div class="dc-metric-val">{{ formatNumber(primarySummon.singleExpected) }}</div>
-                <div class="dc-metric-range">
-                  不暴 {{ formatNumber(primarySummon.singleNoCrit) }} / 暴击 {{ formatNumber(primarySummon.singleCrit) }}
-                </div>
-              </div>
-
-              <div class="dc-metric-box">
-                <div class="dc-metric-label">
-                  {{ primarySummon.durtime > 0 ? `单轮 ${primarySummon.durtime}s 总期望` : '常驻属性与加成' }}
-                </div>
-                <div class="dc-metric-val dc-metric-val--crit">
-                  <template v-if="primarySummon.durtime > 0">{{ formatNumber(Math.round(primarySummon.singleCastExpected)) }}</template>
-                  <template v-else>{{ formatNumber(Math.round(primarySummon.steadyDps)) }}<small>/s</small></template>
-                </div>
-                <div class="dc-metric-range">
-                  继承攻 {{ Math.round(primarySummon.atkPct * 100) }}% · 自身攻速 {{ primarySummon.atkSpeed }}/s（不继承人物面板攻速）
-                  <template v-if="primarySummon.summonPhyAtkPct > 0"> · 物攻 +{{ Math.round(primarySummon.summonPhyAtkPct * 100) }}%</template>
-                  <template v-if="primarySummon.summonUnitAtkDamAdd > 0"> · 召唤增伤 +{{ Math.round(primarySummon.summonUnitAtkDamAdd * 100) }}%</template>
-                  <template v-if="primarySummon.expiryBlastPerUnit > 0"> · 自爆 {{ formatNumber(Math.round(primarySummon.expiryBlastPerUnit)) }}/只</template>
-                </div>
-              </div>
-
-              <div class="dc-metric-box dc-metric-box--accent">
-                <div class="dc-metric-label">召唤物折算秒伤</div>
-                <div class="dc-metric-val dc-metric-val--exp">{{ formatNumber(Math.round(primarySummon.steadyDps)) }}<small>/s</small></div>
-                <div class="dc-metric-range">
-                  {{ primarySummon.durtime > 0 ? `覆盖率 ${Math.round(primarySummon.uptimeRatio * 100)}%` : '常驻出战' }} · 吃圣骑士/星阶召唤加成
-                </div>
-              </div>
-            </template>
-            <template v-else>
-              <div class="dc-metric-box dc-metric-box--span2">
-                <div class="dc-metric-label">召唤物明细（{{ activeSummons.length }} 种单位 · 不继承人物面板攻速）</div>
-                <div class="dc-summon-top-list">
-                  <div v-for="sum in activeSummons" :key="sum.id" class="dc-summon-top-row">
-                    <div class="dc-summon-top-name">
-                      <strong>{{ sum.name }}{{ sum.count > 1 ? ` ×${sum.count}` : '' }}</strong>
-                      <span class="dc-summon-top-meta">攻{{ Math.round(sum.atkPct * 100) }}% · 速{{ sum.atkSpeed }}/s</span>
-                    </div>
-                    <div class="dc-summon-top-vals">
-                      <span>单发 <strong>{{ formatNumber(sum.singleExpected) }}</strong> <small>({{ formatNumber(sum.singleNoCrit) }}/{{ formatNumber(sum.singleCrit) }})</small></span>
-                      <strong class="dc-summon-top-dps">{{ formatNumber(Math.round(sum.steadyDps)) }}/s</strong>
-                    </div>
-                  </div>
-                </div>
-                <div v-if="totalSummonUnitDamAdd > 0" class="dc-metric-range">
-                  召唤物全伤加成 +{{ Math.round(totalSummonUnitDamAdd * 100) }}%
-                </div>
-              </div>
-
-              <div class="dc-metric-box dc-metric-box--accent">
-                <div class="dc-metric-label">召唤物合计折算秒伤</div>
-                <div class="dc-metric-val dc-metric-val--exp">{{ formatNumber(Math.round(totalSummonSteadyDps)) }}<small>/s</small></div>
-                <div class="dc-metric-range">
-                  共 {{ totalSummonUnitCount }} 个召唤单位 · 吃圣骑士/星阶召唤加成
-                </div>
-              </div>
-            </template>
-          </template>
-          <div v-else class="dc-metric-box dc-metric-box--span3">
-            <UiEmptyState
-              :text="selectedSkill?.isTalent
-                ? '该角色被动属于机制/增益/触发型被动（无直接一段式命中倍率），可参考上方说明并填入左侧面板参数参与结算。'
-                : '该技能为治疗/增益等非直接伤害技能，暂无直伤段数值。'"
-            />
-          </div>
-
-          <div class="dc-metric-box dc-metric-box--dps">
-            <div class="dc-metric-label">综合循环 DPS</div>
-            <div class="dc-metric-val dc-metric-val--dps">{{ formatNumber(Math.round(dpsResult.totalDps)) }}<small>/s</small></div>
-            <div class="dc-metric-range">
-              {{ dpsResult.mode === 'auto' ? `${dpsResult.durationSec}s 自动循环` : `${dpsResult.durationSec}s 爆发轴` }}
-              · 总伤 {{ formatNumber(Math.round(dpsResult.totalDamage)) }}
-            </div>
-            <div v-if="dpsCompare" class="dc-delta-badge" :class="`is-${dpsCompare.direction}`">
-              较 A：{{ formatDeltaText(dpsCompare) }}
-            </div>
-          </div>
+        <div v-if="activeEquipExtraHits.length" class="dc-next-normal-note">
+          ⓘ 附带装备触发段：{{ activeEquipExtraHits.map((x) => `${x.name}（${x.note}）`).join('；') }}
         </div>
 
         <!-- 持续伤害 DoT 完整跳数汇总 -->
@@ -439,7 +479,7 @@
 
         <!-- 召唤物独立输出结算（仅兼具直伤+召唤的混合技能在下方补充列出；纯召唤技能已置顶） -->
         <div v-if="hasDamageSegments && activeSummons.length" class="dc-summons-wrap">
-          <div class="dc-sub-title">召唤物独立输出（按源码继承攻防生命，暴击/攻速取召唤物配置，吃圣骑士/对应星阶召唤加成）</div>
+          <div class="dc-sub-title">召唤物独立输出（按继承攻防生命，暴击/攻速取召唤物配置，吃圣骑士/对应星阶召唤加成）</div>
           <div class="dc-summons-grid">
             <div v-for="sum in activeSummons" :key="sum.id" class="dc-summon-item">
               <div class="dc-summon-head">
@@ -1039,17 +1079,23 @@
                     @click.stop="jumpHpToCondition(getItemHpCheck(s).condition)"
                   >切至 {{ getItemHpCheck(s).condition.suggestedHp }}% HP</button>
                 </div>
-                <label v-if="effectState.suitIds.includes(s.id) && s.maxStacks > 1" class="dc-chip-stack">
-                  <span>×</span>
-                  <input
-                    v-model.number="effectState.suitStacks[s.id]"
-                    type="number"
-                    min="1"
-                    :max="s.maxStacks"
-                    class="dc-chip-stack-input"
-                  />
-                  <span>层</span>
-                </label>
+                <div
+                  v-if="effectState.suitIds.includes(s.id) && s.maxStacks > 1"
+                  class="dc-hp-unmet-row dc-chip-tier-row"
+                  role="group"
+                  aria-label="叠加层数"
+                >
+                  <span class="dc-chip-tier-label">当前层数：</span>
+                  <button
+                    v-for="n in s.maxStacks"
+                    :key="n"
+                    type="button"
+                    class="dc-hp-preset-btn"
+                    :class="{ 'is-active': (effectState.suitStacks[s.id] || s.defaultStacks || s.maxStacks) === n }"
+                    :aria-pressed="(effectState.suitStacks[s.id] || s.defaultStacks || s.maxStacks) === n"
+                    @click.stop="effectState.suitStacks[s.id] = n"
+                  >{{ n }}层{{ n === s.maxStacks ? '(满)' : '' }}</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1072,12 +1118,29 @@
                 <button
                   type="button"
                   class="dc-effect-chip-btn"
-                  :title="`${eq.des}${!getItemHpCheck(eq).ok ? `（${getItemHpCheck(eq).reason}）` : (!isItemApplicable(eq) ? '（当前技能形态/元素不满足触发条件）' : '')}`"
+                  :title="`${eq.des}${eq.note ? `（${eq.note}）` : ''}${!getItemHpCheck(eq).ok ? `（${getItemHpCheck(eq).reason}）` : (!isItemApplicable(eq) ? '（当前技能形态/元素不满足触发条件）' : '')}`"
                   @click="toggleEffectId('equipIds', eq.id, eq)"
                 >
                   <span class="dc-effect-chip-name">{{ eq.name }}</span>
                   <span class="dc-effect-chip-val">{{ eq.effectLabel }}</span>
                 </button>
+                <div
+                  v-if="effectState.equipIds.includes(eq.id) && eq.levels?.length"
+                  class="dc-hp-unmet-row dc-chip-tier-row"
+                  role="group"
+                  aria-label="装备阶数"
+                >
+                  <span class="dc-chip-tier-label">当前阶数：</span>
+                  <button
+                    v-for="lv in eq.levels"
+                    :key="lv.level"
+                    type="button"
+                    class="dc-hp-preset-btn"
+                    :class="{ 'is-active': (effectState.equipStacks[eq.id] || eq.defaultLevel) === lv.level }"
+                    :aria-pressed="(effectState.equipStacks[eq.id] || eq.defaultLevel) === lv.level"
+                    @click.stop="effectState.equipStacks[eq.id] = lv.level"
+                  >{{ lv.label }}</button>
+                </div>
                 <div
                   v-if="effectState.equipIds.includes(eq.id) && !getItemHpCheck(eq).ok"
                   class="dc-hp-unmet-row"
@@ -1089,17 +1152,23 @@
                     @click.stop="jumpHpToCondition(getItemHpCheck(eq).condition)"
                   >切至 {{ getItemHpCheck(eq).condition.suggestedHp }}% HP</button>
                 </div>
-                <label v-if="effectState.equipIds.includes(eq.id) && eq.maxStacks > 1" class="dc-chip-stack">
-                  <span>×</span>
-                  <input
-                    v-model.number="effectState.equipStacks[eq.id]"
-                    type="number"
-                    min="1"
-                    :max="eq.maxStacks"
-                    class="dc-chip-stack-input"
-                  />
-                  <span>层</span>
-                </label>
+                <div
+                  v-if="effectState.equipIds.includes(eq.id) && eq.maxStacks > 1 && !eq.levels?.length"
+                  class="dc-hp-unmet-row dc-chip-tier-row"
+                  role="group"
+                  aria-label="叠加层数"
+                >
+                  <span class="dc-chip-tier-label">当前层数：</span>
+                  <button
+                    v-for="n in eq.maxStacks"
+                    :key="n"
+                    type="button"
+                    class="dc-hp-preset-btn"
+                    :class="{ 'is-active': (effectState.equipStacks[eq.id] || eq.defaultStacks || eq.maxStacks) === n }"
+                    :aria-pressed="(effectState.equipStacks[eq.id] || eq.defaultStacks || eq.maxStacks) === n"
+                    @click.stop="effectState.equipStacks[eq.id] = n"
+                  >{{ n }}层{{ n === eq.maxStacks ? '(满)' : '' }}</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1243,6 +1312,9 @@
               <span v-if="dpsResult.summonDps > 0" class="dc-legend-item is-summon">
                 <i />召唤物 {{ ((dpsResult.summonDps / dpsResult.totalDps) * 100).toFixed(1) }}%（{{ formatNumber(Math.round(dpsResult.summonDps)) }}/s）
               </span>
+              <span v-if="dpsResult.equipDps > 0" class="dc-legend-item is-equip">
+                <i />装备特技 {{ ((dpsResult.equipDps / dpsResult.totalDps) * 100).toFixed(1) }}%（{{ formatNumber(Math.round(dpsResult.equipDps)) }}/s）
+              </span>
             </div>
           </div>
 
@@ -1267,9 +1339,10 @@
                   :class="{
                     'is-talent': entry.category === 'talent',
                     'is-summon': entry.category === 'summon',
+                    'is-equip': entry.category === 'equip',
                   }"
                 >
-                  {{ entry.category === 'normal' ? '普攻' : (entry.category === 'talent' ? '被动' : (entry.category === 'summon' ? '召唤物' : `Lv.${entry.level}`)) }}
+                  {{ entry.category === 'normal' ? '普攻' : (entry.category === 'talent' ? '被动' : (entry.category === 'summon' ? '召唤物' : (entry.category === 'equip' ? '装备特技' : `Lv.${entry.level}`))) }}
                 </span>
                 <span v-if="entry.hasDot" class="dc-skill-badge is-dot">含DoT {{ entry.dotTicks }}跳</span>
                 <span
@@ -1299,7 +1372,7 @@
                     @input="setAbilityInterval(entry.id, $event.target.value, entry.minIntervalSec || 0.5)"
                   />
                 </label>
-                <span v-else-if="entry.category === 'talent' && entry.triggerRuleLabel">
+                <span v-else-if="(entry.category === 'talent' || entry.category === 'equip') && entry.triggerRuleLabel">
                   {{ entry.triggerRuleLabel }}<template v-if="rotationConfig.mode === 'auto' && entry.intervalSec > 0">（约 {{ entry.intervalSec.toFixed(1) }}s/次）</template>
                 </span>
                 <span v-else-if="entry.category === 'talent'">CD {{ entry.intervalSec.toFixed(1) }}s</span>
@@ -1519,12 +1592,12 @@
           <UiFilterPill v-for="el in ELEMENTS" :key="el" :active="petElemFilter === el" @click="petElemFilter = el">{{ el }}</UiFilterPill>
         </UiFilterRow>
       </UiFilterPanel>
-      <div v-if="filteredPets.length" class="dc-mon-picker-grid">
+      <div v-if="filteredPets.length" class="dc-mon-picker-grid dc-mon-picker-grid--pets">
         <button
           v-for="p in filteredPets"
           :key="p.id"
           type="button"
-          class="dc-mon-pick-card"
+          class="dc-mon-pick-card dc-mon-pick-card--pet"
           :class="{ 'is-picked': effectState.petId === p.id }"
           :title="`${p.name} · ${p.traitName}｜${p.levels[p.levels.length - 1]?.des || ''}`"
           @click="pickPet(p)"
@@ -1542,6 +1615,9 @@
             <span class="dc-mon-pick-name">{{ p.name }}</span>
             <span class="dc-mon-pick-def">{{ p.traitName }}</span>
           </div>
+          <p v-if="p.levels[p.levels.length - 1]?.des" class="dc-pet-pick-desc">
+            {{ p.levels[p.levels.length - 1].des }}
+          </p>
         </button>
       </div>
       <UiEmptyState v-else text="没有匹配的魔物特性" />
@@ -1552,7 +1628,7 @@
 </template>
 
 <script setup>
-import { ref, shallowRef, reactive, computed, onMounted, watch } from 'vue'
+import { ref, shallowRef, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { getImageUrl } from '../../utils/env'
 import { fetchWithFallback } from '../../utils/request'
@@ -1572,6 +1648,7 @@ import {
   compareAgainstBaseline,
   decodeSharePayload,
   encodeCompactShareCode,
+  evaluateAbilityExtraEquipHits,
   evaluateHeroAbility,
 } from '../../utils/damageDps'
 import { ELEMENTS, JOBS } from '../../utils/simsData'
@@ -2087,7 +2164,9 @@ function toggleEffectId(listKey, id, item) {
   }
   arr.push(id)
   const stacksKey = listKey === 'suitIds' ? 'suitStacks' : 'equipStacks'
-  if (item?.maxStacks > 1 && !effectState[stacksKey][id]) {
+  if (item?.levels?.length && !effectState[stacksKey][id]) {
+    effectState[stacksKey][id] = item.defaultLevel || item.levels[item.levels.length - 1]?.level || 1
+  } else if (item?.maxStacks > 1 && !effectState[stacksKey][id]) {
     effectState[stacksKey][id] = item.defaultStacks || item.maxStacks
   }
 }
@@ -2125,6 +2204,17 @@ const evaluatedActive = computed(() => evaluateHeroAbility({
 
 const effectiveSkill = computed(() => evaluatedActive.value.skill || selectedSkill.value)
 const calcResult = computed(() => evaluatedActive.value.result)
+const activeEquipExtraHits = computed(() => evaluateAbilityExtraEquipHits({
+  hero: selectedHero.value,
+  skill: selectedSkill.value,
+  levelIndex: selectedSkillLevelIndex.value,
+  atk,
+  tgt,
+  effectsCatalog: effectsCatalog.value,
+  effectState,
+  starSelection,
+  evaluatedActive: evaluatedActive.value,
+}))
 const activeDotSummary = computed(() => evaluatedActive.value.dotSummary || null)
 const activeSummons = computed(() => evaluatedActive.value.summonResults || [])
 const primarySummon = computed(() => activeSummons.value[0] || null)
@@ -2157,6 +2247,7 @@ const effectSummaryChips = computed(() => {
   if (s.extraDots?.length) chips.push(`星阶附加 ${s.extraDots.length} 项持续伤害`)
   if (phyAtkPct) chips.push(`战斗物攻 +${pct(phyAtkPct)}`)
   if (magicAtkPct) chips.push(`战斗魔攻 +${pct(magicAtkPct)}`)
+  if (e.atkSpeedPct) chips.push(`战斗攻速 +${Math.round(e.atkSpeedPct * 10) / 10}%`)
   if (critAdd) chips.push(`暴击率 +${Math.round(critAdd * 10) / 10}%`)
   if (critDamAdd) chips.push(`暴击伤害 +${Math.round(critDamAdd * 10) / 10}%`)
   if (e.realCrit || s.realCrit || s.firstHitRealCrit) chips.push(s.firstHitRealCrit && !e.realCrit && !s.realCrit ? '首段必暴(realCrit)' : '必暴(realCrit)')
@@ -2596,7 +2687,35 @@ async function loadData() {
   }
 }
 
-onMounted(loadData)
+const stickyHostEl = ref(null)
+const stickyCollapsed = ref(false)
+
+function syncStickyClip() {
+  if (typeof window === 'undefined') return
+  nextTick(() => {
+    window.dispatchEvent(new CustomEvent('syzg:sticky-clip-sync'))
+  })
+}
+
+watch(
+  [
+    stickyCollapsed,
+    () => Boolean(benchmarkA.value),
+    () => activeSummons.value.length,
+    () => selectedHero.value?.id,
+    () => loading.value,
+  ],
+  syncStickyClip,
+)
+
+onMounted(async () => {
+  stickyHostEl.value = document.getElementById('damageStickyHost')
+  await loadData()
+  if (!stickyHostEl.value) {
+    stickyHostEl.value = document.getElementById('damageStickyHost')
+  }
+  syncStickyClip()
+})
 </script>
 
 <style scoped>
@@ -2966,6 +3085,44 @@ onMounted(loadData)
   line-height: 1.45;
 }
 
+.dc-result-card--sticky {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dc-result-card--sticky.is-teleported {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.dc-result-card--sticky .dc-metric-box {
+  padding: 8px 10px;
+  gap: 2px;
+}
+
+.dc-result-card--sticky .dc-metric-val {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.dc-sticky-collapsed-nums {
+  font-size: 12px;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dc-delta-badge.is-inline {
+  margin-top: 0;
+  font-size: 11px;
+  padding: 1px 6px;
+}
+
 .dc-result-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -3225,6 +3382,10 @@ onMounted(loadData)
   margin-top: 10px;
 }
 
+.dc-mon-picker-grid--pets {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .dc-mon-pick-card {
   position: relative;
   display: flex;
@@ -3242,6 +3403,30 @@ onMounted(loadData)
   cursor: pointer;
   overflow: hidden;
   transition: transform 0.16s ease, filter 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.dc-mon-pick-card--pet {
+  aspect-ratio: auto;
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 10px;
+  gap: 6px;
+}
+
+.dc-mon-pick-card--pet .dc-mon-pick-art {
+  flex: none;
+  height: 58px;
+}
+
+.dc-pet-pick-desc {
+  margin: 2px 0 0;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-soft);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  text-align: left;
+  word-break: break-word;
 }
 
 .dc-mon-pick-card:hover {
@@ -3609,17 +3794,6 @@ onMounted(loadData)
   line-height: 1.3;
 }
 
-.dc-chip-stack {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 0 7px;
-  border-left: 1px solid var(--border-soft);
-  font-size: 11.5px;
-  color: var(--text-muted);
-  background: rgba(0, 0, 0, 0.03);
-}
-
 .dc-chip-stack-input {
   width: 38px;
   padding: 2px 3px;
@@ -3630,6 +3804,11 @@ onMounted(loadData)
   font-size: 11.5px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+.dc-chip-tier-label {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .dc-picker-footnote {
@@ -3968,6 +4147,10 @@ onMounted(loadData)
   background: var(--dc-dps-summon, #d97706);
 }
 
+.dc-dps-share-seg.is-equip {
+  background: var(--dc-dps-equip, #a14d28);
+}
+
 .dc-dps-share-legend {
   display: flex;
   flex-wrap: wrap;
@@ -4003,6 +4186,15 @@ onMounted(loadData)
 
 .dc-legend-item.is-summon i {
   background: var(--dc-dps-summon, #d97706);
+}
+
+.dc-legend-item.is-equip i {
+  background: var(--dc-dps-equip, #a14d28);
+}
+
+.dc-skill-badge.is-equip {
+  background: var(--dc-dot-badge-bg, rgba(161, 77, 40, 0.14));
+  color: var(--dc-dps-equip, #a14d28);
 }
 
 .dc-skill-badge.is-dot {
@@ -4372,6 +4564,9 @@ onMounted(loadData)
   .dc-mon-picker-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  .dc-mon-picker-grid--pets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 600px) {
@@ -4384,9 +4579,19 @@ onMounted(loadData)
   .dc-result-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .dc-result-card--sticky .dc-result-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .dc-result-card--sticky .dc-metric-box {
+    padding: 7px 8px;
+  }
+  .dc-result-card--sticky .dc-metric-val {
+    font-size: 16px;
+  }
   .dc-metric-box--span2,
   .dc-metric-box--span3 {
-    grid-column: auto;
+    grid-column: 1 / -1;
   }
   .dc-field-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -4403,8 +4608,15 @@ onMounted(loadData)
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
   }
+  .dc-mon-picker-grid--pets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
   .dc-mon-pick-card {
     padding: 6px 4px;
+  }
+  .dc-mon-pick-card--pet {
+    padding: 8px;
   }
 }
 </style>

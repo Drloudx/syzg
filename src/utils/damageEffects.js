@@ -3,6 +3,7 @@
  *
  * 所有数值均按 1.7.15 Assembly-CSharp 源码调用链与 raw/buff.json 字段口径分类：
  * - phyAtkPct / magicAtkPct        -> 战斗内临时加攻（乘在养成面板攻上）
+ * - atkSpeedPct                    -> 战斗内攻速加成（并入 AtkSpeedAdd，上限 +300%）
  * - crit / critDam / realCrit      -> 战斗内暴击增益 / 必暴（如山岩3件）
  * - damAddPhy / damAddMagic / damAddElement -> Step 2 第一增减伤区（damAddTypes）
  * - tgtPhyDefPct / tgtMagicDefPct  -> 目标战斗降防（乘在目标防御上）
@@ -142,7 +143,7 @@ const PET_TRAIT_META = {
     effectLabel: '按水队人数提高魔法攻击',
     note: '',
   },
-  pet_062: { when: { form: 'normalAtk' }, effectLabel: '放技能后下次普攻独立倍率', note: '按事件连乘区(BuffNextNorAtkDamAdd)结算' },
+  pet_062: { when: { form: 'normalAtk' }, effectLabel: '放技能后下次普攻独立倍率', note: '' },
   pet_063: {
     when: { elementType: 'water' },
     maxStacks: 4,
@@ -204,10 +205,10 @@ const PET_TRAIT_META = {
     defaultStacks: 1,
     stackLabel: '友方召唤物数',
     effectLabel: '按召唤物数量提高召唤师与友方召唤物全伤',
-    note: '按 PetBuff_10604 源码同步作用于角色本体及所有友方召唤物',
+    note: '同步作用于角色本体及所有友方召唤物',
   },
-  pet_117: { when: { damageType: 'magicAtk' }, effectLabel: '对【纯白标记】目标魔法独立连乘', note: '按事件区(unitDamage *= 1 + rate)结算' },
-  pet_118: { when: { form: ['normalAtk', 'skill'] }, effectLabel: '对【虹彩标记】目标普攻/技能独立连乘', note: '按事件区(unitDamage *= 1 + rate)结算' },
+  pet_117: { when: { damageType: 'magicAtk' }, effectLabel: '对【纯白标记】目标魔法独立连乘', note: '' },
+  pet_118: { when: { form: ['normalAtk', 'skill'] }, effectLabel: '对【虹彩标记】目标普攻/技能独立连乘', note: '' },
 }
 
 const SUIT_EFFECT_SPECS = [
@@ -226,11 +227,118 @@ const SUIT_EFFECT_SPECS = [
 ]
 
 const EQUIP_EFFECT_SPECS = [
+  {
+    prefixId: 'equip_001',
+    effectLabel: '普攻20%概率叠5秒20%魔攻毒DoT',
+    when: { form: 'normalAtk' },
+    extract: () => ({}),
+    extractExtraAttack: (b, buffs) => {
+      const dotId = (b?.addBuff || [])[0]
+      const dotBuff = dotId ? buffs?.[dotId] : null
+      const dotPara = dotBuff?.para || {}
+      const dmg = dotPara?.damage || {}
+      return {
+        kind: 'normalProbDot',
+        prob: round4(b?.race ?? 0.2),
+        cdSec: num(b?.cd, 3),
+        durationSec: num(dotBuff?.buffTime, 5),
+        tickSec: num(dotPara?.spTime, 1),
+        damageType: dmg.damageType || 'magicAtk',
+        elementType: dmg.elementType || 'none',
+        scaling: dmg.muAddType || dmg.damageType || 'magicAtk',
+        multiplier: round4(dmg.muPower ?? 0.2),
+        form: 'buff',
+        allowCrit: false,
+      }
+    },
+  },
+  {
+    prefixId: 'equip_007',
+    effectLabel: '每3次普攻释放50%物攻闪电',
+    note: '实机按物理伤害单目标 1 跳结算',
+    when: { form: 'normalAtk' },
+    extract: () => ({}),
+    extractExtraAttack: (b) => {
+      const dmg = b?.actionPara?.damage || {}
+      return {
+        kind: 'everyNormalAttacks',
+        every: Math.max(1, num(b?.checkNum, 3)),
+        damageType: dmg.damageType || 'phyAtk',
+        elementType: dmg.elementType || 'none',
+        scaling: dmg.muAddType || dmg.damageType || 'phyAtk',
+        multiplier: round4(dmg.muPower ?? 0.5),
+        form: 'buff',
+        allowCrit: false,
+      }
+    },
+  },
+  {
+    prefixId: 'equip_011',
+    effectLabel: '普攻附带10%物攻水属性伤害',
+    when: { form: 'normalAtk' },
+    extract: () => ({}),
+    extractExtraAttack: (b) => {
+      const dmg = b?.damage || {}
+      return {
+        kind: 'perNormalAtk',
+        damageType: dmg.damageType || 'phyAtk',
+        elementType: dmg.elementType || 'water',
+        scaling: dmg.muAddType || dmg.damageType || 'phyAtk',
+        multiplier: round4(dmg.muPower ?? 0.1),
+        form: 'buff',
+        allowCrit: false,
+      }
+    },
+  },
+  {
+    prefixId: 'equip_015',
+    maxStacks: 4,
+    defaultStacks: 4,
+    stackLabel: '层数',
+    effectLabel: '普攻叠层 +4% 攻速/层（至多4层）',
+    when: { always: true },
+    extract: (b, buffs) => ({
+      atkSpeedPct: round4(buffs?.[b?.addBuffId]?.para?.attr?.atkSpeed?.baseValue ?? 4),
+    }),
+  },
   { prefixId: 'equip_sp0102_1', effectLabel: '火属性伤害 +15%', when: { elementType: 'fire' }, extract: (b) => ({ unitElemDamAdd: { fire: round4(b?.attr?.fire?.baseValue) } }) },
   { prefixId: 'equip_sp0103_1', effectLabel: '对眩晕目标普攻/技能 +20%（独立连乘）', when: { form: ['normalAtk', 'skill'] }, extract: (b) => ({ eventMult: round4(b?.damageAddRate) }) },
   { prefixId: 'equip_sp0203_1', maxStacks: 4, defaultStacks: 4, stackLabel: '召唤物数', effectLabel: '魔法攻击 +8%/召唤物（至多4层）', when: { always: true }, extract: (b) => ({ magicAtkPct: round4(b?.magicAttackAddRate) }) },
   { prefixId: 'equip_014', effectLabel: '第一区地属性伤害 +18%', when: { elementType: 'earth' }, extract: (b) => ({ damAddElement: { earth: round4(b?.damAddItems?.[0]?.value) } }) },
   { prefixId: 'equip_301', maxStacks: 3, defaultStacks: 3, stackLabel: '层数', effectLabel: '普攻叠层技能伤害 +3%/层（独立连乘）', when: { form: 'skill' }, extract: (b, buffs) => ({ eventMult: round4(buffs[(b?.addBuff || [])[0]]?.para?.rate) }) },
+  {
+    prefixId: 'equip_302',
+    effectLabel: '普攻暴击额外造成50%普攻伤害',
+    note: '单目标时也可命中自身',
+    when: { form: 'normalAtk' },
+    extract: () => ({}),
+    extractExtraAttack: (b) => ({
+      kind: 'critEchoNormal',
+      multiplierScale: round4(b?.damRate ?? 0.5),
+      form: 'normalAtk',
+      allowCrit: false,
+    }),
+  },
+  {
+    prefixId: 'equip_304',
+    effectLabel: '每2次技能喷射100%水属性魔伤',
+    note: '单目标时命中 1 发',
+    when: { always: true },
+    extract: () => ({}),
+    extractExtraAttack: (b) => {
+      const dmg = b?.damage || {}
+      return {
+        kind: 'everySkills',
+        every: Math.max(1, num(b?.skillUseCount, 2)),
+        damageType: dmg.damageType || 'magicAtk',
+        elementType: dmg.elementType || 'water',
+        scaling: dmg.muAddType || dmg.damageType || 'magicAtk',
+        multiplier: round4(dmg.muPower ?? 1),
+        form: 'buff',
+        allowCrit: false,
+      }
+    },
+  },
   { prefixId: 'equip_403', effectLabel: '附近敌人≤2名 技能增伤 +10%', when: { form: 'skill' }, extract: (b) => ({ unitSkillDamAdd: round4(b?.skillDamAddRate) }) },
   { prefixId: 'equip_404', maxStacks: 5, defaultStacks: 5, stackLabel: '层数', effectLabel: '普攻窃取目标物防 -2%/层（至多5层）', when: { always: true }, extract: (b, buffs) => ({ tgtPhyDefPct: round4(buffs[b?.targetBuffId]?.para?.attr?.phyDef?.percent) }) },
   { prefixId: 'equip_405', effectLabel: '技能增伤 +27%', when: { form: 'skill' }, extract: (b) => ({ unitSkillDamAdd: round4(b?.skillDamAddRate) }) },
@@ -486,10 +594,12 @@ export function buildDamageEffectsCatalog({
     if (!trigger) continue
     const buffPara = buffDatas?.[trigger.buffId]?.para || {}
     const mods = spec.extract(buffPara, buffDatas)
+    const extraAttack = spec.extractExtraAttack ? spec.extractExtraAttack(buffPara, buffDatas) : null
     equips.push({
       id: spec.prefixId,
       name: pool?.name || trigger.skillName || spec.prefixId,
       effectLabel: spec.effectLabel,
+      ...(spec.note ? { note: spec.note } : {}),
       des: stripRichBraces(trigger.des),
       maxStacks: spec.maxStacks || 1,
       defaultStacks: spec.defaultStacks || 1,
@@ -498,6 +608,51 @@ export function buildDamageEffectsCatalog({
       hpCondition: EFFECT_HP_CONDITIONS[spec.prefixId] || null,
       uptimeRule: EFFECT_UPTIME_RULES[spec.prefixId] || null,
       mods,
+      ...(extraAttack ? { extraAttack } : {}),
+    })
+  }
+
+  // 幽界薄雾（洛莉安的晚礼服 1~4 阶）合并为 1 个可切阶数条目
+  const mistPrefixIds = ['equip_sp0101_1', 'equip_sp0101_2', 'equip_sp0101_3', 'equip_sp0101_4']
+  const mistVisible = !visibleEquipPrefixIds || mistPrefixIds.some((id) => visibleEquipPrefixIds.has(id))
+  const mistTriggerLevels = skillTriggersData?.equip_sp0101?.levelData || {}
+  const mistLevels = [1, 2, 3, 4]
+    .filter((lv) => !visibleEquipPrefixIds || visibleEquipPrefixIds.has(`equip_sp0101_${lv}`))
+    .map((lv) => {
+      const trig = mistTriggerLevels[String(lv)]
+      if (!trig) return null
+      const para = buffDatas?.[trig.buffId]?.para || {}
+      const subPara = para?.addNewBuff?.newBuffPara || {}
+      return {
+        level: lv,
+        label: Number(subPara.skill2CdReduce) > 0 ? `${lv}阶(满)` : `${lv}阶`,
+        des: stripRichBraces(trig.des),
+        addLayers: num(para.addLayerNum, 3),
+        maxStacks: num(subPara.maxLayPara, 6),
+        durationSec: num(para.addNewBuff?.newBuffTime, 15),
+        attackSpeedAdd: num(subPara.attackSpeedAdd, 5),
+        skill2CdReduce: round4(subPara.skill2CdReduce || 0),
+      }
+    })
+    .filter(Boolean)
+
+  if (mistVisible && mistLevels.length) {
+    const topLv = mistLevels[mistLevels.length - 1]
+    equips.push({
+      id: 'equip_sp0101',
+      name: prefixPool.equip_sp0101_4?.name || prefixPool.equip_sp0101_1?.name || '幽界薄雾',
+      effectLabel: `放技能+${topLv.addLayers}层/普攻耗1层：+${topLv.attackSpeedAdd}%攻速/层，满级2技能CD-${topLv.skill2CdReduce || 1.5}s`,
+      note: `1~3阶仅攻速生效；4阶满级每次耗层可缩减 2 技能当前冷却 ${topLv.skill2CdReduce || 1.5}s`,
+      des: topLv.des,
+      maxStacks: 1,
+      defaultStacks: 1,
+      stackLabel: '',
+      defaultLevel: topLv.level,
+      levels: mistLevels,
+      when: { always: true },
+      hpCondition: null,
+      uptimeRule: null,
+      mods: {},
     })
   }
 
@@ -530,6 +685,7 @@ function addMods(acc, mods, scale = 1, ratio = 1) {
   if (!mods || scale <= 0) return
   if (mods.phyAtkPct) acc.phyAtkPct += num(mods.phyAtkPct) * scale
   if (mods.magicAtkPct) acc.magicAtkPct += num(mods.magicAtkPct) * scale
+  if (mods.atkSpeedPct) acc.atkSpeedPct += num(mods.atkSpeedPct) * scale
   if (mods.crit) acc.crit += num(mods.crit) * scale
   if (mods.critDam) acc.critDam += num(mods.critDam) * scale
   if (mods.realCrit && ratio > 0) {
@@ -562,6 +718,7 @@ export function aggregateDamageEffects(catalog = {}, selection = {}, context = {
   const acc = {
     phyAtkPct: 0,
     magicAtkPct: 0,
+    atkSpeedPct: 0,
     crit: 0,
     critDam: 0,
     realCrit: false,
@@ -650,10 +807,22 @@ export function aggregateDamageEffects(catalog = {}, selection = {}, context = {
 
   // 3. 装备词条（多选）
   const equipStacks = selection.equipStacks || {}
-  for (const equipId of selection.equipIds || []) {
+  const seenEquipIds = new Set()
+  for (const rawEquipId of selection.equipIds || []) {
+    const mistMatch = /^equip_sp0101_(\d+)$/.exec(String(rawEquipId))
+    const equipId = mistMatch ? 'equip_sp0101' : rawEquipId
+    if (seenEquipIds.has(equipId)) continue
+    seenEquipIds.add(equipId)
+
     const eq = equips.find((e) => e.id === equipId)
     if (!eq) continue
-    const stacks = Math.max(1, Math.min(eq.maxStacks || 1, Number(equipStacks[equipId] || eq.defaultStacks || 1)))
+    const tierLevel = eq.levels?.length
+      ? Number(equipStacks[equipId] ?? equipStacks[rawEquipId] ?? (mistMatch ? Number(mistMatch[1]) : eq.defaultLevel) ?? eq.levels[eq.levels.length - 1]?.level ?? 4)
+      : null
+    const tierEntry = tierLevel ? getEquipTierEntry(eq, tierLevel) : null
+    const stacks = eq.levels?.length
+      ? 1
+      : Math.max(1, Math.min(eq.maxStacks || 1, Number(equipStacks[equipId] || eq.defaultStacks || 1)))
     const hpCheck = checkEffectHpCondition(eq, context)
     const applied = isEffectApplicable(eq, context)
     const uptimeEntry = uptimeMap?.[eq.id]
@@ -664,9 +833,12 @@ export function aggregateDamageEffects(catalog = {}, selection = {}, context = {
         acc.extraEventMult *= (1 + num(eq.mods.eventMult) * stacks * ratio)
       }
     }
+    const label = tierEntry
+      ? `${eq.name} ${tierEntry.level}阶`
+      : (eq.maxStacks > 1 ? `${eq.name}×${stacks}` : eq.name)
     acc.activeItems.push({
       id: eq.id,
-      label: eq.maxStacks > 1 ? `${eq.name}×${stacks}` : eq.name,
+      label,
       applied: applied && ratio > 0,
       uptimeRatio: ratio,
       uptimeDetail: uptimeEntry?.detail || '',
@@ -675,4 +847,107 @@ export function aggregateDamageEffects(catalog = {}, selection = {}, context = {
   }
 
   return acc
+}
+
+export function getEquipTierEntry(eq, tierLevel) {
+  const levels = Array.isArray(eq?.levels) ? eq.levels : []
+  if (!levels.length) return null
+  const lv = Number(tierLevel || eq.defaultLevel || levels[levels.length - 1]?.level || 1)
+  return levels.find((l) => l.level === lv) || levels[levels.length - 1]
+}
+
+/**
+ * 依据 EquipBuff_sp0101.cs / EquipBuff_sp0101AddBuff.cs 推算「幽界薄雾」在循环中的稳态平均层数、
+ * 战斗攻速加成（%）以及 2 技能冷却每秒缩减量。
+ */
+export function computeMistRotationStats(mistEntry, tierLevel, {
+  durationSec = 30,
+  skillCastsTotal = 0,
+  normalCastsTotal = 0,
+  uptimeMode = 'realistic',
+} = {}) {
+  const tier = getEquipTierEntry(mistEntry, tierLevel)
+  if (!tier || durationSec <= 0) {
+    return {
+      level: Number(tierLevel || 4),
+      avgStacks: 0,
+      atkSpeedBonusPct: 0,
+      consumedStacks: 0,
+      consumeRatePerSec: 0,
+      skill2CdReduce: 0,
+      skill2CdReducePerSec: 0,
+      mistRatio: 0,
+      detail: '未触发',
+    }
+  }
+
+  const addLayers = Math.max(1, num(tier.addLayers, 3))
+  const maxStacks = Math.max(1, num(tier.maxStacks, 6))
+  const speedPerLayer = num(tier.attackSpeedAdd, 5)
+  const cdReduce = Math.max(0, num(tier.skill2CdReduce, 0))
+  const skills = Math.max(0, num(skillCastsTotal, 0))
+  const normals = Math.max(0, num(normalCastsTotal, 0))
+
+  if (uptimeMode === 'peak') {
+    const consumeRatePerSec = normals / durationSec
+    const skill2CdReducePerSec = consumeRatePerSec * cdReduce
+    const atkSpeedBonusPct = maxStacks * speedPerLayer
+    return {
+      level: tier.level,
+      avgStacks: maxStacks,
+      atkSpeedBonusPct,
+      consumedStacks: normals,
+      consumeRatePerSec,
+      skill2CdReduce: cdReduce,
+      skill2CdReducePerSec,
+      mistRatio: normals > 0 ? 1 : 0,
+      detail: `${tier.level}阶 · 满层 +${atkSpeedBonusPct}%攻速${cdReduce > 0 ? ` · 2技能减CD ${skill2CdReducePerSec.toFixed(2)}s/s` : ''}`,
+    }
+  }
+
+  if (skills <= 0 || normals <= 0) {
+    return {
+      level: tier.level,
+      avgStacks: 0,
+      atkSpeedBonusPct: 0,
+      consumedStacks: 0,
+      consumeRatePerSec: 0,
+      skill2CdReduce: cdReduce,
+      skill2CdReducePerSec: 0,
+      mistRatio: 0,
+      detail: `${tier.level}阶 · 需同时启用普攻与主动技能触发`,
+    }
+  }
+
+  const consumedStacks = Math.min(normals, skills * addLayers)
+  const mistRatio = Math.min(1, consumedStacks / normals)
+  const hitsPerSkill = normals / skills
+
+  // 模拟 12 轮放技能→耗层稳态，离散对齐“放技能 +3 层、每次普攻 -1 层”机制
+  let stacks = 0
+  let steadyAvg = 0
+  for (let i = 0; i < 12; i += 1) {
+    stacks = Math.min(maxStacks, stacks + addLayers)
+    const activeHits = Math.min(stacks, hitsPerSkill)
+    const activeMean = activeHits > 0 ? stacks - Math.max(0, activeHits - 1) / 2 : 0
+    steadyAvg = (activeHits / hitsPerSkill) * activeMean
+    stacks = Math.max(0, stacks - hitsPerSkill)
+  }
+
+  const avgStacks = Math.round(Math.max(0, Math.min(maxStacks, steadyAvg)) * 100) / 100
+  const atkSpeedBonusPct = Math.round(avgStacks * speedPerLayer * 100) / 100
+  const consumeRatePerSec = consumedStacks / durationSec
+  const skill2CdReducePerSec = consumeRatePerSec * cdReduce
+
+  return {
+    level: tier.level,
+    avgStacks,
+    atkSpeedBonusPct,
+    consumedStacks,
+    consumeRatePerSec,
+    skill2CdReduce: cdReduce,
+    skill2CdReducePerSec,
+    mistRatio,
+    detail: `${tier.level}阶 · 均${avgStacks.toFixed(1)}层 (+${atkSpeedBonusPct.toFixed(1)}%攻速)${cdReduce > 0 ? ` · 2技能-${cdReduce}s/耗层` : ''}`,
+  }
 }

@@ -72,6 +72,43 @@ export const SKILL_DOT_SPECS = {
     buffDurationSec: 3,
     segmentTicks: { 0: 3 },
   },
+  // 斯卡莉安·狱锤风暴：Hero061Skill1.cs:174 (playCount=8 次旋转 + 收尾重击 1 段)
+  '06102': {
+    dotKind: 'channel',
+    summaryLabel: '旋转 8 次 + 收尾重击 1 段',
+    segmentTicks: { 0: 1, 1: 8 },
+  },
+  // 迦南·奥义神鸦渡：Hero_055_Skill2.cs:78/117 (atkNum=4 次穿梭)
+  '05503': {
+    dotKind: 'channel',
+    summaryLabel: '穿梭攻击 4 次',
+    segmentTicks: { 0: 4 },
+  },
+  // 可可娜·夜鳞毒粉：raw/skill.json + 00902SkillBuff1 (buffTime=5s, spTime=1s -> 5 跳)
+  '00902': {
+    dotKind: 'buff',
+    summaryLabel: '直伤 1 段 + 夜鳞毒每秒 1 跳（5s 共 5 跳）',
+    buffDurationSec: 5,
+    segmentTicks: { 0: 1, 1: 5 },
+  },
+  // 可可娜·月光华舞：CoCoNaSkill2.cs:65/166 (hitCount=9 枚，对单全命中)
+  '00903': {
+    dotKind: 'channel',
+    summaryLabel: '共发射 9 枚月光箭（对单全命中）',
+    segmentTicks: { 0: 9 },
+  },
+  // 艾尔菲帕·五雷轰顶：Hero045Skill1.cs:148-158 (段1为主目标重击，段0为周围溅射)
+  '04502': {
+    dotKind: 'channel',
+    summaryLabel: '主目标重击 1 段 + 周围溅射 1 段',
+    segmentTicks: { 0: 1, 1: 1 },
+  },
+  // 洛莉安·鲜血契约：Hero071Skill2Buff.cs:64-66 (默认每秒生成 3 枚幽夜法球)
+  '07103': {
+    dotKind: 'channel',
+    summaryLabel: '每秒生成 3 枚幽夜法球（单次齐射）',
+    segmentTicks: { 0: 3 },
+  },
   // 斯卡莉安·罪魂裂痕：砸地 + 怨魂外，附加 hero061Skill2CurseBuff（buffTime=5s, spTime=1s, 10% phyAtk earth form:buff）
   '06103': {
     dotKind: 'buff',
@@ -98,6 +135,7 @@ export const SUMMON_SKILL_SPECS = {
   '06504': { count: 1, triggerIntervalSec: 30, buffId: 'hero065Talent' },
   '06002': { copyMagicToPhy: true, permanent: true }, // Hero060Skill1: 1剑盾 + 2弓箭手，均取 self.magicAtk
   '02902': { count: 1, triggerIntervalSec: 0 },
+  '02903': { count: 1, triggerIntervalSec: 0, noNormalDamage: true }, // 安娜风精灵：本体治疗友方，需 2 星「热情的和声」解锁风暴伤害
   '03403': { count: 1, triggerIntervalSec: 0 },
   '02603': { count: 1, triggerIntervalSec: 0 },
   '07104': { count: 3, triggerIntervalSec: 120, buffId: 'hero071Talent', defaultDisabled: true }, // 低血被动默认关闭避免虚高
@@ -211,6 +249,7 @@ function buildSummonRecordFromConfig({
   magicAtkPenPercent = 0,
   copyMagicToPhy = false,
   defaultDisabled = false,
+  noNormalDamage = false,
 }) {
   if (!monId || !rawMon?.unitData || rawMon.unitData.noAtk) return null
   const skillRefs = Array.isArray(rawMon.skillList) ? rawMon.skillList : []
@@ -245,6 +284,7 @@ function buildSummonRecordFromConfig({
     magicAtkPenPercent: Number(magicAtkPenPercent || 0),
     atkPercents,
     defaultDisabled: Boolean(defaultDisabled),
+    noNormalDamage: Boolean(noNormalDamage),
   }
 }
 
@@ -348,6 +388,8 @@ export function extractSkillSummonsFromRaw({
     durtime: Number(baseSd.durtime || 0),
     phyAtkPenPercent: baseSd.phyAtkPenPrecent,
     magicAtkPenPercent: baseSd.magicAtkPenPrecent,
+    defaultDisabled: spec.defaultDisabled,
+    noNormalDamage: spec.noNormalDamage,
   })
   return rec ? [rec] : []
 }
@@ -384,8 +426,13 @@ export function evaluateSkillSummons({
   const modDurtimeAdd = Number(summonMods?.summonDurtimeAdd || 0)
   const modExtraCount = Number(summonMods?.summonExtraCount || 0)
   const expiryBlasts = Array.isArray(summonMods?.expiryBlasts) ? summonMods.expiryBlasts : []
+  const extraSkillsAll = Array.isArray(summonMods?.extraSkills) ? summonMods.extraSkills : []
 
-  return summons.map((sum) => {
+  const results = []
+  for (const sum of summons) {
+    const activeExtraSkills = extraSkillsAll.filter((es) => !es.skillId || es.skillId === skill?.id)
+    if (sum.noNormalDamage && activeExtraSkills.length === 0) continue
+
     const percs = Array.isArray(sum.atkPercents) && sum.atkPercents.length ? sum.atkPercents : [1]
     const safeIdx = Math.max(0, Math.min(percs.length - 1, Number(levelIndex) || 0))
     const baseAtkPct = Number(percs[safeIdx] ?? percs[percs.length - 1] ?? 1)
@@ -428,20 +475,22 @@ export function evaluateSkillSummons({
       unitElemRes: tElem !== 'none' ? { [tElem]: (Number(tgt.unitElemResPct) || 0) / 100 } : {},
     })
 
-    const segRes = calculateSegmentDamage({
-      attacker: attackerObj,
-      target: buildTargetFor(dType, elKey),
-      segment: {
-        damageType: dType,
-        elementType: elKey,
-        scaling: dType,
-        multiplier: Number(sum.multiplier ?? 1),
-        baseDamage: Number(sum.baseDamage ?? 0),
-      },
-      form: 'normalAtk',
-      allowCrit: Number(sum.crit) > 0,
-      needFloat: true,
-    })
+    const segRes = sum.noNormalDamage
+      ? { noCrit: { mid: 0 }, crit: { mid: 0 }, expected: 0, critChance: 0 }
+      : calculateSegmentDamage({
+        attacker: attackerObj,
+        target: buildTargetFor(dType, elKey),
+        segment: {
+          damageType: dType,
+          elementType: elKey,
+          scaling: dType,
+          multiplier: Number(sum.multiplier ?? 1),
+          baseDamage: Number(sum.baseDamage ?? 0),
+        },
+        form: 'normalAtk',
+        allowCrit: Number(sum.crit) > 0,
+        needFloat: true,
+      })
 
     let expiryBlastPerUnit = 0
     for (const blast of expiryBlasts) {
@@ -468,12 +517,41 @@ export function evaluateSkillSummons({
     const uptimeRatio = effectiveDurtime <= 0
       ? 1
       : (cd > 0 ? Math.min(1, effectiveDurtime / cd) : 1)
-    const singleDurationHits = effectiveDurtime > 0
+    const singleDurationHits = (!sum.noNormalDamage && effectiveDurtime > 0)
       ? effectiveDurtime * effectiveAtkSpeed
       : 0
-    const expiryBlastDps = cd > 0 ? (effectiveCount * expiryBlastPerUnit) / cd : 0
 
-    return {
+    let extraSinglePerUnit = 0
+    let extraSteadyPerUnit = 0
+    for (const es of activeExtraSkills) {
+      const esType = es.damageType === 'magicAtk' ? 'magicAtk' : 'phyAtk'
+      const esElem = VALID_ELEMENTS.includes(es.elementType) ? es.elementType : 'none'
+      const esRes = calculateSegmentDamage({
+        attacker: attackerObj,
+        target: buildTargetFor(esType, esElem),
+        segment: {
+          damageType: esType,
+          elementType: esElem,
+          scaling: es.scaling || esType,
+          multiplier: Number(es.multiplier ?? 0),
+          baseDamage: 0,
+        },
+        form: 'skill',
+        allowCrit: Boolean(es.crit),
+        needFloat: false,
+      })
+      const ticks = Math.max(1, Number(es.ticks) || 1)
+      const iv = Math.max(0.5, Number(es.intervalSec) || 3)
+      const castsInDur = effectiveDurtime > 0 ? Math.max(1, Math.floor(effectiveDurtime / iv)) : 1
+      extraSinglePerUnit += esRes.expected * ticks * castsInDur
+      extraSteadyPerUnit += (esRes.expected * ticks) / iv
+    }
+
+    const expiryBlastDps = cd > 0 ? (effectiveCount * expiryBlastPerUnit) / cd : 0
+    const extraSkillDps = effectiveCount * uptimeRatio * extraSteadyPerUnit
+    const normalSteadyDps = sum.noNormalDamage ? 0 : (effectiveCount * uptimeRatio * effectiveAtkSpeed * segRes.expected)
+
+    results.push({
       ...sum,
       baseCount: sum.count,
       count: effectiveCount,
@@ -494,8 +572,11 @@ export function evaluateSkillSummons({
       singleCastHits: singleDurationHits,
       expiryBlastPerUnit,
       expiryBlastDps,
-      singleCastExpected: singleDurationHits * segRes.expected * effectiveCount + effectiveCount * expiryBlastPerUnit,
-      steadyDps: effectiveCount * uptimeRatio * effectiveAtkSpeed * segRes.expected + expiryBlastDps,
-    }
-  })
+      extraSkillSinglePerUnit: extraSinglePerUnit,
+      extraSkillDps,
+      singleCastExpected: singleDurationHits * segRes.expected * effectiveCount + effectiveCount * (expiryBlastPerUnit + extraSinglePerUnit),
+      steadyDps: normalSteadyDps + expiryBlastDps + extraSkillDps,
+    })
+  }
+  return results
 }

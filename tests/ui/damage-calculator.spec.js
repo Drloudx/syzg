@@ -78,7 +78,7 @@ test('伤害计算器支持直达 URL、手填面板计算、怪物预设带入�
   await page.locator('.dc-hero-actions button', { hasText: '切换角色' }).click()
   const heroModal = page.locator('.ui-modal-overlay.is-teleported .ui-modal-window').last()
   await expect(heroModal).toBeVisible()
-  await expect(heroModal.locator('.ui-filter-row', { hasText: '职业：' })).toBeVisible()
+  await expect(heroModal.locator('.ui-filter-row', { hasText: '职业' })).toBeVisible()
   const heroBox = await heroModal.boundingBox()
   const viewport = page.viewportSize()
   expect(heroBox && heroBox.height > 150 && heroBox.y >= 0 && heroBox.y < viewport.height).toBeTruthy()
@@ -87,7 +87,7 @@ test('伤害计算器支持直达 URL、手填面板计算、怪物预设带入�
   expect(heroCardImgSrc || '').toContain('_ka.webp')
   expect(heroCardImgSrc || '').not.toContain('undefined')
 
-  await heroModal.locator('.ui-filter-row', { hasText: '职业：' }).locator('button', { hasText: '近卫' }).click()
+  await heroModal.locator('.ui-filter-row', { hasText: '职业' }).locator('button', { hasText: '近卫' }).click()
   await heroModal.locator('input').first().fill('迦南')
   await heroModal.locator('.hero-pick-card', { hasText: '迦南' }).first().click()
   await expect(page.locator('.dc-hero-name')).toHaveText('迦南')
@@ -96,7 +96,7 @@ test('伤害计算器支持直达 URL、手填面板计算、怪物预设带入�
 
   // 切回「奇瓦」，验证被动天赋（火种引燃）与焚火冲击（2段技能）均可点击并结算
   await page.locator('.dc-hero-actions button', { hasText: '切换角色' }).click()
-  await heroModal.locator('.ui-filter-row', { hasText: '职业：' }).locator('button', { hasText: '全部' }).click()
+  await heroModal.locator('.ui-filter-row', { hasText: '职业' }).locator('button', { hasText: '全部' }).click()
   await heroModal.locator('input').first().fill('奇瓦')
   await heroModal.locator('.hero-pick-card', { hasText: '奇瓦' }).first().click()
   await expect(page.locator('.dc-hero-name')).toHaveText('奇瓦')
@@ -150,8 +150,8 @@ test('伤害计算器支持直达 URL、手填面板计算、怪物预设带入�
   await pickMonBtn.click()
   const monModal = page.locator('.ui-modal-overlay.is-teleported .ui-modal-window').last()
   await expect(monModal).toBeVisible()
-  await expect(monModal.locator('.ui-filter-row', { hasText: '阶位：' })).toBeVisible()
-  await expect(monModal.locator('.ui-filter-row', { hasText: '弱点：' })).toBeVisible()
+  await expect(monModal.locator('.ui-filter-row', { hasText: '阶位' })).toBeVisible()
+  await expect(monModal.locator('.ui-filter-row', { hasText: '弱点' })).toBeVisible()
   const monBox = await monModal.boundingBox()
   expect(monBox && monBox.height > 150 && monBox.y >= 0 && monBox.y < viewport.height).toBeTruthy()
   await page.screenshot({ path: path.join(SCRATCH_DIR, `damage-calc-mon-modal-${tag}.png`), animations: 'disabled' })

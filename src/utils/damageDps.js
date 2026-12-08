@@ -6,7 +6,14 @@
  */
 
 import { calculateSkillDamage } from './damageCalculator.js'
-import { aggregateDamageEffects, checkEffectHpCondition, computeEffectUptime, EFFECT_UPTIME_RULES } from './damageEffects.js'
+import {
+  aggregateDamageEffects,
+  checkEffectHpCondition,
+  computeEffectUptime,
+  computeMistRotationStats,
+  EFFECT_UPTIME_RULES,
+  getEquipTierEntry,
+} from './damageEffects.js'
 import { evaluateSkillDotSummary, evaluateSkillSummons } from './damageDoTAndSummons.js'
 import { applyStarTransformsToSkill, calculateHeroStarEffects } from './heroStarsDamage.js'
 
@@ -124,6 +131,7 @@ export function evaluateHeroAbility({
   allowCritOverride,
   needFloatOverride,
   effectUptimeMap = null,
+  starUptimeMap = null,
   forceRealCritOverride = undefined,
 } = {}) {
   if (!hero || !skill) {
@@ -147,6 +155,7 @@ export function evaluateHeroAbility({
     ...getSkillPrimaryProfile(skill),
     selfHpPct: atk.selfHpPct,
     targetHpPct: tgt.targetHpPct,
+    starUptimeMap,
   }
   const eff = aggregateDamageEffects(effectsCatalog, effectState, ctx, { uptimeMap: effectUptimeMap })
   const se = calculateHeroStarEffects(hero, starSelection, skill, ctx)
@@ -170,9 +179,14 @@ export function evaluateHeroAbility({
     ignoreDef: (Number(atk.ignoreDefPct) || 0) / 100,
     floatMin: hero.floatMin,
     floatMax: hero.floatMax,
-    damAddPhy: (dType === 'phyAtk' ? (Number(atk.damAddZone1Pct) || 0) / 100 : 0) + eff.damAddPhy,
-    damAddMagic: (dType === 'magicAtk' ? (Number(atk.damAddZone1Pct) || 0) / 100 : 0) + eff.damAddMagic,
-    damAddElement: eff.damAddElement,
+    damAddPhy: (dType === 'phyAtk' ? (Number(atk.damAddZone1Pct) || 0) / 100 : 0) + eff.damAddPhy + se.damAddPhy,
+    damAddMagic: (dType === 'magicAtk' ? (Number(atk.damAddZone1Pct) || 0) / 100 : 0) + eff.damAddMagic + se.damAddMagic,
+    damAddElement: {
+      fire: (eff.damAddElement?.fire || 0) + (se.damAddElement?.fire || 0),
+      water: (eff.damAddElement?.water || 0) + (se.damAddElement?.water || 0),
+      wind: (eff.damAddElement?.wind || 0) + (se.damAddElement?.wind || 0),
+      earth: (eff.damAddElement?.earth || 0) + (se.damAddElement?.earth || 0),
+    },
     tagDamAdd: eff.tagDamAdd + se.tagDamAdd,
     unitAtkDamAdd: (Number(atk.unitAtkDamAddPct) || 0) / 100 + eff.unitAtkDamAdd + se.unitAtkDamAdd,
     unitPhyDamAdd: (Number(atk.unitPhyDamAddPct) || 0) / 100 + eff.unitPhyDamAdd + se.unitPhyDamAdd,
@@ -180,10 +194,10 @@ export function evaluateHeroAbility({
     unitNormalDamAdd: (Number(atk.unitNormalDamAddPct) || 0) / 100 + eff.unitNormalDamAdd + se.unitNormalDamAdd,
     unitSkillDamAdd: (Number(atk.unitSkillDamAddPct) || 0) / 100 + eff.unitSkillDamAdd + se.unitSkillDamAdd,
     unitElemDamAdd: {
-      fire: (Number(elemAddMap.fire) || 0) / 100 + eff.unitElemDamAdd.fire,
-      water: (Number(elemAddMap.water) || 0) / 100 + eff.unitElemDamAdd.water,
-      wind: (Number(elemAddMap.wind) || 0) / 100 + eff.unitElemDamAdd.wind,
-      earth: (Number(elemAddMap.earth) || 0) / 100 + eff.unitElemDamAdd.earth,
+      fire: (Number(elemAddMap.fire) || 0) / 100 + eff.unitElemDamAdd.fire + (se.unitElemDamAdd?.fire || 0),
+      water: (Number(elemAddMap.water) || 0) / 100 + eff.unitElemDamAdd.water + (se.unitElemDamAdd?.water || 0),
+      wind: (Number(elemAddMap.wind) || 0) / 100 + eff.unitElemDamAdd.wind + (se.unitElemDamAdd?.wind || 0),
+      earth: (Number(elemAddMap.earth) || 0) / 100 + eff.unitElemDamAdd.earth + (se.unitElemDamAdd?.earth || 0),
     },
     spRelicSkillDmgAdd: (Number(atk.spRelicSkillDmgAddPct) || 0) / 100,
     extraEventMult: (Number(atk.extraEventMult) || 1) * eff.extraEventMult * se.extraEventMult,
@@ -220,7 +234,8 @@ export function evaluateHeroAbility({
   })
 
   const lvData = transformedSkill?.levels?.[levelIndex] || transformedSkill?.levels?.[0]
-  const cdInfo = calcEffectiveCooldown(Number(lvData?.cd || 0), atk.coolDownPct)
+  const cdInfo = calcEffectiveCooldown(Number(lvData?.cd || 0), (Number(atk.coolDownPct) || 0) + (se.coolDownPct || 0))
+  const effectiveCdWithStars = cdInfo.effectiveCd > 0 ? Math.max(0.1, cdInfo.effectiveCd * (se.skillCdMult || 1)) : 0
 
   const dotSummary = evaluateSkillDotSummary({
     skill: transformedSkill,
@@ -241,7 +256,7 @@ export function evaluateHeroAbility({
     effTgtPhyDefPct: eff.tgtPhyDefPct + se.tgtPhyDefPct,
     effTgtMagicDefPct: eff.tgtMagicDefPct + se.tgtMagicDefPct,
     effTgtUnitDamageAdd: se.unitDamageAdd || 0,
-    effectiveCd: cdInfo.effectiveCd,
+    effectiveCd: effectiveCdWithStars,
     summonMods: {
       summonUnitAtkDamAdd: (eff.summonUnitAtkDamAdd || 0) + (sm.summonUnitAtkDamAdd || 0),
       summonPhyAtkPct: sm.summonPhyAtkPct || 0,
@@ -251,6 +266,7 @@ export function evaluateHeroAbility({
       summonDurtimeAdd: sm.summonDurtimeAdd || 0,
       summonExtraCount: sm.summonExtraCount || 0,
       expiryBlasts: sm.expiryBlasts || [],
+      extraSkills: sm.extraSkills || [],
     },
   })
 
@@ -262,6 +278,195 @@ export function evaluateHeroAbility({
     dotSummary,
     summonResults,
   }
+}
+
+function resolveSelectedEquipDescriptors(effectsCatalog = {}, effectState = {}) {
+  const equips = Array.isArray(effectsCatalog?.equips) ? effectsCatalog.equips : []
+  const equipStacks = effectState?.equipStacks || {}
+  const list = []
+  const seen = new Set()
+  for (const rawId of effectState?.equipIds || []) {
+    const mistMatch = /^equip_sp0101_(\d+)$/.exec(String(rawId))
+    const id = mistMatch ? 'equip_sp0101' : rawId
+    if (seen.has(id)) continue
+    seen.add(id)
+    const eq = equips.find((e) => e.id === id)
+    if (!eq) continue
+    const tierLevel = eq.levels?.length
+      ? Number(equipStacks[id] ?? equipStacks[rawId] ?? (mistMatch ? Number(mistMatch[1]) : eq.defaultLevel) ?? 4)
+      : null
+    const stacks = eq.levels?.length
+      ? 1
+      : Math.max(1, Math.min(eq.maxStacks || 1, Number(equipStacks[id] || eq.defaultStacks || 1)))
+    list.push({ eq, id, stacks, tierLevel })
+  }
+  return list
+}
+
+function buildEquipExtraEval({
+  eq,
+  extra,
+  hero,
+  atk,
+  tgt,
+  effectsCatalog,
+  effectState,
+  starSelection,
+  normalSkill = null,
+  normalLvIdx = 0,
+}) {
+  if (extra.kind === 'critEchoNormal') {
+    if (!normalSkill) return null
+    const lvData = normalSkill.levels?.[normalLvIdx] || normalSkill.levels?.[0]
+    const scale = Number(extra.multiplierScale) || 0.5
+    const scaledSegments = (lvData?.segments || []).map((pair) => [
+      (Number(pair?.[0]) || 0) * scale,
+      (Number(pair?.[1]) || 0) * scale,
+    ])
+    const syntheticSkill = {
+      id: `eq::${eq.id}`,
+      name: eq.name,
+      form: extra.form || 'normalAtk',
+      segments: normalSkill.segments || [],
+      levels: [{ segments: scaledSegments }],
+    }
+    return evaluateHeroAbility({
+      hero,
+      skill: syntheticSkill,
+      levelIndex: 0,
+      atk,
+      tgt,
+      effectsCatalog,
+      effectState,
+      starSelection,
+      allowCritOverride: Boolean(extra.allowCrit),
+      needFloatOverride: false,
+    })
+  }
+
+  const syntheticSkill = {
+    id: `eq::${eq.id}`,
+    name: eq.name,
+    form: extra.form || 'buff',
+    segments: [{
+      damageType: extra.damageType || 'phyAtk',
+      elementType: extra.elementType || 'none',
+      scaling: extra.scaling || extra.damageType || 'phyAtk',
+    }],
+    levels: [{ segments: [[Number(extra.multiplier) || 0, 0]] }],
+  }
+  return evaluateHeroAbility({
+    hero,
+    skill: syntheticSkill,
+    levelIndex: 0,
+    atk,
+    tgt,
+    effectsCatalog,
+    effectState,
+    starSelection,
+    allowCritOverride: Boolean(extra.allowCrit),
+    needFloatOverride: false,
+    forceRealCritOverride: extra.form === 'normalAtk' ? undefined : false,
+  })
+}
+
+/**
+ * 评估当前单发查看的技能/普攻会触发的装备额外伤害段预期值（供单发卡片提示展示）。
+ */
+export function evaluateAbilityExtraEquipHits({
+  hero,
+  skill,
+  levelIndex = 0,
+  atk = {},
+  tgt = {},
+  effectsCatalog = {},
+  effectState = {},
+  starSelection = {},
+  evaluatedActive = null,
+} = {}) {
+  if (!hero || !skill) return []
+  const descriptors = resolveSelectedEquipDescriptors(effectsCatalog, effectState)
+  const form = skill.form || 'skill'
+  const out = []
+
+  for (const { eq } of descriptors) {
+    const extra = eq.extraAttack
+    if (!extra) continue
+    if (extra.kind === 'critEchoNormal' || extra.kind === 'perNormalAtk' || extra.kind === 'everyNormalAttacks' || extra.kind === 'normalProbDot') {
+      if (form !== 'normalAtk') continue
+      const ev = buildEquipExtraEval({
+        eq,
+        extra,
+        hero,
+        atk,
+        tgt,
+        effectsCatalog,
+        effectState,
+        starSelection,
+        normalSkill: evaluatedActive?.skill || skill,
+        normalLvIdx: levelIndex,
+      })
+      if (!ev) continue
+      const rawExpected = ev.result.expected
+      if (extra.kind === 'critEchoNormal') {
+        const critP = Math.max(0, Math.min(1, evaluatedActive?.result?.critChance || 0))
+        out.push({
+          id: eq.id,
+          name: eq.name,
+          singleExpected: rawExpected,
+          weightedExpected: rawExpected * critP,
+          note: `暴击时触发 +${Math.round(rawExpected)}（按 ${Math.round(critP * 100)}% 暴击折算 +${Math.round(rawExpected * critP)}/刀）`,
+        })
+      } else if (extra.kind === 'perNormalAtk') {
+        out.push({
+          id: eq.id,
+          name: eq.name,
+          singleExpected: rawExpected,
+          weightedExpected: rawExpected,
+          note: `每刀普攻附带 +${Math.round(rawExpected)}`,
+        })
+      } else if (extra.kind === 'everyNormalAttacks') {
+        const avg = rawExpected / Math.max(1, extra.every)
+        out.push({
+          id: eq.id,
+          name: eq.name,
+          singleExpected: rawExpected,
+          weightedExpected: avg,
+          note: `每${extra.every}次普攻触发 +${Math.round(rawExpected)}（均摊 +${Math.round(avg)}/刀）`,
+        })
+      } else if (extra.kind === 'normalProbDot') {
+        const ticks = Math.max(1, Math.round((extra.durationSec || 5) / Math.max(0.1, extra.tickSec || 1)))
+        out.push({
+          id: eq.id,
+          name: eq.name,
+          singleExpected: rawExpected * ticks,
+          weightedExpected: rawExpected * ticks * (extra.prob || 0.2),
+          note: `${Math.round((extra.prob || 0.2) * 100)}%概率触发 ${ticks}跳总伤 +${Math.round(rawExpected * ticks)}（${extra.cdSec}s CD）`,
+        })
+      }
+    } else if (extra.kind === 'everySkills' && form === 'skill') {
+      const ev = buildEquipExtraEval({
+        eq,
+        extra,
+        hero,
+        atk,
+        tgt,
+        effectsCatalog,
+        effectState,
+        starSelection,
+      })
+      if (!ev) continue
+      const rawExpected = ev.result.expected
+      out.push({
+        id: eq.id,
+        name: eq.name,
+        singleExpected: rawExpected,
+        weightedExpected: rawExpected / Math.max(1, extra.every),
+        note: `每${extra.every}次技能触发 +${Math.round(rawExpected)}（均摊 +${Math.round(rawExpected / Math.max(1, extra.every))}/次）`,
+      })
+    }
+  }
+  return out
 }
 
 /**
@@ -277,8 +482,44 @@ export function calculateHeroDpsRotation({
   skillLevelMap = {},
   rotationConfig = {},
 } = {}) {
-  const atkSpeedInfo = calcEffectiveAtkSpeed(hero?.baseAtkSpeed ?? 0.7, atk.atkSpeedAddPct)
-  const coolDownInfo = calcEffectiveCooldown(10, atk.coolDownPct)
+  const equipDescriptors = resolveSelectedEquipDescriptors(effectsCatalog, effectState)
+  const quickShadowDesc = equipDescriptors.find((d) => d.id === 'equip_015') || null
+  const mistDesc = equipDescriptors.find((d) => d.id === 'equip_sp0101') || null
+
+  const abilityConfigsEarly = rotationConfig.abilities || {}
+  const normalRawEarly = Array.isArray(hero?.skills) ? hero.skills.find((s) => s.form === 'normalAtk') : null
+  const normalEnabledEarly = Boolean(normalRawEarly) && abilityConfigsEarly[normalRawEarly.id]?.enabled !== false
+  const quickShadowSpeedPct = (quickShadowDesc && normalEnabledEarly)
+    ? (Number(quickShadowDesc.eq?.mods?.atkSpeedPct) || 4) * quickShadowDesc.stacks
+    : 0
+
+  const globalStarEffects = hero
+    ? calculateHeroStarEffects(hero, starSelection, null, {
+        targetHpPct: tgt.targetHpPct,
+        selfHpPct: atk.selfHpPct,
+        form: 'skill',
+      })
+    : {
+        atkSpeedAddPct: 0,
+        coolDownPct: 0,
+        skillCdMult: 1,
+        atkSpeedBuffs: [],
+        normalEveryCooldownCuts: [],
+        periodicHalfCdIntervalSec: 0,
+        skillResetHooks: [],
+        domainBuffs: [],
+        starProcs: [],
+      }
+
+  const starBaseAtkSpeedPct = globalStarEffects.atkSpeedAddPct || 0
+  const starCoolDownPct = globalStarEffects.coolDownPct || 0
+  const starCdMult = globalStarEffects.skillCdMult || 1
+
+  let atkSpeedInfo = calcEffectiveAtkSpeed(
+    hero?.baseAtkSpeed ?? 0.7,
+    (Number(atk.atkSpeedAddPct) || 0) + quickShadowSpeedPct + starBaseAtkSpeedPct,
+  )
+  const coolDownInfo = calcEffectiveCooldown(10, (Number(atk.coolDownPct) || 0) + starCoolDownPct)
 
   const uptimeMode = rotationConfig.uptimeMode === 'peak' ? 'peak' : 'realistic'
 
@@ -298,6 +539,7 @@ export function calculateHeroDpsRotation({
       skillDps: 0,
       talentDps: 0,
       summonDps: 0,
+      equipDps: 0,
       entries: [],
     }
   }
@@ -319,6 +561,24 @@ export function calculateHeroDpsRotation({
       abilityIndex: (hero.skills?.length || 0) + idx,
     })),
   ]
+
+  const computeSummonBonusDamage = (sumSpec, sumCycleCd, parentCasts = 0) => {
+    if (!sumSpec) return 0
+    if (mode === 'auto') {
+      const blast = (sumSpec.expiryBlastPerUnit > 0 && sumCycleCd > 0)
+        ? (durationSec / sumCycleCd) * sumSpec.count * sumSpec.expiryBlastPerUnit
+        : 0
+      const nextUptime = (sumSpec.durtime > 0 && sumCycleCd > 0)
+        ? Math.min(1, sumSpec.durtime / sumCycleCd)
+        : (sumSpec.uptimeRatio ?? 1)
+      const baseUptime = sumSpec.uptimeRatio || 1
+      const scaledExtraDps = baseUptime > 0
+        ? (sumSpec.extraSkillDps || 0) * (nextUptime / baseUptime)
+        : (sumSpec.extraSkillDps || 0)
+      return blast + scaledExtraDps * durationSec
+    }
+    return parentCasts * sumSpec.count * ((sumSpec.expiryBlastPerUnit || 0) + (sumSpec.extraSkillSinglePerUnit || 0))
+  }
 
   let castTimeLoss = 0
   const staged = []
@@ -347,7 +607,9 @@ export function calculateHeroDpsRotation({
 
     const lvData = evaluated.skill?.levels?.[lvIdx] || evaluated.skill?.levels?.[0]
     const baseCd = Number(lvData?.cd || 0)
-    const cdInfo = calcEffectiveCooldown(baseCd, atk.coolDownPct)
+    const cdRawInfo = calcEffectiveCooldown(baseCd, (Number(atk.coolDownPct) || 0) + starCoolDownPct)
+    const baseEffCd = cdRawInfo.effectiveCd > 0 ? Math.max(0.1, cdRawInfo.effectiveCd * starCdMult) : 0
+    const cdInfo = { ...cdRawInfo, effectiveCd: baseEffCd }
     const cfg = abilityConfigs[sk.id] || {}
     const enabled = hasDamage && cfg.enabled !== false
 
@@ -403,6 +665,7 @@ export function calculateHeroDpsRotation({
       _eval: evaluated,
       _lvIdx: lvIdx,
       _skill: sk,
+      _baseEffCd: baseEffCd,
       _dotDurationSec: dotSum?.buffDurationSec || 0,
     })
 
@@ -418,18 +681,14 @@ export function calculateHeroDpsRotation({
       if (sumEnabled) {
         if (mode === 'auto') {
           sumHits = sum.count * sum.uptimeRatio * durationSec * rawSpeed
-          if (sum.expiryBlastPerUnit > 0 && sumCycleCd > 0) {
-            bonusDamage = (durationSec / sumCycleCd) * sum.count * sum.expiryBlastPerUnit
-          }
+          bonusDamage = computeSummonBonusDamage(sum, sumCycleCd, 0)
         } else {
           const parentCasts = Math.max(0, Number(sumCfg.customCasts ?? (sum.durtime <= 0 ? 1 : (cfg.customCasts ?? 1))))
           const activeSec = sum.durtime <= 0
             ? (parentCasts > 0 ? durationSec : 0)
             : Math.min(durationSec, parentCasts * sum.durtime)
           sumHits = sum.count * activeSec * rawSpeed
-          if (sum.expiryBlastPerUnit > 0) {
-            bonusDamage = parentCasts * sum.count * sum.expiryBlastPerUnit
-          }
+          bonusDamage = computeSummonBonusDamage(sum, sumCycleCd, parentCasts)
         }
       }
       staged.push({
@@ -453,12 +712,14 @@ export function calculateHeroDpsRotation({
         casts: sumHits,
         bonusDamage,
         cfg: sumCfg,
+        _parentSkillId: sk.id,
+        _sumSpec: sum,
         _parentCasts: mode === 'custom' ? Math.max(0, Number(sumCfg.customCasts ?? (sum.durtime <= 0 ? 1 : (cfg.customCasts ?? 1)))) : 0,
       })
     }
   }
 
-  const normalWindowSec = mode === 'auto' ? Math.max(0, durationSec - castTimeLoss) : durationSec
+  let normalWindowSec = mode === 'auto' ? Math.max(0, durationSec - castTimeLoss) : durationSec
 
   for (const item of staged) {
     if (item.category !== 'normal') continue
@@ -467,6 +728,139 @@ export function calculateHeroDpsRotation({
       item.casts = item.enabled ? normalWindowSec * atkSpeedInfo.effectiveAtkSpeed : 0
     } else {
       item.casts = item.enabled ? Math.max(0, Number(item.cfg.customCasts ?? 10)) : 0
+    }
+  }
+
+  // 幽界薄雾（洛莉安的晚礼服 1~4 阶）与星阶动态攻速/冷却缩减（05506/06407/06606/04706/01107/03107/04907/00108）不动点收敛
+  const countSkillCastsForMist = () => staged
+    .filter((x) => x.category === 'skill' && (
+      x.enabled || (x.effectiveCd > 0 && staged.some((sub) => sub.id.startsWith(`sum::${x.id}::`) && sub.enabled))
+    ))
+    .reduce((sum, x) => {
+      if (mode === 'auto') {
+        return sum + (x.effectiveCd > 0 ? durationSec / x.effectiveCd : 0)
+      }
+      return sum + Math.max(0, Number(x.cfg?.customCasts ?? (x.enabled ? x.casts : 1)))
+    }, 0)
+
+  const hasDynamicStarFlow = Boolean(
+    globalStarEffects.atkSpeedBuffs.length
+    || globalStarEffects.normalEveryCooldownCuts.length
+    || globalStarEffects.periodicHalfCdIntervalSec > 0
+    || globalStarEffects.skillResetHooks.length,
+  )
+
+  let mistStats = null
+  const starSpeedUptimes = []
+
+  if (mistDesc || hasDynamicStarFlow) {
+    const skill2Entry = staged.find((x) => (x.category === 'skill' && x.abilityIndex === 2 && x.baseCd > 0)) || null
+    const cd2Base = skill2Entry ? (skill2Entry._baseEffCd || calcEffectiveCooldown(skill2Entry.baseCd, (Number(atk.coolDownPct) || 0) + starCoolDownPct).effectiveCd) : 0
+    const activeSkillsCount = Math.max(1, staged.filter((x) => x.category === 'skill' && x._baseEffCd > 0 && (
+      x.enabled || staged.some((sub) => sub.id.startsWith(`sum::${x.id}::`) && sub.enabled)
+    )).length)
+    const iterations = mode === 'auto' ? 4 : 1
+
+    for (let iter = 0; iter < iterations; iter += 1) {
+      const skillCastsForFlow = countSkillCastsForMist()
+      const normalCastsForFlow = staged
+        .filter((x) => x.category === 'normal' && x.enabled)
+        .reduce((s, x) => s + Math.max(0, Number(x.casts) || 0), 0)
+
+      if (mistDesc) {
+        mistStats = computeMistRotationStats(mistDesc.eq, mistDesc.tierLevel, {
+          durationSec,
+          skillCastsTotal: skillCastsForFlow,
+          normalCastsTotal: normalCastsForFlow,
+          uptimeMode,
+        })
+      }
+
+      const skillRate = skillCastsForFlow / durationSec
+      const normalRate = normalCastsForFlow / durationSec
+      let dynamicStarSpeedPct = 0
+      starSpeedUptimes.length = 0
+      for (const ab of globalStarEffects.atkSpeedBuffs) {
+        const up = ab.trigger === 'doSkillEnd'
+          ? Math.min(1, ab.durationSec * skillRate)
+          : 1
+        dynamicStarSpeedPct += ab.bonusPct * up
+        starSpeedUptimes.push({ ...ab, uptime: up, bonus: ab.bonusPct * up })
+      }
+
+      atkSpeedInfo = calcEffectiveAtkSpeed(
+        hero?.baseAtkSpeed ?? 0.7,
+        (Number(atk.atkSpeedAddPct) || 0) + quickShadowSpeedPct + starBaseAtkSpeedPct + dynamicStarSpeedPct + (mistStats?.atkSpeedBonusPct || 0),
+      )
+
+      const normalCdCutRate = globalStarEffects.normalEveryCooldownCuts.reduce(
+        (sum, c) => sum + c.cdDownSec * (normalRate / Math.max(1, c.every)),
+        0,
+      )
+
+      if (mode === 'auto') {
+        for (const skItem of staged) {
+          if (skItem.category !== 'skill' || skItem._baseEffCd <= 0) continue
+          let nextCd = skItem._baseEffCd
+          if (normalCdCutRate > 0) {
+            nextCd = nextCd / (1 + normalCdCutRate)
+          }
+          if (mistDesc && skill2Entry && skItem.id === skill2Entry.id && cd2Base > 0 && mistStats?.skill2CdReducePerSec > 0) {
+            nextCd = nextCd / (1 + mistStats.skill2CdReducePerSec)
+          }
+          if (globalStarEffects.periodicHalfCdIntervalSec > 0) {
+            const halfBoost = (0.5 * Math.min(1, nextCd / globalStarEffects.periodicHalfCdIntervalSec)) / activeSkillsCount
+            nextCd = nextCd / (1 + halfBoost)
+          }
+          for (const hk of globalStarEffects.skillResetHooks) {
+            if (hk.skillId === skItem.id && hk.intervalSec > 0) {
+              nextCd = Math.min(nextCd, Math.max(hk.intervalSec, nextCd * 0.5))
+            }
+          }
+          skItem.effectiveCd = Math.max(0.1, nextCd)
+          skItem.intervalSec = skItem.effectiveCd
+          if (skItem.enabled) {
+            skItem.casts = durationSec / skItem.effectiveCd
+          }
+          for (const sub of staged) {
+            if (sub.category !== 'summon' || sub._parentSkillId !== skItem.id || !sub._sumSpec) continue
+            if (sub._sumSpec.cd <= 0) {
+              sub.effectiveCd = skItem.effectiveCd
+              const nextUptime = (sub._sumSpec.durtime > 0 && sub.effectiveCd > 0)
+                ? Math.min(1, sub._sumSpec.durtime / sub.effectiveCd)
+                : sub._sumSpec.uptimeRatio
+              sub.uptimeRatio = nextUptime
+              if (sub.enabled) {
+                const subRawSpeed = sub._sumSpec.effectiveAtkSpeed || sub._sumSpec.atkSpeed
+                sub.casts = sub._sumSpec.count * nextUptime * durationSec * subRawSpeed
+                sub.bonusDamage = computeSummonBonusDamage(sub._sumSpec, sub.effectiveCd, sub._parentCasts)
+              }
+            }
+          }
+        }
+
+        const nextCastLoss = staged
+          .filter((x) => x.category === 'skill' && x.enabled)
+          .reduce((sum, x) => sum + Math.max(0, Number(x.casts) || 0) * skillCastLossSec, 0)
+        normalWindowSec = Math.max(0, durationSec - nextCastLoss)
+      }
+
+      for (const item of staged) {
+        if (item.category !== 'normal') continue
+        item.intervalSec = atkSpeedInfo.attackInterval
+        if (mode === 'auto') {
+          item.casts = item.enabled ? normalWindowSec * atkSpeedInfo.effectiveAtkSpeed : 0
+        }
+      }
+    }
+
+    if (mistDesc) {
+      mistStats = computeMistRotationStats(mistDesc.eq, mistDesc.tierLevel, {
+        durationSec,
+        skillCastsTotal: countSkillCastsForMist(),
+        normalCastsTotal: staged.filter((x) => x.category === 'normal' && x.enabled).reduce((s, x) => s + Math.max(0, Number(x.casts) || 0), 0),
+        uptimeMode,
+      })
     }
   }
 
@@ -483,13 +877,37 @@ export function calculateHeroDpsRotation({
   for (const id of effectState?.suitIds || []) {
     if (!selectedEffectIds.includes(id)) selectedEffectIds.push(id)
   }
-  for (const id of effectState?.equipIds || []) {
-    if (!selectedEffectIds.includes(id)) selectedEffectIds.push(id)
+  for (const d of equipDescriptors) {
+    if (!selectedEffectIds.includes(d.id)) selectedEffectIds.push(d.id)
   }
 
   const effectUptimeMap = {}
   const uptimeSummary = []
   const hpContext = { selfHpPct: atk.selfHpPct, targetHpPct: tgt.targetHpPct }
+
+  if (quickShadowDesc && normalEnabledEarly) {
+    uptimeSummary.push({
+      id: quickShadowDesc.id,
+      label: `${quickShadowDesc.eq.name}×${quickShadowDesc.stacks}`,
+      kind: 'atkSpeed',
+      ratio: 1,
+      enhancedHits: 0,
+      detail: `+${quickShadowSpeedPct}% 攻速`,
+      hpOk: true,
+    })
+  }
+  if (mistDesc && mistStats) {
+    const tierEntry = getEquipTierEntry(mistDesc.eq, mistDesc.tierLevel)
+    uptimeSummary.push({
+      id: mistDesc.id,
+      label: `${mistDesc.eq.name} ${tierEntry?.level || 4}阶`,
+      kind: 'mistSpeedAndCd',
+      ratio: mistStats.mistRatio,
+      enhancedHits: Math.round(mistStats.consumedStacks * 10) / 10,
+      detail: mistStats.detail,
+      hpOk: true,
+    })
+  }
 
   for (const id of selectedEffectIds) {
     if (!EFFECT_UPTIME_RULES[id]) continue
@@ -522,8 +940,37 @@ export function calculateHeroDpsRotation({
     })
   }
 
+  const starUptimeMap = {}
+  for (const db of globalStarEffects.domainBuffs) {
+    const srcSkill = staged.find((x) => x.id === db.skillId)
+    const up = (srcSkill && srcSkill.effectiveCd > 0)
+      ? Math.min(1, db.durationSec / srcSkill.effectiveCd)
+      : 1
+    starUptimeMap[db.id] = up
+    uptimeSummary.push({
+      id: `star::${db.id}`,
+      label: db.name,
+      kind: 'starDomain',
+      ratio: up,
+      enhancedHits: 0,
+      detail: `领域覆盖 ${Math.round(up * 100)}%（${db.durationSec}s / ${(srcSkill?.effectiveCd || db.durationSec).toFixed(1)}sCD）`,
+      hpOk: true,
+    })
+  }
+  for (const su of starSpeedUptimes) {
+    uptimeSummary.push({
+      id: `star::${su.id}`,
+      label: su.name,
+      kind: 'atkSpeed',
+      ratio: su.uptime,
+      enhancedHits: 0,
+      detail: `攻速+${Math.round(su.bonus * 10) / 10}%（覆盖${Math.round(su.uptime * 100)}%）`,
+      hpOk: true,
+    })
+  }
+
   // Stage 3: 用覆盖率字典重算受影响的技能 / 普攻期望与必暴加权
-  const hasUptimeRules = Object.keys(effectUptimeMap).length > 0
+  const hasUptimeRules = Object.keys(effectUptimeMap).length > 0 || Object.keys(starUptimeMap).length > 0
   if (hasUptimeRules) {
     for (const item of staged) {
       if (item.category === 'summon' || !item._skill) continue
@@ -537,6 +984,7 @@ export function calculateHeroDpsRotation({
         effectState,
         starSelection,
         effectUptimeMap,
+        starUptimeMap,
       })
 
       if (item.category === 'normal') {
@@ -600,13 +1048,9 @@ export function calculateHeroDpsRotation({
           if (!sumItem) continue
           sumItem.singleExpected = sum.singleExpected
           sumItem.critChance = sum.critChance
-          if (sumItem.enabled && sum.expiryBlastPerUnit > 0) {
+          if (sumItem.enabled && (sum.expiryBlastPerUnit > 0 || sum.extraSkillDps > 0 || sum.extraSkillSinglePerUnit > 0)) {
             const sumCycleCd = sum.cd > 0 ? sum.cd : item.effectiveCd
-            if (mode === 'auto') {
-              sumItem.bonusDamage = sumCycleCd > 0 ? (durationSec / sumCycleCd) * sum.count * sum.expiryBlastPerUnit : 0
-            } else {
-              sumItem.bonusDamage = sumItem._parentCasts * sum.count * sum.expiryBlastPerUnit
-            }
+            sumItem.bonusDamage = computeSummonBonusDamage(sum, sumCycleCd, sumItem._parentCasts)
           }
         }
       }
@@ -690,11 +1134,195 @@ export function calculateHeroDpsRotation({
     item.intervalSec = autoCasts > 0 ? durationSec / autoCasts : 0
   }
 
+  // Stage 5: 结算装备特技独立额外伤害段（溃敌 / 泼溅 / 水刃 / 闪电 / 弱毒）
+  const activeSkillCastsForEquip = staged
+    .filter((x) => x.category === 'skill' && (
+      x.enabled || (x.effectiveCd > 0 && staged.some((sub) => sub.id.startsWith(`sum::${x.id}::`) && sub.enabled))
+    ))
+    .reduce((s, x) => s + Math.max(0, Number(x.casts) || 0), 0)
+
+  for (const { eq } of equipDescriptors) {
+    const extra = eq.extraAttack
+    if (!extra) continue
+    const entryId = `eq::${eq.id}`
+    const cfg = abilityConfigs[entryId] || {}
+    const enabled = cfg.enabled !== false
+
+    const ev = buildEquipExtraEval({
+      eq,
+      extra,
+      hero,
+      atk,
+      tgt,
+      effectsCatalog,
+      effectState,
+      starSelection,
+      normalSkill: normalEntry?._eval?.skill || normalEntry?._skill || null,
+      normalLvIdx: normalEntry?._lvIdx || 0,
+    })
+    if (!ev) continue
+
+    let singleExpected = ev.result.expected
+    let autoCasts = 0
+    let intervalSec = 0
+    let triggerRuleLabel = ''
+
+    if (extra.kind === 'critEchoNormal') {
+      const critP = normalEntry?.enabled ? Math.max(0, Math.min(1, normalEntry.critChance || 0)) : 0
+      autoCasts = finalNormalCasts * critP
+      intervalSec = autoCasts > 0 ? durationSec / autoCasts : 0
+      triggerRuleLabel = `普攻暴击(${Math.round(critP * 100)}%)触发 · 50%范围伤`
+    } else if (extra.kind === 'everySkills') {
+      autoCasts = activeSkillCastsForEquip / Math.max(1, extra.every)
+      intervalSec = autoCasts > 0 ? durationSec / autoCasts : 0
+      triggerRuleLabel = `每${extra.every}次主动技能触发`
+    } else if (extra.kind === 'perNormalAtk') {
+      autoCasts = finalNormalCasts
+      intervalSec = autoCasts > 0 ? durationSec / autoCasts : 0
+      triggerRuleLabel = '每次普攻附带'
+    } else if (extra.kind === 'everyNormalAttacks') {
+      autoCasts = finalNormalCasts / Math.max(1, extra.every)
+      intervalSec = autoCasts > 0 ? durationSec / autoCasts : 0
+      triggerRuleLabel = `每${extra.every}次普攻触发`
+    } else if (extra.kind === 'normalProbDot') {
+      const tickSec = Math.max(0.1, Number(extra.tickSec) || 1)
+      const fullTicks = Math.max(1, Math.round((Number(extra.durationSec) || 5) / tickSec))
+      if (finalNormalCasts > 0) {
+        const normalRate = finalNormalCasts / durationSec
+        const meanInterval = Math.max(0.1, (Number(extra.cdSec) || 3) + 1 / Math.max(1e-6, normalRate * (Number(extra.prob) || 0.2)))
+        autoCasts = durationSec / meanInterval
+        const effectiveTicks = Math.min(fullTicks, meanInterval / tickSec)
+        singleExpected = ev.result.expected * effectiveTicks
+        intervalSec = meanInterval
+      } else {
+        singleExpected = ev.result.expected * fullTicks
+      }
+      triggerRuleLabel = `普攻${Math.round((extra.prob || 0.2) * 100)}%概率(${extra.cdSec}sCD) · ${extra.durationSec}s毒伤`
+    }
+
+    const casts = !enabled
+      ? 0
+      : (mode === 'auto' ? autoCasts : Math.max(0, Number(cfg.customCasts ?? Math.round(autoCasts * 10) / 10)))
+
+    staged.push({
+      id: entryId,
+      name: eq.name,
+      icon: '',
+      type: 'equip',
+      category: 'equip',
+      abilityIndex: 100 + staged.length,
+      hasDamage: true,
+      hasDot: extra.kind === 'normalProbDot',
+      dotTicks: extra.kind === 'normalProbDot' ? Math.max(1, Math.round((extra.durationSec || 5) / Math.max(0.1, extra.tickSec || 1))) : 1,
+      dotLabel: '',
+      enabled,
+      level: 1,
+      baseCd: 0,
+      effectiveCd: 0,
+      intervalSec,
+      intervalEditable: false,
+      minIntervalSec: 0,
+      triggerRuleLabel,
+      singleExpected,
+      critChance: ev.result.critChance,
+      segments: ev.skill?.segments || [],
+      casts,
+      cfg,
+    })
+  }
+
+  // Stage 5.5: 星阶独立派生输出项（如艾薇杜尔4星御灵守护 / 米拉贝尔2星唯我独尊 / 缇莎4星地脉潜能 / 皮塔4星山狐流血）
+  for (const proc of globalStarEffects.starProcs) {
+    const entryId = `starproc::${proc.id}`
+    const cfg = abilityConfigs[entryId] || {}
+    const enabled = cfg.enabled !== false
+
+    const syntheticStarSkill = {
+      id: entryId,
+      form: proc.form || 'skill',
+      crit: proc.allowCrit ? 'yes' : 'no',
+      segments: [{
+        damageType: proc.damageType || 'phyAtk',
+        elementType: proc.elementType || 'none',
+        scaling: proc.scaling || proc.damageType || 'phyAtk',
+      }],
+      levels: [{ segments: [[Number(proc.multiplier) || 0, 0]] }],
+    }
+    const ev = evaluateHeroAbility({
+      hero,
+      skill: syntheticStarSkill,
+      levelIndex: 0,
+      atk,
+      tgt,
+      effectsCatalog,
+      effectState,
+      starSelection,
+      allowCritOverride: Boolean(proc.allowCrit),
+      needFloatOverride: false,
+      forceRealCritOverride: proc.form === 'normalAtk' ? undefined : false,
+    })
+
+    let autoCasts = 0
+    let intervalSec = 0
+    let singleExpected = ev.result.expected
+
+    if (proc.kind === 'fixedInterval') {
+      const iv = Math.max(1, Number(proc.intervalSec) || 15)
+      autoCasts = (finalNormalCasts > 0 || finalSkillCasts > 0) ? durationSec / iv : 0
+      intervalSec = iv
+      singleExpected = ev.result.expected * Math.max(1, Number(proc.hits) || 1)
+    } else if (proc.kind === 'mirabelRage') {
+      const ragePerSec = (finalNormalCasts / durationSec) * 5 + (activeSkillCastsForEquip / durationSec) * 13
+      const cycleSec = (100 / Math.max(5, ragePerSec)) + 15
+      autoCasts = (finalNormalCasts > 0 || activeSkillCastsForEquip > 0) ? durationSec / cycleSec : 0
+      intervalSec = cycleSec
+    } else if (proc.kind === 'perSkillCast') {
+      autoCasts = Math.min(finalNormalCasts, activeSkillCastsForEquip)
+      intervalSec = autoCasts > 0 ? durationSec / autoCasts : 0
+    } else if (proc.kind === 'sustainedBuffDot') {
+      autoCasts = finalNormalCasts > 0 ? durationSec : 0
+      intervalSec = 1
+    }
+
+    const casts = !enabled
+      ? 0
+      : (mode === 'auto' ? autoCasts : Math.max(0, Number(cfg.customCasts ?? Math.round(autoCasts * 10) / 10)))
+
+    staged.push({
+      id: entryId,
+      name: proc.name,
+      icon: '',
+      type: 'talent',
+      category: 'talent',
+      abilityIndex: 200 + staged.length,
+      hasDamage: true,
+      hasDot: proc.kind === 'sustainedBuffDot',
+      dotTicks: proc.kind === 'sustainedBuffDot' ? 5 : 1,
+      dotLabel: '',
+      enabled,
+      level: 1,
+      baseCd: 0,
+      effectiveCd: 0,
+      intervalSec,
+      intervalEditable: false,
+      minIntervalSec: 0,
+      triggerRuleLabel: proc.ruleLabel || '',
+      singleExpected,
+      critChance: ev.result.critChance,
+      segments: ev.skill?.segments || [],
+      casts,
+      cfg,
+    })
+  }
+
   for (const item of staged) {
     delete item._eval
     delete item._lvIdx
     delete item._skill
+    delete item._baseEffCd
     delete item._parentCasts
+    delete item._parentSkillId
+    delete item._sumSpec
     delete item._dotDurationSec
   }
 
@@ -703,6 +1331,7 @@ export function calculateHeroDpsRotation({
   let skillDamage = 0
   let talentDamage = 0
   let summonDamage = 0
+  let equipDamage = 0
 
   const entries = staged.map((item) => {
     const damage = item.casts * item.singleExpected + (item.bonusDamage || 0)
@@ -711,6 +1340,7 @@ export function calculateHeroDpsRotation({
     if (item.category === 'normal') normalDamage += damage
     else if (item.category === 'skill') skillDamage += damage
     else if (item.category === 'summon') summonDamage += damage
+    else if (item.category === 'equip') equipDamage += damage
     else talentDamage += damage
     return {
       ...item,
@@ -739,6 +1369,7 @@ export function calculateHeroDpsRotation({
     skillDps: skillDamage / durationSec,
     talentDps: talentDamage / durationSec,
     summonDps: summonDamage / durationSec,
+    equipDps: equipDamage / durationSec,
     entries,
   }
 }

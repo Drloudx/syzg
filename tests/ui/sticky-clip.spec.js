@@ -31,7 +31,7 @@ import { expect, test } from '@playwright/test'
 const ROUTES = [
   '/items', '/furniture', '/equip', '/heroes', '/pets', '/monsters', '/tasks',
   '/events', '/exchange', '/recipes', '/achievement', '/petseggs',
-  '/dungeons', '/runes', '/misc', '/facilities',
+  '/dungeons', '/runes', '/misc', '/facilities', '/damage',
   '/facilities?facility=camp&mode=building',
   '/facilities?facility=camp&mode=research',
   '/chapters?view=list'

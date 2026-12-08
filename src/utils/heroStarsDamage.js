@@ -8,9 +8,11 @@
  * - combat：实战进图激活的独立乘区、技能倍率乘算（muPower *= 1+rate）、额外伤害段、必暴、暴伤、战斗加攻、目标降防等。
  */
 import { checkHpCondition, isEffectApplicable } from './damageEffects.js'
+import { getSkillDotProfile } from './damageDoTAndSummons.js'
 
 export const STAR_HP_CONDITIONS = {
   '03206': { target: 'target', op: 'lt', threshold: 50, suggestedHp: 40, label: '目标 HP < 50%' },
+  '03208': { target: 'target', op: 'lt', threshold: 50, suggestedHp: 40, label: '目标 HP < 50%' },
 }
 
 export function checkStarHpCondition(starOrId, context = {}) {
@@ -75,6 +77,17 @@ const COMBAT_STAR_EXTRACTORS = {
       return { mods: { tgtPhyDefPct: val, tgtMagicDefPct: val }, badge: `目标双防${Math.round(val * 100)}%` }
     },
   },
+  '00108': {
+    label: '护盾消失时重置技能1冷却（8秒内置冷却）',
+    when: { always: true },
+    extract: (p) => {
+      const cd = Math.max(1, num(p.cd, 8))
+      return {
+        skillResetHook: { skillId: p.skillId || '00102', intervalSec: cd },
+        badge: `破盾/消盾重置重锤眩晕（内置CD ${cd}s）`,
+      }
+    },
+  },
 
   // ===== 茜塔 005 =====
   '00505': {
@@ -104,8 +117,37 @@ const COMBAT_STAR_EXTRACTORS = {
     when: { always: true },
     extract: (p) => ({ mods: { unitAtkDamAdd: round4(p.damAddRate) }, badge: `全伤+${Math.round(num(p.damAddRate) * 100)}%` }),
   },
+  '00808': {
+    label: '技能2沙炎舞步附加5秒灼烧DoT',
+    when: { skillId: '00803' },
+    extract: () => ({
+      extraDots: [
+        {
+          name: '烈焰舞步灼烧（Buff DoT）',
+          damageType: 'magicAtk',
+          elementType: 'fire',
+          scaling: 'magicAtk',
+          multiplier: 0.3,
+          baseDamage: 0,
+          ticks: 5,
+        },
+      ],
+      badge: '技能2附加灼烧 30%/s×5s',
+    }),
+  },
 
   // ===== 可可娜 009 =====
+  '00905': {
+    label: '技能1夜鳞毒倍率提高并范围扩散',
+    when: { skillId: '00902' },
+    extract: (p) => {
+      const add = round4(p.buffDamAddRate)
+      return {
+        segmentMuPowerAdd: { 1: add },
+        badge: `夜鳞毒倍率+${Math.round(add * 100)}%`,
+      }
+    },
+  },
   '00907': {
     label: '最近友方物攻加成（仅对队友生效，测他人/组队可用）',
     when: { always: true },
@@ -113,6 +155,78 @@ const COMBAT_STAR_EXTRACTORS = {
       const bid = (p.addBuff || [])[0]
       const val = round4(buffs[bid]?.para?.atk)
       return { mods: { phyAtkPct: val }, badge: `最近友方物攻+${Math.round(val * 100)}%` }
+    },
+  },
+  '00908': {
+    label: '技能2改为发射16枚月光箭（对单全命中）',
+    when: { skillId: '00903' },
+    extract: (p) => {
+      const hits = Math.max(9, num(p.hitCount, 16))
+      return {
+        segmentTicksOverride: { 0: hits },
+        dotSummaryOverride: `月华齐射 ${hits} 枚月光箭（对单全命中）`,
+        badge: `月光箭 9 → ${hits} 枚`,
+      }
+    },
+  },
+
+  // ===== 缇莎 011 =====
+  '01105': {
+    label: '技能2附加5秒结晶持续魔法伤害',
+    when: { skillId: '01103' },
+    extract: (p, buffs) => {
+      const bConf = buffs[p.addBuffId] || {}
+      const d = bConf?.para?.damage || {}
+      const mul = round4(d.muPower)
+      const ticks = Math.max(1, Math.round(num(bConf.buffTime, 5) / Math.max(0.1, num(bConf?.para?.spTime, 1))))
+      return {
+        extraDots: mul > 0
+          ? [{
+              name: `${bConf.buffName || '结晶'}（Buff DoT）`,
+              damageType: d.damageType || 'magicAtk',
+              elementType: d.elementType || 'none',
+              scaling: d.muAddType || 'magicAtk',
+              multiplier: mul,
+              baseDamage: num(d.baseDamage, 0),
+              ticks,
+            }]
+          : [],
+        badge: `结晶 ${Math.round(mul * 100)}%/s×${ticks}s`,
+      }
+    },
+  },
+  '01107': {
+    label: '每触发天赋无尽魔力减少全技能冷却',
+    when: { always: true },
+    extract: (p) => {
+      const cdDownSec = num(p.cdDown)
+      return {
+        normalEveryCooldownCut: { every: 5, cdDownSec },
+        badge: `每5次普攻全技能CD -${cdDownSec}s`,
+      }
+    },
+  },
+  '01108': {
+    label: '施放技能后下1次普攻附加60%魔攻魔法伤害',
+    when: { always: true },
+    extract: (p, buffs) => {
+      const d = buffs[p.addBuffId]?.para?.damage || {}
+      const mul = round4(d.muPower || 0.6)
+      return {
+        starProc: {
+          id: '01108',
+          name: '地脉潜能（星阶4）',
+          kind: 'perSkillCast',
+          damageType: d.damageType || 'magicAtk',
+          elementType: d.elementType || 'none',
+          scaling: d.muAddType || 'magicAtk',
+          multiplier: mul,
+          form: 'normalAtk',
+          allowCrit: false,
+          ruleLabel: `每次放技能后下1次普攻附加 ${Math.round(mul * 100)}% 魔伤`,
+        },
+        badge: `放技能后下1次普攻+${Math.round(mul * 100)}%魔攻`,
+      }
     },
   },
 
@@ -124,6 +238,14 @@ const COMBAT_STAR_EXTRACTORS = {
       skillMultScale: round4(Math.max(0, num(p.muPowerAdd, 1) - 1)),
       badge: `普攻总倍率${Math.round(num(p.muPowerAdd) * 100)}%（单目标）`,
     }),
+  },
+  '01206': {
+    label: '房间仅剩1名敌人时攻速加成提高',
+    when: { always: true },
+    extract: (p) => {
+      const val = num(p.atkSpeedUp)
+      return { mods: { atkSpeedAddPct: val }, badge: `对单攻速+${val}%` }
+    },
   },
   '01208': {
     label: '小队仅剩自己时物攻提升',
@@ -145,6 +267,30 @@ const COMBAT_STAR_EXTRACTORS = {
     when: { skillIds: ['01402', '01403'] },
     extract: (p) => ({ mods: { eventMult: round4(p.skillDamAddRate) }, badge: `技能+${Math.round(num(p.skillDamAddRate) * 100)}%/名(连乘)` }),
   },
+  '01408': {
+    label: '普攻附加5秒15%物攻流血DoT',
+    when: { always: true },
+    extract: (p, buffs) => {
+      const bid = (p.addBuff || [])[0]
+      const d = buffs[bid]?.para?.damage || {}
+      const mul = round4(d.muPower || 0.15)
+      return {
+        starProc: {
+          id: '01408',
+          name: '山狐流血（星阶4）',
+          kind: 'sustainedBuffDot',
+          damageType: d.damageType || 'phyAtk',
+          elementType: d.elementType || 'none',
+          scaling: d.muAddType || 'phyAtk',
+          multiplier: mul,
+          form: 'buff',
+          allowCrit: false,
+          ruleLabel: `普攻维持流血每秒 ${Math.round(mul * 100)}% 物攻`,
+        },
+        badge: `普攻附加流血 ${Math.round(mul * 100)}%/s`,
+      }
+    },
+  },
 
   // ===== 芭杜尔 015 =====
   '01505': {
@@ -155,8 +301,66 @@ const COMBAT_STAR_EXTRACTORS = {
       return { extraSegs: seg ? [seg] : [], badge: `藤蔓缠绕追加${Math.round(num(p.damage?.muPower) * 100)}%风伤段` }
     },
   },
+  '01507': {
+    label: '技能1光环治愈按回复量倍率造成风属性范围技能伤',
+    when: { skillId: '01502' },
+    extract: (p, buffs) => {
+      // Buff_LuRenStar3.cs:46-65：取 1067_1 治疗倍率 0.35 × rate，每秒1跳持续5秒，formType=skill
+      const healConf = buffs['1067_1'] || {}
+      const healPower = num(healConf?.para?.muPower, 0.35)
+      const rate = num(p.rate, 2)
+      const mul = round4(healPower * rate)
+      const ticks = Math.max(1, Math.round(num(healConf.buffTime, 5)))
+      return {
+        extraSegs: [{
+          damageType: 'magicAtk',
+          elementType: 'wind',
+          scaling: 'magicAtk',
+          multiplier: mul,
+          baseDamage: 0,
+          allowCrit: false,
+        }],
+        segmentTicksOverride: { 0: ticks },
+        dotSummaryOverride: `光环治愈每秒 ${Math.round(mul * 100)}% 风属性技能伤（5s 共 ${ticks} 跳）`,
+        badge: `治疗转风伤 ${Math.round(mul * 100)}%/s×${ticks}s`,
+      }
+    },
+  },
 
   // ===== 奇瓦 019 =====
+  '01905': {
+    label: '技能1间隔缩短并附加燃烧DoT',
+    when: { skillId: '01902' },
+    extract: (p, buffs) => {
+      const intervalSec = round4(p.time || 0.49)
+      // QiWaSkill1.cs: totleTime=3s, t=0 立即触发 1 跳，WaitForSeconds(3) 在 [0, 3) 截断协程
+      const ticks = Math.max(1, Math.ceil((3 - 1e-6) / intervalSec))
+      const bid = (p.buffs || [])[0]
+      const bConf = buffs?.[bid] || {}
+      const dmg = bConf?.para?.damage || {}
+      const mul = round4(dmg.muPower)
+      // BuffControl.cs:432/978 canOverlay=false 每次命中销毁重挂并清零 spTimer，喷射结束后完整结算 5s=5 跳
+      const dotTicks = Math.max(1, Math.round(num(bConf.buffTime, 5) / Math.max(0.1, num(bConf?.para?.spTime, 1))))
+      return {
+        segmentTicksOverride: { 0: ticks },
+        dotSummaryOverride: `3s 喷射每 ${intervalSec}s 1 跳（共 ${ticks} 跳）+ 火种 1 段`,
+        extraDots: mul > 0
+          ? [
+              {
+                name: `${bConf.buffName || '燃烧'}（Buff DoT）`,
+                damageType: dmg.damageType || 'magicAtk',
+                elementType: dmg.elementType || 'fire',
+                scaling: dmg.muAddType || dmg.damageType || 'magicAtk',
+                multiplier: mul,
+                baseDamage: num(dmg.baseDamage, 0),
+                ticks: dotTicks,
+              },
+            ]
+          : [],
+        badge: `喷射${intervalSec}s(${ticks}跳)+燃烧${Math.round(mul * 100)}%/s×${dotTicks}s`,
+      }
+    },
+  },
   '01906': {
     label: '技能2事件独立连乘',
     when: { skillId: '01903' },
@@ -225,8 +429,46 @@ const COMBAT_STAR_EXTRACTORS = {
       return { extraSegs: seg ? [seg] : [], badge: `技能1追加${Math.round(num(p.skill1DamageAdd?.muPower) * 100)}%地伤段` }
     },
   },
+  '02508': {
+    label: '技能1额外散射2支弩箭（同目标后续50%伤害）',
+    maxStacks: 2,
+    defaultStacks: 1,
+    stackLabel: '额外命中散射箭',
+    when: { skillId: '02502' },
+    extract: (p) => {
+      const dec = round4(p.damDecRate || 0.5)
+      return {
+        skillMultScale: dec,
+        badge: `每多命中1支散射箭+${Math.round(dec * 100)}%`,
+      }
+    },
+  },
 
   // ===== 贝拉多娜 026 =====
+  '02605': {
+    label: '技能1附加10秒撕裂物理DoT',
+    when: { skillId: '02602' },
+    extract: (p, buffs) => {
+      const bConf = buffs[p.changeBuffId] || {}
+      const d = bConf?.para?.damage || {}
+      const mul = round4(d.muPower)
+      const ticks = Math.max(1, Math.round(num(bConf.buffTime, 10) / Math.max(0.1, num(bConf?.para?.spTime, 1))))
+      return {
+        extraDots: mul > 0
+          ? [{
+              name: `${bConf.buffName || '撕裂'}（Buff DoT）`,
+              damageType: d.damageType || 'phyAtk',
+              elementType: d.elementType || 'none',
+              scaling: d.muAddType || 'phyAtk',
+              multiplier: mul,
+              baseDamage: num(d.baseDamage, 0),
+              ticks,
+            }]
+          : [],
+        badge: `技能1附加撕裂 ${Math.round(mul * 100)}%/s×${ticks}s`,
+      }
+    },
+  },
   '02606': {
     label: '释放技能2后自身与蝙蝠物攻提高',
     when: { always: true },
@@ -283,6 +525,50 @@ const COMBAT_STAR_EXTRACTORS = {
   },
 
   // ===== 安娜 029 =====
+  '02905': {
+    label: '火精灵每3秒额外释放范围火属性魔法攻击',
+    when: { skillId: '02902' },
+    extract: (p) => {
+      const mul = round4(p.skillMuPower)
+      return {
+        summonMods: {
+          extraSkill: {
+            skillId: '02902',
+            name: '轻快和弦(每3s)',
+            intervalSec: 3,
+            multiplier: mul,
+            ticks: 1,
+            damageType: 'magicAtk',
+            elementType: 'fire',
+            crit: false,
+          },
+        },
+        badge: `火精灵每3s ${Math.round(mul * 100)}%范围火伤`,
+      }
+    },
+  },
+  '02906': {
+    label: '风精灵每4秒施放4秒风暴造成每秒风魔伤',
+    when: { skillId: '02903' },
+    extract: (p) => {
+      const mul = round4(p.skillMuPower)
+      return {
+        summonMods: {
+          extraSkill: {
+            skillId: '02903',
+            name: '热情和声风暴(每4s×4跳)',
+            intervalSec: 4,
+            multiplier: mul,
+            ticks: 4,
+            damageType: 'magicAtk',
+            elementType: 'wind',
+            crit: false,
+          },
+        },
+        badge: `风精灵风暴每秒 ${Math.round(mul * 100)}%×4s`,
+      }
+    },
+  },
   '02907': {
     label: '召唤精灵额外继承安娜属性',
     when: { skillIds: ['02902', '02903'] },
@@ -317,6 +603,17 @@ const COMBAT_STAR_EXTRACTORS = {
     when: { skillId: '03003' },
     extract: (p) => ({ skillMultScale: round4(p.damageAddRate), badge: `挑衅姿态倍率+${Math.round(num(p.damageAddRate) * 100)}%` }),
   },
+  '03008': {
+    label: '周围每名敌人提高8%技能冷却缩减（上限32%）',
+    maxStacks: 4,
+    defaultStacks: 1,
+    stackLabel: '6u范围内敌人数',
+    when: { always: true },
+    extract: (p) => {
+      const perEnemy = num(p.coolDownPerEnemy, 8)
+      return { mods: { coolDownPct: perEnemy }, badge: `冷却缩减+${perEnemy}%/敌` }
+    },
+  },
 
   // ===== 波特温 031 =====
   '03106': {
@@ -326,6 +623,26 @@ const COMBAT_STAR_EXTRACTORS = {
       const val = num(buffs[p.addBuffId]?.para?.attr?.phyDef?.percent)
       return { mods: { tgtPhyDefPct: val }, badge: `目标物防${Math.round(val * 100)}%` }
     },
+  },
+  '03107': {
+    label: '每次触发天赋钉刺箭袋减少全技能冷却',
+    when: { always: true },
+    extract: (p) => {
+      const cdDownSec = num(p.cdDown)
+      return {
+        normalEveryCooldownCut: { every: 5, cdDownSec },
+        badge: `每5次普攻全技能CD -${cdDownSec}s`,
+      }
+    },
+  },
+  '03108': {
+    label: '技能1额外再射击一轮五发箭矢（对单2箭）',
+    when: { skillId: '03102' },
+    extract: () => ({
+      segmentTicksOverride: { 0: 2 },
+      dotSummaryOverride: '额外再射一轮五箭（对单共 2 箭命中）',
+      badge: '多重射击再射一轮(对单×2)',
+    }),
   },
 
   // ===== 诺姿 032 =====
@@ -339,6 +656,20 @@ const COMBAT_STAR_EXTRACTORS = {
     when: { skillId: '03203' },
     hpCondition: STAR_HP_CONDITIONS['03206'],
     extract: (p) => ({ skillMultScale: round4(p.lowHpDamageAddRate), badge: `目标<50%HP 断命十字倍率+${Math.round(num(p.lowHpDamageAddRate) * 100)}%` }),
+  },
+  '03208': {
+    label: '追猎印记上限升至5层 & 技能命中半血以下返还15%冷却',
+    when: { always: true },
+    hpCondition: STAR_HP_CONDITIONS['03208'],
+    extract: (p) => {
+      const refund = round4(p.cooldownRefundRate || 0.15)
+      // Hero032Talent.cs: 每层 +3% phyAtk、+3% atkSpeed，4星从3层扩至5层（+2层 = +6% 物攻/+6% 攻速）
+      return {
+        mods: { phyAtkPct: 0.06, atkSpeedAddPct: 6 },
+        skillCdMult: Math.max(0.1, 1 - refund),
+        badge: `目标<50%HP 额外+2层追猎(+6%物攻/攻速) · 技能CD×${(1 - refund).toFixed(2)}`,
+      }
+    },
   },
 
   // ===== 乌帕·萝特 033 =====
@@ -361,6 +692,14 @@ const COMBAT_STAR_EXTRACTORS = {
     label: '技能1倍率提升',
     when: { skillId: '03402' },
     extract: (p) => ({ skillMultScale: round4(p.skill_1DamAddRate), badge: `跃涌浪潮倍率+${Math.round(num(p.skill_1DamAddRate) * 100)}%` }),
+  },
+  '03406': {
+    label: '所有技能冷却时间缩短',
+    when: { always: true },
+    extract: (p) => {
+      const cdr = num(p.addNewBuff?.newBuffPara?.attr?.skillCool?.baseValue)
+      return { mods: { coolDownPct: cdr }, badge: `冷却缩减+${cdr}%` }
+    },
   },
   '03407': {
     label: '按场上召唤物数提高魔攻',
@@ -387,12 +726,54 @@ const COMBAT_STAR_EXTRACTORS = {
     when: { skillId: '03602' },
     extract: (p) => ({ mods: { eventMult: round4(p.skillDamAdd) }, badge: `水球术×${(1 + num(p.skillDamAdd)).toFixed(2)}` }),
   },
+  '03608': {
+    label: '技能2水之领域提供水伤+15%与敌方易伤+10%（10秒）',
+    when: { always: true },
+    extract: (p, buffs) => {
+      const waterVal = round4(buffs[p.heroAddBuffId]?.para?.damAddItems?.[0]?.value ?? 0.15)
+      const vulnVal = round4(buffs[p.monAddBuffId]?.para?.damAddValue ?? 0.1)
+      const dur = Math.max(1, num(p.durTime, 10))
+      return {
+        domainBuff: {
+          id: '03608',
+          name: '水之领域',
+          skillId: '03603',
+          durationSec: dur,
+          damAddElement: { water: waterVal },
+          unitDamageAdd: vulnVal,
+        },
+        badge: `水之领域(${dur}s) 水伤+${Math.round(waterVal * 100)}%·易伤+${Math.round(vulnVal * 100)}%`,
+      }
+    },
+  },
 
   // ===== 埃迪蒂 041 =====
   '04106': {
     label: '技能1倍率提升',
     when: { skillId: '04102' },
     extract: (p) => ({ skillMultScale: round4(p.skill_1DamAddRate), badge: `涌流斩倍率+${Math.round(num(p.skill_1DamAddRate) * 100)}%` }),
+  },
+  '04107': {
+    label: '技能2对命中目标附加3秒流血DoT',
+    when: { skillId: '04103' },
+    extract: (p) => {
+      const mul = round4(p.buffDamRate)
+      const ticks = Math.max(1, Math.round(num(p.buffDurTime, 3)))
+      return {
+        extraDots: mul > 0
+          ? [{
+              name: '血澜流血（Buff DoT）',
+              damageType: 'phyAtk',
+              elementType: 'none',
+              scaling: 'phyAtk',
+              multiplier: mul,
+              baseDamage: 0,
+              ticks,
+            }]
+          : [],
+        badge: `狂澜刺附加流血 ${Math.round(mul * 100)}%/s×${ticks}s`,
+      }
+    },
   },
 
   // ===== 阿娜洛洁 043 =====
@@ -449,6 +830,18 @@ const COMBAT_STAR_EXTRACTORS = {
       return { mods: { magicAtkPct: val }, maxStacksOverride: maxLay, badge: `魔攻+${Math.round(val * 100)}%/层(至多${maxLay}层)` }
     },
   },
+  '04508': {
+    label: '技能1五雷轰顶重复施放一次',
+    when: { skillId: '04502' },
+    extract: (p) => {
+      const extra = Math.max(1, num(p.skillAtkAddCount, 1))
+      return {
+        segmentTicksOverride: { 1: 1 + extra },
+        dotSummaryOverride: `奔涌雷电对主目标重击 ${1 + extra} 段 + 周围溅射 1 段`,
+        badge: `五雷轰顶主目标重击 ×${1 + extra}`,
+      }
+    },
+  },
 
   // ===== 迈妮娅 046 =====
   '04605': {
@@ -472,6 +865,17 @@ const COMBAT_STAR_EXTRACTORS = {
       return { mods: { crit: val }, badge: `暴击+${val}%/层` }
     },
   },
+  '04706': {
+    label: '普攻命中眩晕/撕裂目标提高攻速（8秒）',
+    when: { always: true },
+    extract: (p) => {
+      const spd = num(p.addNewBuff?.newBuffPara?.attr?.atkSpeed?.baseValue)
+      return {
+        atkSpeedBuff: { id: '04706', name: '嗜血狂热', bonusPct: spd, durationSec: 8, trigger: 'always' },
+        badge: `对异常普攻攻速+${spd}%（8s）`,
+      }
+    },
+  },
   '04708': {
     label: '普攻对眩晕/撕裂目标独立连乘',
     when: { form: 'normalAtk' },
@@ -492,6 +896,17 @@ const COMBAT_STAR_EXTRACTORS = {
     when: { skillId: '04902' },
     extract: (p) => ({ skillMultScale: round4(p.skillDamAddRate), badge: `集束箭头倍率+${Math.round(num(p.skillDamAddRate) * 100)}%` }),
   },
+  '04907': {
+    label: '周期性使下个技能冷却时间缩短50%',
+    when: { always: true },
+    extract: (p) => {
+      const iv = Math.max(1, num(p.cd, 18))
+      return {
+        periodicHalfCdIntervalSec: iv,
+        badge: `每 ${iv}s 首个技能CD减半`,
+      }
+    },
+  },
   '04908': {
     label: '技能2特殊攻击必定暴击',
     when: { skillId: '04903' },
@@ -499,6 +914,29 @@ const COMBAT_STAR_EXTRACTORS = {
   },
 
   // ===== 米拉贝尔 050 =====
+  '05006': {
+    label: '每次进入狂怒造成600%地属性范围物理伤害',
+    when: { always: true },
+    extract: (p) => {
+      const d = p.damage || {}
+      const mul = round4(d.muPower)
+      return {
+        starProc: {
+          id: '05006',
+          name: '唯我独尊（进狂怒）',
+          kind: 'mirabelRage',
+          damageType: d.damageType || 'phyAtk',
+          elementType: d.elementType || 'earth',
+          scaling: d.muAddType || 'phyAtk',
+          multiplier: mul,
+          form: 'skill',
+          allowCrit: false,
+          ruleLabel: `每次进入狂怒造成 ${Math.round(mul * 100)}% 地物理`,
+        },
+        badge: `进狂怒范围震击 ${Math.round(mul * 100)}% 地伤`,
+      }
+    },
+  },
   '05008': {
     label: '狂怒状态下物理攻击提高',
     when: { always: true },
@@ -557,6 +995,32 @@ const COMBAT_STAR_EXTRACTORS = {
       return { mods: { phyAtkPct: val }, maxStacksOverride: maxLay, badge: `物攻+${Math.round(val * 100)}%/层(至多${maxLay}层)` }
     },
   },
+  '05308': {
+    label: '每15秒自动对最近敌人造成2×150%风属性普攻伤害',
+    when: { always: true },
+    extract: (p) => {
+      const d = p.damage || {}
+      const mul = round4(d.muPower || 1.5)
+      const cd = Math.max(1, num(p.cd, 15))
+      return {
+        starProc: {
+          id: '05308',
+          name: '御灵守护（星阶4）',
+          kind: 'fixedInterval',
+          intervalSec: cd,
+          hits: 2,
+          damageType: d.damageType || 'phyAtk',
+          elementType: d.elementType || 'wind',
+          scaling: d.muAddType || 'phyAtk',
+          multiplier: mul,
+          form: 'normalAtk',
+          allowCrit: true,
+          ruleLabel: `每 ${cd}s 自动 2×${Math.round(mul * 100)}% 风属性普攻`,
+        },
+        badge: `每${cd}s自动 2×${Math.round(mul * 100)}%风伤`,
+      }
+    },
+  },
 
   // ===== 迦南 055 =====
   '05505': {
@@ -565,6 +1029,31 @@ const COMBAT_STAR_EXTRACTORS = {
     extract: (p) => {
       const seg = toSeg(p.damage)
       return { extraSegs: seg ? [seg] : [], badge: `秘剑追加${Math.round(num(p.damage?.muPower) * 100)}%风斩段` }
+    },
+  },
+  '05506': {
+    label: '释放任意技能后攻速加成提高（持续5秒）',
+    when: { always: true },
+    extract: (p, buffs) => {
+      const bConf = buffs[p.addBuffId] || {}
+      const spd = num(bConf?.para?.attr?.atkSpeed?.baseValue)
+      const dur = Math.max(1, num(bConf.buffTime, 5))
+      return {
+        atkSpeedBuff: { id: '05506', name: '身剑合一', bonusPct: spd, durationSec: dur, trigger: 'doSkillEnd' },
+        badge: `放技能攻速+${spd}%（${dur}s）`,
+      }
+    },
+  },
+  '05507': {
+    label: '技能2额外进行1次穿梭攻击（4 → 5 次）',
+    when: { skillId: '05503' },
+    extract: (p) => {
+      const ticks = 4 + Math.max(1, num(p.addAtkNum, 1))
+      return {
+        segmentTicksOverride: { 0: ticks },
+        dotSummaryOverride: `穿梭攻击 ${ticks} 次`,
+        badge: `奥义·神鸦渡 穿梭 4 → ${ticks} 次`,
+      }
     },
   },
   '05508': {
@@ -604,6 +1093,50 @@ const COMBAT_STAR_EXTRACTORS = {
     },
   },
 
+  // ===== 斯卡莉安 061 =====
+  '06105': {
+    label: '技能1旋转次数8→10次 & 命中降目标物理防御（8秒）',
+    when: { always: true },
+    extract: (p) => {
+      const defPct = num(p.addNewBuff?.newBuffPara?.attr?.phyDef?.percent, -0.2)
+      return {
+        mods: { tgtPhyDefPct: defPct },
+        skillTicksTargetId: '06102',
+        segmentTicksOverrideOnTarget: { 1: 10 },
+        dotSummaryOverrideOnTarget: '旋转 10 次 + 收尾重击 1 段',
+        badge: `狱锤旋转8→10次 · 目标物防${Math.round(defPct * 100)}%`,
+      }
+    },
+  },
+  '06106': {
+    label: '技能2罪魂裂痕直接伤害提高',
+    when: { skillId: '06103' },
+    extract: (p) => {
+      const rate = round4(p.skill2DamAddRate)
+      // Hero061Skill2.cs:56-59 放大 damage(段0) 与 spDamage(段1)，不改变反伤与诅咒DoT倍率
+      return {
+        segmentMultScales: { 0: rate, 1: rate },
+        badge: `罪魂裂痕直伤+${Math.round(rate * 100)}%`,
+      }
+    },
+  },
+  '06107': {
+    label: '受击叠层提高物理伤害（一区物伤加成）',
+    maxStacks: 12,
+    defaultStacks: 8,
+    stackLabel: '赎罪层数',
+    when: { always: true },
+    extract: (p) => {
+      const maxLay = num(p.addNewBuff?.newBuffPara?.maxLayPara, 8)
+      const val = round4(p.addNewBuff?.newBuffPara?.damAdd?.phy)
+      return {
+        mods: { damAddPhy: val },
+        maxStacksOverride: maxLay,
+        badge: `物伤+${Math.round(val * 100)}%/层(至多${maxLay}层)`,
+      }
+    },
+  },
+
   // ===== 露比特·鲁特 062 =====
   '06205': {
     label: '技能1倍率提升',
@@ -616,6 +1149,14 @@ const COMBAT_STAR_EXTRACTORS = {
     extract: (p) => {
       const val = round4(p.addNewBuffConf?.newBuffPara?.damAddRate)
       return { mods: { unitAtkDamAdd: val }, badge: `伙伴全伤+${Math.round(val * 100)}%` }
+    },
+  },
+  '06208': {
+    label: '盛宴补给提供全队伤害+8%（前2房间生效，每3房循环）',
+    when: { always: true },
+    extract: (p, buffs) => {
+      const val = round4(buffs[p.addTalentBuffId]?.para?.attr?.atkDamAdd?.baseValue ?? 0.08)
+      return { mods: { unitAtkDamAdd: val }, badge: `盛宴全伤+${Math.round(val * 100)}%（2/3房间覆盖）` }
     },
   },
 
@@ -631,6 +1172,17 @@ const COMBAT_STAR_EXTRACTORS = {
     extract: (p) => {
       const seg = toSeg(p.damageFire)
       return { extraSegs: seg ? [seg] : [], badge: `霜烬终结追加${Math.round(num(p.damageFire?.muPower) * 100)}%魔攻伤` }
+    },
+  },
+  '06407': {
+    label: '每次释放技能后提高自身攻速（持续8秒）',
+    when: { always: true },
+    extract: (p) => {
+      const spd = num(p.addNewBuff?.newBuffPara?.attr?.atkSpeed?.baseValue)
+      return {
+        atkSpeedBuff: { id: '06407', name: '先时激励', bonusPct: spd, durationSec: 8, trigger: 'doSkillEnd' },
+        badge: `放技能攻速+${spd}%（8s）`,
+      }
     },
   },
   '06408': {
@@ -682,6 +1234,17 @@ const COMBAT_STAR_EXTRACTORS = {
     when: { skillId: '06602' },
     extract: (p) => ({ skillMultScale: round4(p.skill1DamAdd), badge: `冰岩凿击倍率+${Math.round(num(p.skill1DamAdd) * 100)}%` }),
   },
+  '06606': {
+    label: '击碎冰岩时提高攻速（持续8秒）',
+    when: { always: true },
+    extract: (p) => {
+      const spd = num(p.speedAddNewBuff?.newBuffPara?.attr?.atkSpeed?.baseValue)
+      return {
+        atkSpeedBuff: { id: '06606', name: '探险家的振奋', bonusPct: spd, durationSec: 8, trigger: 'doSkillEnd' },
+        badge: `碎冰攻速+${spd}%（8s）`,
+      }
+    },
+  },
 
   // ===== 修瓦莉 069 =====
   '06905': {
@@ -709,12 +1272,41 @@ const COMBAT_STAR_EXTRACTORS = {
       badge: `骑士连击倍率+${Math.round(num(p.damageAddRate) * 100)}% · 首段必暴`,
     }),
   },
+  '06908': {
+    label: '攻击蜂毒目标叠层提高攻速（最高5层）',
+    maxStacks: 5,
+    defaultStacks: 5,
+    stackLabel: '越战层数',
+    when: { always: true },
+    extract: (p) => {
+      const maxLay = num(p.addNewBuff?.newBuffPara?.maxLayPara, 5)
+      const spd = num(p.addNewBuff?.newBuffPara?.attr?.atkSpeed?.baseValue, 8)
+      return {
+        mods: { atkSpeedAddPct: spd },
+        maxStacksOverride: maxLay,
+        badge: `攻速+${spd}%/层(至多${maxLay}层)`,
+      }
+    },
+  },
 
   // ===== 洛莉安 071 =====
   '07105': {
     label: '技能1基础倍率提升',
     when: { skillId: '07102' },
     extract: (p) => ({ skillMultScale: round4(p.skill1DamRateAdd), badge: `幽夜领域倍率+${Math.round(num(p.skill1DamRateAdd) * 100)}%` }),
+  },
+  '07107': {
+    label: '技能2每秒幽夜法球数量增至4/5枚（并提升献祭伤害比）',
+    when: { skillId: '07103' },
+    extract: (p) => {
+      const orbs = Math.max(3, num(p.skill2NewAtkCount, 4))
+      const hpAdd = Math.round(num(p.skill2HpDamRateAdd) * 100)
+      return {
+        segmentTicksOverride: { 0: orbs },
+        dotSummaryOverride: `每秒生成 ${orbs} 枚幽夜法球（单次齐射，献祭伤害比 +${hpAdd}%）`,
+        badge: `法球3→${orbs}枚 · 献祭比+${hpAdd}%`,
+      }
+    },
   },
   '07108': {
     label: '累计失血40%后全伤提升',
@@ -800,6 +1392,15 @@ function addMods(acc, mods, scale = 1) {
   if (mods.magicAtkPct) acc.magicAtkPct += num(mods.magicAtkPct) * scale
   if (mods.crit) acc.crit += num(mods.crit) * scale
   if (mods.critDam) acc.critDam += num(mods.critDam) * scale
+  if (mods.atkSpeedAddPct) acc.atkSpeedAddPct += num(mods.atkSpeedAddPct) * scale
+  if (mods.coolDownPct) acc.coolDownPct += num(mods.coolDownPct) * scale
+  if (mods.damAddPhy) acc.damAddPhy += num(mods.damAddPhy) * scale
+  if (mods.damAddMagic) acc.damAddMagic += num(mods.damAddMagic) * scale
+  if (mods.damAddElement) {
+    for (const el of ['fire', 'water', 'wind', 'earth']) {
+      if (mods.damAddElement[el]) acc.damAddElement[el] += num(mods.damAddElement[el]) * scale
+    }
+  }
   if (mods.tagDamAdd) acc.tagDamAdd += num(mods.tagDamAdd) * scale
   if (mods.tgtPhyDefPct) acc.tgtPhyDefPct += num(mods.tgtPhyDefPct) * scale
   if (mods.tgtMagicDefPct) acc.tgtMagicDefPct += num(mods.tgtMagicDefPct) * scale
@@ -808,6 +1409,11 @@ function addMods(acc, mods, scale = 1) {
   if (mods.unitMagicDamAdd) acc.unitMagicDamAdd += num(mods.unitMagicDamAdd) * scale
   if (mods.unitNormalDamAdd) acc.unitNormalDamAdd += num(mods.unitNormalDamAdd) * scale
   if (mods.unitSkillDamAdd) acc.unitSkillDamAdd += num(mods.unitSkillDamAdd) * scale
+  if (mods.unitElemDamAdd) {
+    for (const el of ['fire', 'water', 'wind', 'earth']) {
+      if (mods.unitElemDamAdd[el]) acc.unitElemDamAdd[el] += num(mods.unitElemDamAdd[el]) * scale
+    }
+  }
   if (mods.unitDamageAdd) acc.unitDamageAdd += num(mods.unitDamageAdd) * scale
   if (mods.eventMult) acc.extraEventMult *= (1 + num(mods.eventMult) * scale)
 }
@@ -829,6 +1435,9 @@ export function calculateHeroStarEffects(hero, starSelection = {}, skill = null,
     magicAtkPct: 0,
     crit: 0,
     critDam: 0,
+    atkSpeedAddPct: 0,
+    coolDownPct: 0,
+    skillCdMult: 1,
     realCrit: false,
     allowCritOverrideFromStar: null,
     damAddPhy: 0,
@@ -846,10 +1455,20 @@ export function calculateHeroStarEffects(hero, starSelection = {}, skill = null,
     unitDamageAdd: 0,
     extraEventMult: 1,
     skillMultScale: 1,
+    segmentMultScales: {},
     muPowerAdd: 0,
+    segmentMuPowerAdd: {},
     firstHitRealCrit: false,
     extraSegs: [],
     extraDots: [],
+    segmentTicksOverride: {},
+    dotSummaryOverride: '',
+    atkSpeedBuffs: [],
+    normalEveryCooldownCuts: [],
+    periodicHalfCdIntervalSec: 0,
+    skillResetHooks: [],
+    domainBuffs: [],
+    starProcs: [],
     summonMods: {
       summonUnitAtkDamAdd: 0,
       summonPhyAtkPct: 0,
@@ -859,6 +1478,7 @@ export function calculateHeroStarEffects(hero, starSelection = {}, skill = null,
       summonDurtimeAdd: 0,
       summonExtraCount: 0,
       expiryBlasts: [],
+      extraSkills: [],
     },
     activeCount: 0,
     blockedByHp: [],
@@ -897,10 +1517,53 @@ export function calculateHeroStarEffects(hero, starSelection = {}, skill = null,
     if (entry.normalEventMult && context?.form === 'normalAtk') {
       acc.extraEventMult *= (1 + num(entry.normalEventMult) * stacks)
     }
+    if (entry.skillTicksTargetId && skill?.id === entry.skillTicksTargetId) {
+      if (entry.segmentTicksOverrideOnTarget) {
+        acc.segmentTicksOverride = { ...acc.segmentTicksOverride, ...entry.segmentTicksOverrideOnTarget }
+      }
+      if (entry.dotSummaryOverrideOnTarget) {
+        acc.dotSummaryOverride = entry.dotSummaryOverrideOnTarget
+      }
+    }
 
     if (!scoped) continue
 
     addMods(acc, entry.mods, stacks)
+    if (entry.domainBuff) {
+      acc.domainBuffs.push(entry.domainBuff)
+      const upRatio = context?.starUptimeMap && typeof context.starUptimeMap[star.id] === 'number'
+        ? Math.max(0, Math.min(1, context.starUptimeMap[star.id]))
+        : 1
+      if (upRatio > 0) {
+        addMods(acc, {
+          damAddElement: entry.domainBuff.damAddElement,
+          unitDamageAdd: entry.domainBuff.unitDamageAdd,
+        }, upRatio)
+      }
+    }
+    if (entry.skillCdMult) {
+      acc.skillCdMult *= num(entry.skillCdMult, 1)
+    }
+    if (entry.atkSpeedBuff) {
+      acc.atkSpeedBuffs.push(entry.atkSpeedBuff)
+    }
+    if (entry.normalEveryCooldownCut) {
+      acc.normalEveryCooldownCuts.push(entry.normalEveryCooldownCut)
+    }
+    if (entry.periodicHalfCdIntervalSec) {
+      const iv = num(entry.periodicHalfCdIntervalSec)
+      if (iv > 0) {
+        acc.periodicHalfCdIntervalSec = acc.periodicHalfCdIntervalSec > 0
+          ? Math.min(acc.periodicHalfCdIntervalSec, iv)
+          : iv
+      }
+    }
+    if (entry.skillResetHook) {
+      acc.skillResetHooks.push(entry.skillResetHook)
+    }
+    if (entry.starProc) {
+      acc.starProcs.push(entry.starProc)
+    }
     if (entry.summonMods && (!entry.summonSkillIds || entry.summonSkillIds.includes(skill?.id))) {
       const sm = entry.summonMods
       if (sm.summonUnitAtkDamAdd) acc.summonMods.summonUnitAtkDamAdd += num(sm.summonUnitAtkDamAdd)
@@ -911,12 +1574,24 @@ export function calculateHeroStarEffects(hero, starSelection = {}, skill = null,
       if (sm.summonDurtimeAdd) acc.summonMods.summonDurtimeAdd += num(sm.summonDurtimeAdd)
       if (sm.summonExtraCount) acc.summonMods.summonExtraCount += num(sm.summonExtraCount)
       if (sm.expiryBlast) acc.summonMods.expiryBlasts.push(sm.expiryBlast)
+      if (sm.extraSkill) acc.summonMods.extraSkills.push(sm.extraSkill)
     }
     if (entry.skillMultScale) {
-      acc.skillMultScale *= (1 + num(entry.skillMultScale))
+      acc.skillMultScale *= (1 + num(entry.skillMultScale) * (maxStacks > 1 ? stacks : 1))
+    }
+    if (entry.segmentMultScales && typeof entry.segmentMultScales === 'object') {
+      for (const [sIdx, r] of Object.entries(entry.segmentMultScales)) {
+        const cur = acc.segmentMultScales[sIdx] ?? 1
+        acc.segmentMultScales[sIdx] = cur * (1 + num(r))
+      }
     }
     if (entry.muPowerAdd) {
       acc.muPowerAdd += num(entry.muPowerAdd)
+    }
+    if (entry.segmentMuPowerAdd && typeof entry.segmentMuPowerAdd === 'object') {
+      for (const [sIdx, addVal] of Object.entries(entry.segmentMuPowerAdd)) {
+        acc.segmentMuPowerAdd[sIdx] = num(acc.segmentMuPowerAdd[sIdx], 0) + num(addVal)
+      }
     }
     if (Array.isArray(entry.allowCritSkillIds) && entry.allowCritSkillIds.includes(skill?.id)) {
       acc.allowCritOverrideFromStar = true
@@ -932,6 +1607,15 @@ export function calculateHeroStarEffects(hero, starSelection = {}, skill = null,
     }
     if (Array.isArray(entry.extraDots) && entry.extraDots.length) {
       acc.extraDots.push(...entry.extraDots)
+    }
+    if (entry.segmentTicksOverride && typeof entry.segmentTicksOverride === 'object') {
+      acc.segmentTicksOverride = {
+        ...acc.segmentTicksOverride,
+        ...entry.segmentTicksOverride,
+      }
+    }
+    if (entry.dotSummaryOverride) {
+      acc.dotSummaryOverride = entry.dotSummaryOverride
     }
   }
 
@@ -949,7 +1633,9 @@ export function applyStarTransformsToSkill(skill, levelIndex = 0, starEffects = 
   if (!lvData) return skill
 
   const scale = num(starEffects.skillMultScale, 1)
+  const segScales = starEffects.segmentMultScales || {}
   const addPower = num(starEffects.muPowerAdd, 0)
+  const segPowerAdd = starEffects.segmentMuPowerAdd || {}
   const baseDefs = Array.isArray(skill.segments) ? skill.segments : []
   const baseVals = Array.isArray(lvData.segments) ? lvData.segments : []
   const extraSegs = Array.isArray(starEffects.extraSegs) ? starEffects.extraSegs : []
@@ -959,8 +1645,10 @@ export function applyStarTransformsToSkill(skill, levelIndex = 0, starEffects = 
     ...(idx === 0 && starEffects.firstHitRealCrit ? { realCrit: true } : {}),
   }))
   const nextVals = baseVals.map((pair, idx) => {
-    const mult = num(pair?.[0], 0) * scale + (idx === 0 ? addPower : 0)
-    const base = Math.trunc(num(pair?.[1], 0) * scale)
+    const s = scale * num(segScales[idx], 1)
+    const add = (idx === 0 ? addPower : 0) + num(segPowerAdd[idx], 0)
+    const mult = num(pair?.[0], 0) * s + add
+    const base = Math.trunc(num(pair?.[1], 0) * s)
     return [mult, base]
   })
 
@@ -981,12 +1669,32 @@ export function applyStarTransformsToSkill(skill, levelIndex = 0, starEffects = 
     : lv))
 
   const starExtraDots = Array.isArray(starEffects.extraDots) ? starEffects.extraDots : []
+  const ticksOverride = starEffects.segmentTicksOverride && typeof starEffects.segmentTicksOverride === 'object'
+    ? starEffects.segmentTicksOverride
+    : null
+  const hasTicksOverride = Boolean(ticksOverride && Object.keys(ticksOverride).length)
+  const hasSummaryOverride = Boolean(starEffects.dotSummaryOverride)
+  const baseProfile = (hasTicksOverride || hasSummaryOverride)
+    ? (skill.dotProfile || getSkillDotProfile(skill.id) || {})
+    : null
 
   return {
     ...skill,
     crit: starEffects.allowCritOverrideFromStar ? 'yes' : skill.crit,
     segments: nextDefs,
     levels: nextLevels,
+    ...(baseProfile
+      ? {
+          dotProfile: {
+            ...baseProfile,
+            segmentTicks: {
+              ...(baseProfile.segmentTicks || {}),
+              ...(ticksOverride || {}),
+            },
+            ...(hasSummaryOverride ? { summaryLabel: starEffects.dotSummaryOverride } : {}),
+          },
+        }
+      : {}),
     ...(starExtraDots.length
       ? { starExtraDots: [...(Array.isArray(skill.starExtraDots) ? skill.starExtraDots : []), ...starExtraDots] }
       : {}),

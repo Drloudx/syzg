@@ -24,6 +24,7 @@ import {
   compareAgainstBaseline,
   decodeSharePayload,
   encodeCompactShareCode,
+  evaluateAbilityExtraEquipHits,
   evaluateHeroAbility,
 } from '../../src/utils/damageDps.js'
 import {
@@ -264,7 +265,7 @@ test('魔物特性、套装与装备词条特效目录已过滤隐藏装备且�
   assert.equal(validateResource('data/parsed/damage-calc.json', data), true)
   assert.equal(data.effects.pets.length, 22)
   assert.equal(data.effects.suits.length, 8)
-  assert.equal(data.effects.equips.length, 5)
+  assert.equal(data.effects.equips.length, 12)
 
   // 已隐藏的 4/5 阶套装与 SP2/4/5 阶词条不得进入目录
   const suitIds = new Set(data.effects.suits.map((s) => s.id))
@@ -1114,4 +1115,285 @@ test('无冷却伤害被动按各自机制自动推算，受击型被动保留�
   assert.equal(eTalent.minIntervalSec, 4)
   assert.equal(eTalent.intervalSec, 4)
   assert.ok(Math.abs(eTalent.casts - 30 / 4) < 1e-6)
+})
+
+test('幽界薄雾（含4阶2技能减CD）、疾影攻速与溃敌/泼溅/水刃/闪电/弱毒装备特技结算', () => {
+  const data = JSON.parse(readFileSync('public/data/parsed/damage-calc.json', 'utf8'))
+  const qiwa = data.heroes.find((h) => h.id === 'hero_019')
+  const baseAtk = {
+    level: 50,
+    phyAtk: 4500,
+    magicAtk: 4500,
+    maxHp: 12000,
+    crit: 25,
+    critDam: 160,
+    atkSpeedAddPct: 0,
+    coolDownPct: 0,
+  }
+  const baseTgt = { level: 50, phyDef: 0, magicDef: 0, critRes: 0 }
+
+  // 1. 幽界薄雾 3阶（仅攻速）vs 4阶满级（攻速 + 每次耗层2技能CD-1.5s）
+  const rotBase = calculateHeroDpsRotation({ hero: qiwa, atk: baseAtk, tgt: baseTgt, effectsCatalog: data.effects })
+  const rotMist3 = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { equipIds: ['equip_sp0101'], equipStacks: { equip_sp0101: 3 } },
+  })
+  const rotMist4 = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { equipIds: ['equip_sp0101'], equipStacks: { equip_sp0101: 4 } },
+  })
+  const rotMist4Peak = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { equipIds: ['equip_sp0101'], equipStacks: { equip_sp0101: 4 } },
+    rotationConfig: { mode: 'auto', uptimeMode: 'peak', durationSec: 30 },
+  })
+
+  const sk2Base = rotBase.entries.find((e) => e.id === '01903')
+  const sk2Mist3 = rotMist3.entries.find((e) => e.id === '01903')
+  const sk2Mist4 = rotMist4.entries.find((e) => e.id === '01903')
+  assert.ok(rotMist3.atkSpeedInfo.effectiveAtkSpeed > rotBase.atkSpeedInfo.effectiveAtkSpeed)
+  assert.equal(sk2Mist3.effectiveCd, sk2Base.effectiveCd)
+  assert.ok(sk2Mist4.effectiveCd < sk2Mist3.effectiveCd)
+  assert.ok(sk2Mist4.casts > sk2Mist3.casts)
+  assert.ok(rotMist4.totalDps > rotMist3.totalDps)
+  assert.ok(Math.abs(rotMist4Peak.atkSpeedInfo.effectiveAtkSpeed - qiwa.baseAtkSpeed * 1.3) < 1e-6)
+
+  // 2. 疾影（4层 +16% 攻速）
+  const rotQuick = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { equipIds: ['equip_015'], equipStacks: { equip_015: 4 } },
+  })
+  assert.ok(Math.abs(rotQuick.atkSpeedInfo.effectiveAtkSpeed - qiwa.baseAtkSpeed * 1.16) < 1e-6)
+
+  // 3. 溃敌（equip_302）+ 泼溅（equip_304）+ 水刃（equip_011）+ 闪电（equip_007）+ 弱毒（equip_001）
+  const rotExtras = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: {
+      equipIds: ['equip_302', 'equip_304', 'equip_011', 'equip_007', 'equip_001'],
+    },
+  })
+  assert.ok(rotExtras.equipDps > 0)
+  const normEntry = rotExtras.entries.find((e) => e.id === '01901')
+  const skillCastsSum = rotExtras.entries
+    .filter((e) => e.category === 'skill' && e.enabled)
+    .reduce((s, e) => s + e.casts, 0)
+
+  const kuiDi = rotExtras.entries.find((e) => e.id === 'eq::equip_302')
+  const poJian = rotExtras.entries.find((e) => e.id === 'eq::equip_304')
+  const shuiRen = rotExtras.entries.find((e) => e.id === 'eq::equip_011')
+  const shanDian = rotExtras.entries.find((e) => e.id === 'eq::equip_007')
+  const ruoDu = rotExtras.entries.find((e) => e.id === 'eq::equip_001')
+
+  assert.ok(Math.abs(kuiDi.casts - normEntry.casts * 0.25) < 1e-6)
+  assert.ok(Math.abs(kuiDi.singleExpected - 4500 * 0.5) < 1e-6) // 普攻100%×0.5=2250（无暴击无浮动独立结算）
+  assert.ok(Math.abs(poJian.casts - skillCastsSum / 2) < 1e-6)
+  assert.equal(poJian.singleExpected, 4500)
+  assert.ok(Math.abs(shuiRen.casts - normEntry.casts) < 1e-6)
+  assert.equal(shuiRen.singleExpected, 450)
+  assert.ok(Math.abs(shanDian.casts - normEntry.casts / 3) < 1e-6)
+  assert.equal(shanDian.singleExpected, 2250)
+  assert.ok(ruoDu.casts > 0 && ruoDu.dps > 0)
+
+  // 溃敌受必暴影响（山岩3件 / 面板必暴 -> 100% 普攻均触发溃敌）
+  const rotExtrasRealCrit = calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: { ...baseAtk, realCrit: true },
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { equipIds: ['equip_302'] },
+  })
+  const kuiDiReal = rotExtrasRealCrit.entries.find((e) => e.id === 'eq::equip_302')
+  const normReal = rotExtrasRealCrit.entries.find((e) => e.id === '01901')
+  assert.ok(Math.abs(kuiDiReal.casts - normReal.casts) < 1e-6)
+
+  // 单发预览提示
+  const normalSkill = qiwa.skills.find((s) => s.form === 'normalAtk')
+  const evalNormal = evaluateHeroAbility({
+    hero: qiwa,
+    skill: normalSkill,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { equipIds: ['equip_302', 'equip_011'] },
+  })
+  const previews = evaluateAbilityExtraEquipHits({
+    hero: qiwa,
+    skill: normalSkill,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    effectState: { equipIds: ['equip_302', 'equip_011'] },
+    evaluatedActive: evalNormal,
+  })
+  assert.equal(previews.length, 2)
+  assert.equal(previews[0].id, 'equip_302')
+  assert.equal(previews[1].id, 'equip_011')
+
+  // DC2 分享码往返保留幽界薄雾阶数与新装备词条
+  const code = encodeCompactShareCode({
+    heroId: qiwa.id,
+    effectState: {
+      equipIds: ['equip_sp0101', 'equip_302', 'equip_304'],
+      equipStacks: { equip_sp0101: 4 },
+    },
+  })
+  const decoded = decodeSharePayload(code)
+  assert.deepEqual(decoded.effectState.equipIds, ['equip_sp0101', 'equip_302', 'equip_304'])
+  assert.equal(decoded.effectState.equipStacks.equip_sp0101, 4)
+})
+
+test('奇瓦 1 星「炽热烈焰」(01905) Lv.1~4 缩短 01902 跳间隔并附加 5s 燃烧 DoT', () => {
+  const data = JSON.parse(readFileSync('public/data/parsed/damage-calc.json', 'utf8'))
+  const qiwa = data.heroes.find((h) => h.id === 'hero_019')
+  const skill1 = qiwa.skills.find((s) => s.id === '01902')
+  const star1 = qiwa.starSkills.find((s) => s.id === '01905')
+  assert.equal(star1.effectKind, 'combat')
+
+  const baseAtk = { phyAtk: 2000, magicAtk: 10000, crit: 0, critDam: 150, atkSpeedAddPct: 0, coolDownPct: 0 }
+  const baseTgt = { level: 60, phyDef: 500, magicDef: 500, critRes: 0 }
+
+  const evalByLv = (lv) => evaluateHeroAbility({
+    hero: qiwa,
+    skill: skill1,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    starSelection: lv > 0 ? { starLevels: { '01905': lv } } : { starLevels: {} },
+  })
+  const dpsByLv = (lv) => calculateHeroDpsRotation({
+    hero: qiwa,
+    atk: baseAtk,
+    tgt: baseTgt,
+    effectsCatalog: data.effects,
+    starSelection: lv > 0 ? { starLevels: { '01905': lv } } : { starLevels: {} },
+  }).totalDps
+
+  const e0 = evalByLv(0)
+  const e1 = evalByLv(1)
+  const e2 = evalByLv(2)
+  const e3 = evalByLv(3)
+  const e4 = evalByLv(4)
+
+  assert.equal(e0.dotSummary.tickBreakdown[0].ticks, 7)
+  assert.equal(e0.dotSummary.extraDotResults.length, 0)
+  assert.equal(e1.dotSummary.tickBreakdown[0].ticks, 10)
+  assert.equal(e2.dotSummary.tickBreakdown[0].ticks, 10)
+  assert.equal(e3.dotSummary.tickBreakdown[0].ticks, 12)
+  assert.equal(e4.dotSummary.tickBreakdown[0].ticks, 12)
+
+  assert.equal(e1.dotSummary.extraDotResults[0].ticks, 5)
+  assert.ok(e4.dotSummary.extraDotResults[0].totalExpected > e3.dotSummary.extraDotResults[0].totalExpected)
+  assert.ok(e3.dotSummary.extraDotResults[0].totalExpected > e2.dotSummary.extraDotResults[0].totalExpected)
+  assert.ok(e2.dotSummary.extraDotResults[0].totalExpected > e1.dotSummary.extraDotResults[0].totalExpected)
+
+  // 每一级都有真实 DPS 递进
+  assert.ok(dpsByLv(4) > dpsByLv(3))
+  assert.ok(dpsByLv(3) > dpsByLv(2))
+  assert.ok(dpsByLv(2) > dpsByLv(1))
+  assert.ok(dpsByLv(1) > dpsByLv(0))
+})
+
+test('全角色剩余战斗向星阶接入校验（斯卡莉安/迦南/洛莉安/诺姿/可可娜/安娜/芭杜尔/贝尔卡/艾薇杜尔/菲莉娜/缇莎/皮塔）', () => {
+  const data = JSON.parse(readFileSync('public/data/parsed/damage-calc.json', 'utf8'))
+  const baseAtk = { phyAtk: 5000, magicAtk: 5000, crit: 20, critDam: 150, atkSpeedAddPct: 0, coolDownPct: 0 }
+  const baseTgt = { level: 60, phyDef: 500, magicDef: 500, critRes: 0, targetHpPct: 40 }
+
+  const getHero = (id) => data.heroes.find((h) => h.id === id)
+  const getDps = (hero, stars = {}, tgtOverride = baseTgt) => calculateHeroDpsRotation({
+    hero,
+    atk: baseAtk,
+    tgt: tgtOverride,
+    effectsCatalog: data.effects,
+    starSelection: { starLevels: stars, starStacks: {} },
+  })
+
+  // 1. 斯卡莉安 06105(8->10转 + -20%物防) / 06106(技能2直伤+80%, 不放大诅咒DoT) / 06107(物伤+4%×8)
+  const scar = getHero('hero_061')
+  const scarHammerBase = evaluateHeroAbility({ hero: scar, skill: scar.skills.find((s) => s.id === '06102'), atk: baseAtk, tgt: baseTgt, effectsCatalog: data.effects })
+  const scarHammerS1 = evaluateHeroAbility({ hero: scar, skill: scar.skills.find((s) => s.id === '06102'), atk: baseAtk, tgt: baseTgt, effectsCatalog: data.effects, starSelection: { starLevels: { '06105': 4 } } })
+  assert.equal(scarHammerBase.dotSummary.tickBreakdown[1].ticks, 8)
+  assert.equal(scarHammerS1.dotSummary.tickBreakdown[1].ticks, 10)
+  assert.ok(scarHammerS1.dotSummary.fullExpected > scarHammerBase.dotSummary.fullExpected)
+
+  const scarRiftBase = evaluateHeroAbility({ hero: scar, skill: scar.skills.find((s) => s.id === '06103'), atk: baseAtk, tgt: baseTgt, effectsCatalog: data.effects })
+  const scarRiftS2 = evaluateHeroAbility({ hero: scar, skill: scar.skills.find((s) => s.id === '06103'), atk: baseAtk, tgt: baseTgt, effectsCatalog: data.effects, starSelection: { starLevels: { '06106': 4 } } })
+  assert.equal(scarRiftS2.dotSummary.extraDotResults[0].totalExpected, scarRiftBase.dotSummary.extraDotResults[0].totalExpected)
+  assert.ok(scarRiftS2.dotSummary.tickBreakdown[0].totalExpected > scarRiftBase.dotSummary.tickBreakdown[0].totalExpected * 1.75)
+
+  assert.ok(getDps(scar, { '06107': 4 }).totalDps > getDps(scar, {}).totalDps)
+
+  // 2. 迦南 05506(放技能攻速+85%) & 05507(05503 4->5段穿梭)
+  const jianan = getHero('hero_055')
+  const s55Base = evaluateHeroAbility({ hero: jianan, skill: jianan.skills.find((s) => s.id === '05503'), atk: baseAtk, tgt: baseTgt, effectsCatalog: data.effects })
+  const s55Star3 = evaluateHeroAbility({ hero: jianan, skill: jianan.skills.find((s) => s.id === '05503'), atk: baseAtk, tgt: baseTgt, effectsCatalog: data.effects, starSelection: { starLevels: { '05507': 4 } } })
+  assert.equal(s55Base.dotSummary.tickBreakdown[0].ticks, 4)
+  assert.equal(s55Star3.dotSummary.tickBreakdown[0].ticks, 5)
+  const jRot0 = getDps(jianan, {})
+  const jRot2 = getDps(jianan, { '05506': 4 })
+  assert.ok(jRot2.atkSpeedInfo.effectiveAtkSpeed > jRot0.atkSpeedInfo.effectiveAtkSpeed)
+  assert.ok(jRot2.totalDps > jRot0.totalDps)
+
+  // 3. 安娜 02905(火精灵每3s和弦) & 02906(风精灵风暴4跳)
+  const anna = getHero('hero_029')
+  const aBase = getDps(anna, {})
+  assert.equal(aBase.entries.filter((e) => e.category === 'summon').length, 1)
+  const aS12 = getDps(anna, { '02905': 4, '02906': 4 })
+  assert.equal(aS12.entries.filter((e) => e.category === 'summon').length, 2)
+  assert.ok(aS12.summonDps > aBase.summonDps * 2)
+
+  // 4. 芭杜尔 01507(治疗转风属性技能伤 5 跳)
+  const badu = getHero('hero_015')
+  const bRot0 = getDps(badu, {})
+  const bRot3 = getDps(badu, { '01507': 4 })
+  assert.ok(bRot3.skillDps > bRot0.skillDps)
+
+  // 5. 诺姿 03208(<50% HP 额外追猎层+15%CD返还；>=50% HP 拦截)
+  const nuoz = getHero('hero_032')
+  const nLow0 = getDps(nuoz, {}, { ...baseTgt, targetHpPct: 40 })
+  const nLow4 = getDps(nuoz, { '03208': 1 }, { ...baseTgt, targetHpPct: 40 })
+  const nHigh4 = getDps(nuoz, { '03208': 1 }, { ...baseTgt, targetHpPct: 80 })
+  const nHigh0 = getDps(nuoz, {}, { ...baseTgt, targetHpPct: 80 })
+  assert.ok(nLow4.totalDps > nLow0.totalDps)
+  assert.equal(nHigh4.totalDps, nHigh0.totalDps)
+
+  // 6. 可可娜 00905(夜鳞毒倍率+210%) & 00908(月光箭9->16枚)
+  const cocona = getHero('hero_009')
+  assert.ok(getDps(cocona, { '00905': 4, '00908': 1 }).skillDps > getDps(cocona, {}).skillDps * 1.5)
+
+  // 7. 独立派生星阶 05308(艾薇杜尔御灵)、01108/01107(缇莎)、01408(皮塔流血)、04907(菲莉娜减半CD)、03608(贝尔卡水领域)
+  const aiwei = getHero('hero_053')
+  assert.ok(getDps(aiwei, { '05308': 1 }).talentDps > getDps(aiwei, {}).talentDps)
+
+  const tisha = getHero('hero_011')
+  const tRot0 = getDps(tisha, {})
+  const tRot34 = getDps(tisha, { '01107': 4, '01108': 1 })
+  assert.ok(tRot34.skillDps > tRot0.skillDps)
+  assert.ok(tRot34.talentDps > tRot0.talentDps)
+
+  const pita = getHero('hero_014')
+  assert.ok(getDps(pita, { '01408': 1 }).talentDps > getDps(pita, {}).talentDps)
+
+  const felina = getHero('hero_049')
+  assert.ok(getDps(felina, { '04907': 4 }).skillDps > getDps(felina, {}).skillDps)
+
+  const beierka = getHero('hero_036')
+  const bka0 = getDps(beierka, {})
+  const bka4 = getDps(beierka, { '03608': 1 })
+  assert.ok(bka4.totalDps > bka0.totalDps)
+  assert.ok(bka4.uptimeSummary.some((u) => u.id === 'star::03608'))
 })
