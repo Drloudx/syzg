@@ -1026,6 +1026,7 @@ const setRoutePending = () => {
        */
       document.querySelectorAll('.main-layout-row.is-route-pending').forEach(r => r.classList.remove('is-route-pending'))
       root.scrollTo({ top: 0, behavior: 'auto' })
+      scheduleStickyClipping()
       pendingClearRaf = 0
       return
     }
@@ -1074,6 +1075,37 @@ const warnStickyClipping = () => {
       '修法：把筛选框放回 .page-view-container 直接子级，或用 UiFilterPanel。'
     )
   })
+}
+
+const isStickyBoundaryNode = (node) =>
+  node instanceof Element && (
+    node.hasAttribute('data-sticky-filter') ||
+    node.hasAttribute('data-main-scroll') ||
+    node.classList.contains('ui-modal-overlay')
+  )
+
+const shouldSyncStickyFromMutations = (mutations) => {
+  for (const mutation of mutations) {
+    const target = mutation.target instanceof Element
+      ? mutation.target
+      : mutation.target?.parentElement
+    if (!target) continue
+    // 跳过 [data-main-scroll] 内部非弹窗宿主的结构增删（如 UiVirtualGrid 窗口行回收、懒加载追加与表单更新）
+    if (target.closest('[data-main-scroll]') && !target.closest('.ui-modal-host')) {
+      let touchesBoundary = false
+      for (const node of mutation.addedNodes) {
+        if (isStickyBoundaryNode(node)) { touchesBoundary = true; break }
+      }
+      if (!touchesBoundary) {
+        for (const node of mutation.removedNodes) {
+          if (isStickyBoundaryNode(node)) { touchesBoundary = true; break }
+        }
+      }
+      if (!touchesBoundary) continue
+    }
+    return true
+  }
+  return false
 }
 
 const updateStickyClipping = () => {
@@ -1151,13 +1183,16 @@ onMounted(() => {
   document.addEventListener('error', handleGlobalImageError, true)
   window.addEventListener('resize', scheduleStickyClipping, { passive: true })
   window.addEventListener('syzg:sticky-clip-sync', scheduleStickyClipping)
-  scheduleStickyClipping()
-  // 中间区内容变化（弹窗开合/列表渲染/懒加载）→ 节流重算三栏对齐与 sticky 剪裁
+  // 过滤掉 [data-main-scroll] 内部虚拟列表/懒加载节点的滚动突变，仅对结构边界或筛选栏/弹窗变动重算吸顶裁切
   const mainEl = document.querySelector('.app-main')
   if (mainEl && 'MutationObserver' in window) {
-    mainObserver = new MutationObserver(() => scheduleStickyClipping())
+    mainObserver = new MutationObserver((mutations) => {
+      if (window.innerWidth < 1025) return
+      if (shouldSyncStickyFromMutations(mutations)) scheduleStickyClipping()
+    })
     mainObserver.observe(mainEl, { childList: true, subtree: true })
   }
+  scheduleStickyClipping()
   // 首屏：骨架期隐藏滚动条（gutter 仍占位不横跳），首个页面数据就绪后以终态尺寸亮出
   const rootEl = appScrollRoot.value
   if (rootEl && window.innerWidth >= 1025) {
@@ -1184,6 +1219,7 @@ onMounted(() => {
       else doneFrames = 0
       if (doneFrames >= 2 || performance.now() - started > 4000) {
         rootEl.classList.remove('is-boot-loading')
+        scheduleStickyClipping()
         // 首屏稳定后再预取其余路由分包：此时不再与首屏数据/图片抢带宽，
         // 之后切换页面无需等待 chunk 下载，消除「先卡一下再切过去」。
         prefetchRouteChunks()

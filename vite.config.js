@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = path.dirname(fileURLToPath(import.meta.url))
@@ -167,6 +167,27 @@ function fontUrlVersionPlugin() {
   }
 }
 
+function pruneSourceFontsPlugin() {
+  const sourceFonts = ['HarmonyOS_Sans_SC_Regular.woff2', 'HarmonyOS_Sans_SC_Bold.woff2']
+  const subsetFonts = ['HarmonyOS_Sans_SC_Regular.subset.woff2', 'HarmonyOS_Sans_SC_Bold.subset.woff2']
+  let outDir = path.join(repoRoot, 'dist')
+  return {
+    name: 'prune-source-fonts',
+    apply: 'build',
+    configResolved(resolved) {
+      outDir = path.resolve(repoRoot, resolved.build.outDir)
+    },
+    closeBundle() {
+      const fontsDir = path.join(outDir, 'fonts')
+      if (!subsetFonts.every(name => existsSync(path.join(fontsDir, name)))) return
+      for (const name of sourceFonts) {
+        const file = path.join(fontsDir, name)
+        if (existsSync(file)) rmSync(file, { force: true })
+      }
+    }
+  }
+}
+
 function resourceManifestPlugin() {
   let assets = []
   return {
@@ -234,6 +255,7 @@ export default defineConfig({
   plugins: [
     vue(),
     fontUrlVersionPlugin(),
+    pruneSourceFontsPlugin(),
     resourceManifestPlugin(),
     ...(isTapTapBuild ? [taptapHtmlPlugin(), taptapCssRelativeUrlPlugin()] : []),
   ],

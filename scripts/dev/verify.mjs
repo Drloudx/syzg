@@ -302,6 +302,12 @@ for (const weight of ['Regular', 'Bold']) {
   const p = join(distFontsDir, `HarmonyOS_Sans_SC_${weight}.subset.woff2`)
   if (!existsSync(p) || statSync(p).size < 1024) distSubsetMissing.push(`HarmonyOS_Sans_SC_${weight}.subset.woff2`)
 }
+const distSourceFontsLeftover = ['Regular', 'Bold']
+  .map(weight => `HarmonyOS_Sans_SC_${weight}.woff2`)
+  .filter(name => existsSync(join(distFontsDir, name)))
+check('dist/fonts 不包含全字集源字体（仅打包子集）',
+  distSourceFontsLeftover.length === 0,
+  distSourceFontsLeftover.length ? `残留全字集：${distSourceFontsLeftover.join(', ')}` : '已剔除 8.28 MiB 全字集源文件')
 const distAssetsDir = join(root, 'dist/assets')
 const builtCss = existsSync(distAssetsDir)
   ? readdirSync(distAssetsDir).filter(f => f.endsWith('.css')).map(f => readFileSync(join(distAssetsDir, f), 'utf8')).join('\n')

@@ -5,6 +5,7 @@
       `ui-empty-state--${type}`,
       {
         'ui-empty-state--card': isCardMode,
+        'ui-empty-state--compact': compact,
         'paper-panel': isCardMode && type !== 'loading',
         'corner-nails': isCardMode && type !== 'loading'
       }
@@ -180,6 +181,8 @@ const displayTitle = computed(() => {
 
 .ui-empty-state--loading {
   width: min(100%, 380px);
+  margin-inline: auto;
+  align-self: center;
   padding: 20px 16px;
 }
 

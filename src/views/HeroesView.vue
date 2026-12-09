@@ -1838,6 +1838,12 @@ const handleGiftClick = (giftId) => {
   gap: 14px;
   padding-bottom: 24px;
 }
+.tab-pane-content:has(> .ui-empty-state--loading),
+.tab-pane-content:has(> .ui-empty-state--error) {
+  justify-content: center;
+  min-height: 240px;
+  padding-block: 16px;
+}
 
 /* 技能选择网格 */
 .skills-select-grid,

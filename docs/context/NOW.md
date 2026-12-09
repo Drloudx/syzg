@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-08 ｜ **最近代码提交**：`907c5b6a` ｜ **分支**：`main`
+**核对时间**：2026-12-10 ｜ **最近代码提交**：`6ae7023e` ｜ **分支**：`main`
 
 ---
 
@@ -20,10 +20,18 @@
 | 部署 | Cloudflare Pages 项目 `syzg`，推送即上线 |
 | 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `myrzg-comments` |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
-| 单测 | `npm run test:unit` 582 项全绿；`vite build` 通过 |
-| 最近重点修复 | 全站星盘 Loading / 首页骨架屏与 UI 组件 WAI-ARIA 键盘导航；`/damage` 全角色战斗星阶接入（78→115）、装备词条/魔物特性卡片交互统一与顶部吸顶结果栏 |
+| 单测 | `npm run test:unit` 586 项全绿；`vite build` / `build:taptap` 通过 |
+| 最近重点修复 | 怪物 `model-previews` 去重剪裁与 Spine WebGL 兜底精修（`461` 张/`26.85 MB` → `87` 张/`4.01 MB`）、桌面端吸顶 `MutationObserver` 降噪、弹窗与页签加载态双轴居中、构建与离线包剔除 `8.28 MiB` 全字集源字体 |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-12-08-核对)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
+
+### 本次推送（2026-12-10）
+
+- **资源减重、加载居中与滚动监听降噪（详情见 [2026-12-10 开发汇总](../history/dev-logs/2026-12/2026-12-10.md)）**：
+  - [App.vue](../../src/App.vue) 收窄桌面端吸顶裁切 `MutationObserver` 触发范围，过滤 `[data-main-scroll]` 内部非 `.ui-modal-host` 节点变更；
+  - 清理 `public/images/test/` 并对 `public/images/model-previews/` 完成去重与按需精简（`461` 张/`26.85 MB` → `87` 张无图鉴覆盖及特例 WebGL 渲染图/`4.01 MB`），保持 [monsterParser.js](../../src/utils/monsterParser.js) `PicHandBookPanel_Atlas` 第一优先与 [MonsterDetailModal.vue](../../src/components/MonsterDetailModal.vue) 图鉴/模型框尺寸平衡，收口 [monsterModelMap.js](../../src/utils/monsterModelMap.js) 与 [monster-model-map.test.mjs](../../tests/unit/monster-model-map.test.mjs)；
+  - [UiEmptyState.vue](../../src/components/ui/UiEmptyState.vue)、[UiModal.vue](../../src/components/ui/UiModal.vue) 与 [HeroesView.vue](../../src/views/HeroesView.vue) 修复详情弹窗与角色技能页签内加载态/错误态贴左或吸顶未居中问题；
+  - [theme.css](../../src/assets/theme.css)、[vite.config.js](../../vite.config.js)、[pack-taptap.mjs](../../scripts/dev/pack-taptap.mjs) 与 [verify.mjs](../../scripts/dev/verify.mjs) 从 `dist/` 与 TapTap 离线产物剔除 `8.28 MiB` 全字集源字体（`public/fonts/` 源字体保留供 `fonts:subset` 使用），重跑 `npm run fonts:subset -- --apply` 同步 `4537` 字符子集，`npm run test:unit` 586/586、`npx vite build`、`npm run build:taptap` 全部通过。
 
 ### 本次推送（2026-12-08）
 

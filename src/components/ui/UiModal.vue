@@ -413,6 +413,19 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
   overscroll-behavior-y: contain;
 }
+.ui-modal-window :deep(.ui-modal-body:has(> .ui-empty-state--loading:not(.ui-empty-state--compact))),
+.ui-modal-window :deep(.ui-modal-body:has(> .ui-empty-state--error:not(.ui-empty-state--compact))) {
+  display: flex;
+  flex-direction: column;
+}
+.ui-modal-window.is-teleported :deep(.ui-modal-body:has(> .ui-empty-state--loading:not(.ui-empty-state--compact))),
+.ui-modal-window.is-teleported :deep(.ui-modal-body:has(> .ui-empty-state--error:not(.ui-empty-state--compact))) {
+  min-height: 220px;
+}
+.ui-modal-body > :deep(.ui-empty-state--loading:not(.ui-empty-state--compact)),
+.ui-modal-body > :deep(.ui-empty-state--error:not(.ui-empty-state--compact)) {
+  margin: auto;
+}
 .ui-modal-window.is-teleported .ui-modal-body {
   scrollbar-width: thin;
   scrollbar-color: rgba(143, 115, 81, 0.42) transparent;

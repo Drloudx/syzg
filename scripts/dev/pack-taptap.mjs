@@ -17,6 +17,10 @@ const EXCLUDED_ROOT_FILES = new Set([
   '_routes.json',
   'baidu-analytics.js'
 ])
+const EXCLUDED_REL_FILES = new Set([
+  'fonts/HarmonyOS_Sans_SC_Regular.woff2',
+  'fonts/HarmonyOS_Sans_SC_Bold.woff2'
+])
 
 const crc32Table = (() => {
   const table = new Uint32Array(256)
@@ -177,6 +181,7 @@ export function pruneTapTapDir(targetDir) {
           sweep(p)
         }
       } else if (
+        EXCLUDED_REL_FILES.has(path.relative(targetDir, p).replace(/\\/g, '/')) ||
         entry.name === '.DS_Store' ||
         entry.name === 'Thumbs.db' ||
         entry.name.startsWith('._') ||
