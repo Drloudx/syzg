@@ -610,6 +610,7 @@ import UiSection from '../components/ui/UiSection.vue'
 import UiVirtualGrid from '../components/ui/UiVirtualGrid.vue'
 import ActivityDungeonEventModal from '../components/activity/ActivityDungeonEventModal.vue'
 import { getImageUrl } from '../utils/env.js'
+import { resolveModelPreviewPath } from '../utils/monsterModelMap.js'
 import { fetchWithFallback } from '../utils/request.js'
 import { fetchItemListData } from '../utils/itemParser.js'
 import { openMonsterDetail } from '../utils/monsterModalState.js'
@@ -848,7 +849,7 @@ const handleWaveAvatarError = (e, mon) => {
   const target = e.target
   if (!target) return
   if (!target.src.includes('model-previews') && mon?.typeId) {
-    target.src = getImageUrl(`/images/model-previews/mon_${String(mon.typeId).toLowerCase()}.webp`)
+    target.src = getImageUrl(resolveModelPreviewPath(`mon_${String(mon.typeId).toLowerCase()}`))
     return
   }
   if (!target.src.includes('avatar_Mon_001')) {

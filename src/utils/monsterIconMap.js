@@ -1,4 +1,5 @@
 import { getImageUrl, handleImageFallback } from './env.js'
+import { resolveModelPreviewPath } from './monsterModelMap.js'
 
 /**
  * 怪物 ID 到头像资源名称映射表（全量 240 种怪物配置）
@@ -376,7 +377,7 @@ export function handleMonsterIconError(event, mon) {
     img.src = getImageUrl(`/images/PicHandBookPanel_Atlas/colect_mon_${padded}.webp`)
   } else if (step === 2) {
     img.dataset.fallbackStep = '3'
-    img.src = getImageUrl(`/images/model-previews/mon_${padded}.webp`)
+    img.src = getImageUrl(resolveModelPreviewPath(`mon_${padded}`))
   } else {
     handleImageFallback(event)
   }

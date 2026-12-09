@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
+import { buildModelPreviewMapSource, scanModelPreviews } from './dedupe-model-previews.mjs'
 
 const SRC_MON = 'E:/Desktop/html/myrzg/游戏数据/资源包/assets/res/spine/model/mon'
 const SRC_NPC = 'E:/Desktop/html/myrzg/游戏数据/资源包/assets/res/spine/model/npc'
@@ -43,6 +44,7 @@ async function renderAll() {
   await page.addScriptTag({ content: BUNDLE })
 
   let count = 0
+  const exportedAliases = {}
 
   for (const item of targets.values()) {
     count++
@@ -176,22 +178,19 @@ async function renderAll() {
 
     if (res?.pngB64) {
       const buf = Buffer.from(res.pngB64, 'base64')
+      const canonicalStem = `${normSkel}__${normSkin}`
 
-      // 保存带有皮肤的名字
-      const skinOut = path.join(OUT_DIR, `${normSkel}__${normSkin}.webp`)
+      // 只写唯一的主皮肤文件名，避免把同一帧图像复制多份；默认骨骼与 mon_id 走别名映射
+      const skinOut = path.join(OUT_DIR, `${canonicalStem}.webp`)
       await sharp(buf).webp({ quality: 90 }).toFile(skinOut)
 
-      // 保存默认骨骼名（若尚未存在）
-      const defaultOut = path.join(OUT_DIR, `${normSkel}.webp`)
-      if (!fs.existsSync(defaultOut)) {
-        await sharp(buf).webp({ quality: 90 }).toFile(defaultOut)
+      if (!fs.existsSync(path.join(OUT_DIR, `${normSkel}.webp`)) && !(normSkel in exportedAliases)) {
+        exportedAliases[normSkel] = canonicalStem
       }
-
-      // 保存怪物 ID 直通名！
       for (const monId of ids) {
-        const idOut = path.join(OUT_DIR, `mon_${monId}.webp`)
-        if (!fs.existsSync(idOut)) {
-          await sharp(buf).webp({ quality: 90 }).toFile(idOut)
+        const idStem = `mon_${monId}`
+        if (!fs.existsSync(path.join(OUT_DIR, `${idStem}.webp`)) && !(idStem in exportedAliases)) {
+          exportedAliases[idStem] = canonicalStem
         }
       }
 
@@ -202,7 +201,11 @@ async function renderAll() {
   }
 
   await browser.close()
-  console.log('Done rendering all monster skins!')
+  const synced = scanModelPreviews()
+  const mergedAliases = { ...synced.aliases, ...exportedAliases }
+  const mergedKnown = new Set([...synced.knownStems, ...Object.keys(mergedAliases)])
+  fs.writeFileSync('src/utils/monsterModelMap.js', buildModelPreviewMapSource(mergedKnown, mergedAliases), 'utf8')
+  console.log('Done rendering all monster skins & syncing monsterModelMap.js!')
 }
 
 renderAll().catch(console.error)

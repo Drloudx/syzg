@@ -250,6 +250,7 @@ import UiModal from '../components/ui/UiModal.vue'
 import UiCompactShopGrid from '../components/ui/UiCompactShopGrid.vue'
 import UiVirtualGrid from '../components/ui/UiVirtualGrid.vue'
 import { getImageUrl } from '../utils/env.js'
+import { resolveModelPreviewPath } from '../utils/monsterModelMap.js'
 import { fetchWithFallback } from '../utils/request.js'
 import { openMonsterDetail } from '../utils/monsterModalState.js'
 import { openItemDetail } from '../utils/itemModalState.js'
@@ -371,7 +372,7 @@ function handleMonArtError(e, showMon) {
   const target = e.target
   if (!target) return
   if (target.src.includes('PicHandBookPanel_Atlas')) {
-    target.src = getImageUrl(showMon?.modelUrl || `/images/model-previews/mon_${String(showMon?.id || '').toLowerCase()}.webp`)
+    target.src = getImageUrl(showMon?.modelUrl || resolveModelPreviewPath(`mon_${String(showMon?.id || '').toLowerCase()}`))
   } else if (!target.src.includes('HeadIconAtals')) {
     target.src = getImageUrl(`/images/HeadIconAtals/${showMon?.icon || 'avatar_Mon_001'}.webp`)
   }
@@ -381,7 +382,7 @@ function handleWaveAvatarError(e, mon) {
   const target = e.target
   if (!target) return
   // 头像缺失 → 模型预览图 → 通用占位。两级都由数据给出的 ID 推导，不写特例。
-  const modelUrl = `/images/model-previews/mon_${String(mon?.typeId || '').toLowerCase()}.webp`
+  const modelUrl = resolveModelPreviewPath(`mon_${String(mon?.typeId || '').toLowerCase()}`)
   if (!target.src.includes('model-previews') && mon?.typeId) {
     target.src = getImageUrl(modelUrl)
     return

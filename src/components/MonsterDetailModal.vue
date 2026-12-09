@@ -10,7 +10,14 @@
       <!-- <div class="id-line"><UiTag tone="wood" class="copy-tag" title="点击复制 ID" @click="copyId(currentForm.id)">ID: {{ currentForm.id }}</UiTag></div> -->
 
       <div class="portrait-section paper-panel corner-nails">
-        <div class="portrait-box" :class="{ 'portrait-box--avatar': currentForm.imageKind === 'avatar' }">
+        <div
+          class="portrait-box"
+          :class="{
+            'portrait-box--avatar': currentForm.imageKind === 'avatar',
+            'portrait-box--atlas': currentForm.imageKind === 'portrait',
+            'portrait-box--model': currentForm.imageKind === 'model'
+          }"
+        >
           <UiTag :tone="currentForm.monRank === 3 ? 'gold' : 'accent'" class="portrait-relation">{{ currentForm.relationType || currentForm.tabLabel || '本体' }}</UiTag>
           <img :src="portraitUrl" :alt="currentForm.name || monster.name" class="portrait-img" data-image-fallback="custom" @error="handlePortraitError" />
         </div>
@@ -254,6 +261,7 @@ import { openMonsterDetail, monsterModalState } from '../utils/monsterModalState
 import { openItemDetail } from '../utils/itemModalState.js'
 import { getImageUrl, handleImageFallback } from '../utils/env'
 import { fetchMonsterData, fetchExtraMonsterMap, fetchMonsterLevelStrength } from '../utils/monsterParser'
+import { resolveModelPreviewPath } from '../utils/monsterModelMap.js'
 import { formatHighlightedText, translateStatName } from '../utils/gameMappings'
 import CommentsPanel from './CommentsPanel.vue'
 import { buildPageKey, COMMENT_PAGE_PREFIX } from '../utils/commentApi.js'
@@ -771,8 +779,8 @@ const handlePortraitError = event => {
     baseId && getImageUrl(`/images/PicHandBookPanel_Atlas/colect_mon_${baseId}.webp`),
     baseId && getImageUrl(`/images/PicHandBookPanel_Atlas/colectr_mon_${baseId}.webp`),
     // 2. 模型渲染图候选
-    skel && getImageUrl(`/images/model-previews/${skel}.webp`),
-    baseId && getImageUrl(`/images/model-previews/mon_${baseId}.webp`),
+    skel && getImageUrl(resolveModelPreviewPath(skel)),
+    baseId && getImageUrl(resolveModelPreviewPath(`mon_${baseId}`)),
     // 3. 圆形头像候选
     rawIcon && getImageUrl(`/images/HeadIconAtals/${rawIcon}.webp`),
     baseId && getImageUrl(`/images/HeadIconAtals/avatar_Mon_${baseId}.webp`)
@@ -948,7 +956,9 @@ const formatKeyTag = tag => (tag === 'boss' ? '首领' : tag)
 
 .portrait-box { position: relative; display: grid; width: min(100%, 300px); min-height: 210px; place-items: center; padding: 14px; border: 1px dashed var(--border-color); border-radius: 6px; background: rgba(43, 31, 21, 0.08); box-shadow: inset 0 2px 8px rgba(43, 31, 21, 0.2); }
 .portrait-relation { position: absolute; top: 8px; left: 8px; z-index: 1; }
-.portrait-img { max-width: 100%; max-height: 190px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }
+.portrait-img { max-width: 100%; max-height: 175px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }
+.portrait-box--atlas .portrait-img { height: 148px; width: auto; max-height: 148px; }
+.portrait-box--model .portrait-img { max-height: 162px; }
 .monster-desc { box-sizing: border-box; width: 100%; margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--border-faint); border-radius: 4px; background: rgba(43, 31, 21, 0.07); color: var(--text-main); font-size: 14px; line-height: 1.75; text-align: justify; text-indent: 2em; }
 .monster-special-desc { box-sizing: border-box; width: 100%; margin: 8px 0 0; padding: 6px 12px; border-left: 3px solid var(--accent-bright); border-radius: 2px; background: rgba(43, 31, 21, 0.05); color: var(--accent-ink); font-size: 13px; line-height: 1.6; }
 .boss-identity-banner { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; margin: 10px 0 0; padding: 7px 12px; border-left: 3px solid #d49e35; border-radius: 2px; background: rgba(212, 158, 53, 0.12); color: var(--text-main); font-size: 13px; line-height: 1.5; }

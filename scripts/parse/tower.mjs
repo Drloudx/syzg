@@ -1,4 +1,5 @@
 import { readJson } from './shared.mjs'
+import { resolveModelPreviewPath } from '../../src/utils/monsterModelMap.js'
 
 const ELEMENT_MAP = {
   1: { id: 1, name: '水', slug: 'water' },
@@ -103,7 +104,7 @@ export function buildTowerFile() {
     // 例如 046 -> colect_mon_046.webp
     const paddedId = monId.padStart(3, '0')
     const officialArtUrl = `/images/PicHandBookPanel_Atlas/colect_mon_${paddedId}.webp`
-    const modelPreviewUrl = `/images/model-previews/mon_${monId.toLowerCase()}.webp`
+    const modelPreviewUrl = resolveModelPreviewPath(`mon_${monId.toLowerCase()}`)
 
     // 关卡 battle 数据
     const battleId = layer.battles?.[0]?.battleId

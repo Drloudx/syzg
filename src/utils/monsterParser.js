@@ -4,7 +4,7 @@ import { getItemImageUrl } from './itemParser.js'
 import { getCleanSkillName, getMonsterIcon, REWARD_MODE_INFO } from './gameMappings.js'
 import { describeBuff } from './buffParser.js'
 import { MONSTER_ICON_MAP } from './monsterIconMap.js'
-import { KNOWN_MODEL_PREVIEWS } from './monsterModelMap.js'
+import { KNOWN_MODEL_PREVIEWS, resolveModelPreviewPath } from './monsterModelMap.js'
 
 let cachedMonsters = null
 let cachedLevelStrength = null
@@ -663,9 +663,18 @@ export function getMonsterVisualPath(m, typeId = m?.typeId) {
   }
 
   // 1. 优先匹配官方图鉴立绘 (PicHandBookPanel_Atlas)
+  const PORTRAIT_CANONICAL_CASE = {
+    colect_mon_091_lefthand: 'colect_mon_091_LeftHand',
+    colect_mon_091_righthand: 'colect_mon_091_RightHand'
+  }
+  const toPortraitResult = rawName => {
+    const fixed = PORTRAIT_CANONICAL_CASE[rawName.toLowerCase()] || rawName
+    return { path: `/images/PicHandBookPanel_Atlas/${fixed}.webp`, kind: 'portrait' }
+  }
+
   const portraitName = getMonsterPortrait(m, typeId)
   if (portraitName && KNOWN_PORTRAITS.has(portraitName.toLowerCase())) {
-    return { path: `/images/PicHandBookPanel_Atlas/${portraitName}.webp`, kind: 'portrait' }
+    return toPortraitResult(portraitName)
   }
 
   const clean = String(typeId || '')
@@ -677,36 +686,42 @@ export function getMonsterVisualPath(m, typeId = m?.typeId) {
   const paddedTypeId = String(typeId || '').replace(/^(\d{1,2})(_|$)/, (_, n, sep) => n.padStart(3, '0') + sep)
   const paddedClean = clean.replace(/^(\d{1,2})(_|$)/, (_, n, sep) => n.padStart(3, '0') + sep)
 
-  const portraitCandidates = [
+  const exactPortraitCandidates = [
     `colect_mon_${typeId}`,
     `colect_mon_${paddedTypeId}`,
     `colect_mon_${clean}`,
     `colect_mon_${paddedClean}`,
-    numSub ? `colect_mon_${numSub.replace(/^\d{1,2}/, n => n.padStart(3, '0'))}` : null,
-    num ? `colect_mon_${num.padStart(3, '0')}` : null
+    numSub && numSub !== num ? `colect_mon_${numSub.replace(/^\d{1,2}/, n => n.padStart(3, '0'))}` : null
   ].filter(Boolean)
 
-  const matchedPortrait = portraitCandidates.find(c => KNOWN_PORTRAITS.has(c.toLowerCase()))
-  if (matchedPortrait) {
-    return { path: `/images/PicHandBookPanel_Atlas/${matchedPortrait}.webp`, kind: 'portrait' }
+  const matchedExact = exactPortraitCandidates.find(c => KNOWN_PORTRAITS.has(c.toLowerCase()))
+  if (matchedExact) {
+    return toPortraitResult(matchedExact)
   }
 
-  // 2. 次选：回退我们整理出的 Spine 骨骼模型图 (model-previews)
-  // 优先级：怪物 ID 专有图 > (骨骼+皮肤)组合图 > 纯骨骼图
+  // 2. 次选：精确匹配 Spine 模型渲染图 (model-previews)
+  // 放在仅按 3 位主编号兜底之前，避免 `069_jianci`（尖刺，obj_mon069__smallfront）被粗略截取为 `069` 错配成图洛德
   const idKey = `mon_${String(typeId || '').toLowerCase()}`
   if (KNOWN_MODEL_PREVIEWS.has(idKey)) {
-    return { path: `/images/model-previews/${idKey}.webp`, kind: 'model' }
+    return { path: resolveModelPreviewPath(idKey), kind: 'model' }
   }
 
   const skel = String(m?.viewData?.skeletonName || '').toLowerCase().replace('/', '_')
   const skin = String(m?.viewData?.skinName || 'default').toLowerCase().replace('/', '_')
-  const skelSkinKey = `${skel}__${skin}`
-  if (KNOWN_MODEL_PREVIEWS.has(skelSkinKey)) {
-    return { path: `/images/model-previews/${skelSkinKey}.webp`, kind: 'model' }
+  if (skel && skel !== 'obj_000') {
+    const skelSkinKey = `${skel}__${skin}`
+    if (KNOWN_MODEL_PREVIEWS.has(skelSkinKey)) {
+      return { path: resolveModelPreviewPath(skelSkinKey), kind: 'model' }
+    }
+    if (KNOWN_MODEL_PREVIEWS.has(skel)) {
+      return { path: resolveModelPreviewPath(skel), kind: 'model' }
+    }
   }
 
-  if (skel && KNOWN_MODEL_PREVIEWS.has(skel)) {
-    return { path: `/images/model-previews/${skel}.webp`, kind: 'model' }
+  // 3. 按主编号（如 `060_1fenlie` -> `colect_mon_060`）回退官方图鉴立绘
+  const coarsePortrait = num ? `colect_mon_${num.padStart(3, '0')}` : null
+  if (coarsePortrait && KNOWN_PORTRAITS.has(coarsePortrait.toLowerCase())) {
+    return toPortraitResult(coarsePortrait)
   }
 
   // 伙伴 Q 版模型（如 hero_041）
