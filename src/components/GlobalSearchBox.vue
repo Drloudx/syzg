@@ -101,9 +101,10 @@
         type="text"
         v-model="query"
         @focus="handleFocus"
-        placeholder="搜索名称、属性或描述..."
+        placeholder="全站快捷搜索..."
         class="global-search-input"
       />
+      <kbd v-if="!query" class="search-kbd" aria-hidden="true">Ctrl K</kbd>
       <button v-if="query" class="clear-btn" @click="query = ''">✕</button>
     </div>
 
@@ -317,25 +318,55 @@ const subTagLabel = (item) => {
 .global-search-input {
   width: 100%;
   height: 36px;
-  padding: 6px 32px 6px 38px;
-  border: 1px solid var(--border-color, #6b5134);
-  border-radius: 4px;
+  padding: 6px 64px 6px 36px;
+  border: 1px solid rgba(186, 148, 92, 0.42);
+  border-radius: 6px;
   font-size: 13px;
-  background: var(--wood-soft, #463424);
+  background: rgba(24, 16, 10, 0.48);
   color: var(--on-wood-text, #ebdcc3);
   box-sizing: border-box;
   transition: all 0.2s ease;
   font-family: var(--font-ui);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.36), 0 1px 0 rgba(255, 232, 190, 0.08);
 }
 .global-search-input::placeholder {
-  color: rgba(223, 206, 179, 0.65);
-  font-style: italic;
+  color: rgba(223, 206, 179, 0.62);
+  font-style: normal;
+}
+.global-search-input:hover {
+  border-color: rgba(212, 172, 108, 0.62);
+  background: rgba(32, 22, 14, 0.62);
 }
 .global-search-input:focus {
   outline: none;
-  border-color: var(--accent-bright, #7a9a99);
-  background: #55432f;
+  border-color: rgba(226, 186, 118, 0.82);
+  background: rgba(36, 25, 16, 0.78);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.32), 0 0 0 3px rgba(212, 168, 96, 0.18);
+}
+
+.search-kbd {
+  position: absolute;
+  right: 10px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(206, 168, 108, 0.32);
+  background: rgba(255, 234, 194, 0.09);
+  color: rgba(235, 218, 188, 0.76);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.3px;
+  pointer-events: none;
+  user-select: none;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .search-kbd {
+    display: none;
+  }
+  .global-search-input {
+    padding-right: 32px;
+  }
 }
 
 .clear-btn {
@@ -358,21 +389,22 @@ const subTagLabel = (item) => {
 .global-search-dropdown {
   position: absolute;
   top: calc(100% + 8px);
-  left: 0;
   right: 0;
+  width: max(100%, 380px);
+  max-width: min(460px, 92vw);
   padding: 6px;
   z-index: 9000;
-  max-height: 320px;
+  max-height: 360px;
   overflow-y: auto;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
-  border-radius: 5px;
+  box-shadow: 0 14px 32px rgba(18, 10, 4, 0.42);
+  border-radius: 6px;
   /*
-   * 与符石图鉴卡片同底色（--paper-soft 实心色），替代 paper-panel 的 0.94 半透明。
+   * 与符石图鉴卡片同底色（--paper-soft 实心色），替代 paper-panel 的半透明。
    * 半透明会让底层页面文字透上来，把深色品质名（如 .quality-text-5 的 #b15d00）
    * 混成看不清的灰褐色 —— 实心底色才能保证文字对比度。
    */
-  background-color: var(--paper-soft, #e9dcc3);
-  transform-origin: top center;
+  background: var(--paper-soft, #e9dcc3);
+  transform-origin: top right;
 }
 
 .search-drop-enter-active {

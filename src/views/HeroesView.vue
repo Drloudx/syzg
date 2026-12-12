@@ -1416,20 +1416,32 @@ const handleGiftClick = (giftId) => {
   flex-direction: column;
 }
 
-/* 英雄卡网格：网格内通栏自定义列（卡面为游戏原图比例），保持地图透底与适度间距 */
+/* 英雄卡网格：与物品图鉴统一的羊皮纸面板承载底板，压住地图杂色 */
+.heroes-scroll {
+  background: var(--surface-panel-bg);
+  backdrop-filter: blur(10px) saturate(1.06);
+  -webkit-backdrop-filter: blur(10px) saturate(1.06);
+  border: 1px solid var(--surface-panel-border);
+  border-radius: var(--surface-radius, 6px);
+  box-shadow: var(--surface-panel-shadow);
+  padding: 12px;
+}
 .heroes-scroll :deep(.ui-card-grid) {
-  padding: 4px;
+  padding: 0;
 }
 .heroes-grid {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
+  gap: 8px;
 }
 @media (max-width: 767px) {
+  .heroes-scroll {
+    padding: 8px;
+  }
   .heroes-grid {
     grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
+    gap: 5px;
   }
 }
 
@@ -1440,12 +1452,13 @@ const handleGiftClick = (giftId) => {
   width: 100%;
   border-radius: 6px;
   cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.22s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 0.22s ease, filter 0.22s ease;
+  box-shadow: 0 4px 10px rgba(43, 31, 21, 0.26);
 }
 .hero-bag-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+  transform: translateY(-4px) scale(1.015);
+  box-shadow: 0 10px 20px rgba(43, 31, 21, 0.38);
+  filter: brightness(1.03);
 }
 .bag-card-background {
   position: absolute;

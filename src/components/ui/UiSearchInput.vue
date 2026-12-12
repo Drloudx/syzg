@@ -97,7 +97,7 @@ const clear = () => emit('update:modelValue', '')
   padding: 0 11px;
   flex-shrink: 0;
   border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--filter-pill-bg, rgba(235, 224, 200, 0.72));
   color: var(--text-muted, #6b5134);
   font: 600 13px var(--font-ui);
@@ -143,13 +143,13 @@ const clear = () => emit('update:modelValue', '')
   height: 36px;
   padding: 6px 34px 6px 38px;
   border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.42));
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 14px;
   background: var(--filter-input-bg, #efe5cf);
   color: var(--input-text, #3e2a14);
   box-sizing: border-box;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-  box-shadow: inset 0 1px 2px rgba(43, 31, 21, 0.08);
+  box-shadow: inset 0 1px 3px rgba(43, 31, 21, 0.08), 0 1px 0 rgba(255, 250, 238, 0.45);
   font-family: var(--font-ui);
 }
 .ui-search__input::placeholder {
@@ -157,9 +157,9 @@ const clear = () => emit('update:modelValue', '')
 }
 .ui-search__input:focus {
   outline: none;
-  border-color: var(--accent-bright, #7a9a99);
+  border-color: rgba(168, 128, 66, 0.78);
   background: var(--filter-input-focus-bg, #f6eedc);
-  box-shadow: inset 0 1px 2px rgba(43, 31, 21, 0.08), 0 0 0 2px rgba(122, 154, 153, 0.22);
+  box-shadow: inset 0 1px 2px rgba(43, 31, 21, 0.06), 0 0 0 3px rgba(196, 152, 82, 0.22);
 }
 .ui-search__clear {
   position: absolute;

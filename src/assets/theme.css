@@ -104,7 +104,24 @@
   --danger: #8b0000;                  /* 深红（危险/极高） */
   --danger-soft: rgba(139, 0, 0, 0.10);
   --gold: #8a6a1f;                    /* 暗金（强调） */
-  --panel-list-background: rgba(223, 206, 179, 0.92);
+  --panel-list-background: rgba(232, 218, 193, 0.92);
+  /* —— P0 高级典籍羊皮纸面板材质（全站统一通透磨砂 + 细腻暗金双线层次） —— */
+  --surface-radius: 6px;
+  --surface-panel-bg: linear-gradient(180deg, rgba(244, 234, 214, 0.90) 0%, rgba(226, 210, 182, 0.92) 100%);
+  --surface-panel-sticky-bg: linear-gradient(180deg, rgba(245, 236, 218, 0.96) 0%, rgba(231, 216, 190, 0.96) 100%);
+  --surface-panel-border: rgba(138, 106, 62, 0.56);
+  --surface-panel-shadow:
+    0 10px 28px rgba(34, 21, 9, 0.22),
+    0 2px 6px rgba(34, 21, 9, 0.12),
+    inset 0 1px 0 rgba(255, 250, 238, 0.78),
+    inset 0 0 0 1px rgba(255, 245, 224, 0.34);
+  --surface-side-bg: linear-gradient(180deg, rgba(243, 232, 210, 0.91) 0%, rgba(224, 207, 178, 0.93) 100%);
+  --surface-side-shadow:
+    0 12px 30px rgba(34, 21, 9, 0.24),
+    0 2px 6px rgba(34, 21, 9, 0.14),
+    inset 0 1px 0 rgba(255, 250, 238, 0.75),
+    inset 0 0 0 4px rgba(238, 224, 198, 0.55),
+    inset 0 0 0 5px rgba(143, 115, 81, 0.36);
   --segmented-active-bg: linear-gradient(180deg, #f0e3c6, #dcc8a4);
   --segmented-active-color: var(--text-main);
   --segmented-text: rgba(223, 206, 179, 0.65);
@@ -241,6 +258,22 @@ html:has(.app-container.is-native-shell) {
   --danger-soft: rgba(226, 90, 90, 0.18);
   --gold: #d8af56;
   --panel-list-background: rgba(43, 31, 21, 0.92);
+  /* —— 暗色模式高级典籍材质 —— */
+  --surface-panel-bg: linear-gradient(180deg, rgba(44, 32, 22, 0.91) 0%, rgba(31, 22, 15, 0.94) 100%);
+  --surface-panel-sticky-bg: linear-gradient(180deg, rgba(46, 33, 23, 0.96) 0%, rgba(34, 24, 16, 0.97) 100%);
+  --surface-panel-border: rgba(182, 144, 88, 0.42);
+  --surface-panel-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.56),
+    0 2px 8px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 224, 168, 0.14),
+    inset 0 0 0 1px rgba(212, 163, 89, 0.10);
+  --surface-side-bg: linear-gradient(180deg, rgba(44, 32, 22, 0.92) 0%, rgba(30, 21, 14, 0.95) 100%);
+  --surface-side-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.58),
+    0 2px 8px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 224, 168, 0.14),
+    inset 0 0 0 4px rgba(34, 24, 16, 0.72),
+    inset 0 0 0 5px rgba(176, 138, 84, 0.28);
   --segmented-active-bg: linear-gradient(180deg, #4d3824, #3a2a1b);
   --segmented-active-color: #f7ebd7;
   --segmented-text: #bfa988;
@@ -367,6 +400,22 @@ html, body {
   line-height: 1.6;
 }
 
+/* 地图背景轻柔暗角：中心 0% 通透，仅边缘 15% 暖棕柔光退后，拉开三栏景深 */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(ellipse at 50% 42%, rgba(32, 20, 9, 0) 52%, rgba(32, 20, 9, 0.16) 100%);
+}
+.dark-mode body::before,
+.dark-theme body::before,
+body.dark-mode::before,
+body.dark-theme::before {
+  background: radial-gradient(ellipse at 50% 42%, rgba(12, 8, 4, 0.34) 42%, rgba(6, 4, 2, 0.68) 100%);
+}
+
 /* 满视口高度（1 个视口高）。dvh 需要 Chromium 108+，旧 WebView 解析到未知单位会整条丢弃声明。
    这里**用变量集中判定**，而不是"同属性写两遍"（height:100vh; height:100dvh）——
    实测 CSS 压缩器会把后者当重复声明删掉前一条（cssMinify:false 时保留、打开时消失），
@@ -423,10 +472,10 @@ input, textarea, select {
 [class*="-filter-sticky"],
 [class*="-filter-panel"] {
   margin: 0 0 12px 0;
-  padding: 11px 14px;
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
   flex-shrink: 0;
   max-height: 55vh;
   overflow-y: auto;
@@ -439,54 +488,52 @@ input, textarea, select {
   padding-bottom: 0 !important;
 }
 
-/* ====== 3. 羊皮纸面板（模板 .paper-panel 核心形态） ====== */
+/* ====== 3. 羊皮纸面板（高级典籍羊皮纸核心形态） ====== */
 .paper-panel {
-  background-color: rgba(223, 206, 179, 0.94);
-  border: 2px solid var(--border-color);
-  box-shadow:
-    2px 2px 8px rgba(0, 0, 0, 0.32),
-    inset 0 1px 0 rgba(255, 248, 232, 0.58),
-    inset 0 0 20px rgba(135, 107, 72, 0.12);
-  border-radius: 4px;
+  background: var(--surface-panel-bg);
+  backdrop-filter: blur(10px) saturate(1.06);
+  -webkit-backdrop-filter: blur(10px) saturate(1.06);
+  border: 1px solid var(--surface-panel-border);
+  box-shadow: var(--surface-panel-shadow);
+  border-radius: var(--surface-radius, 10px);
   position: relative;
-  /* 本组件有 2px 边框，必须用 border-box：否则 `width: 100%` 的元素（如角色详情的
-     .portrait-section）实际占位会多出 4px，把 .ui-modal-body（overflow-x: auto）
-     撑出横向滚动条——内容已完整却出现无意义的横向滑块。
-     项目其余组件均显式声明 border-box（40+ 处），此处属漏写。 */
+  /* 本组件带边框，必须用 border-box：否则 `width: 100%` 的元素（如角色详情的
+     .portrait-section）实际占位会超出，把 .ui-modal-body（overflow-x: auto）
+     撑出横向滚动条——内容已完整却出现无意义的横向滑块。 */
   box-sizing: border-box;
 }
 .dark-mode .paper-panel {
-  background-color: rgba(46, 34, 23, 0.9);
+  background: var(--surface-panel-bg);
 }
 
-/* 面板四角装饰钉：借顶底双层伪元素左右渐变一次画出完整四颗暗铜铆钉 */
+/* 面板四角装饰钉：纤细暗金微铆钉 */
 .paper-panel.corner-nails::before,
 .paper-panel.corner-nails::after {
   content: '';
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 9px;
+  right: 9px;
   width: auto;
-  height: 8px;
+  height: 7px;
   border-radius: 0;
   background-color: transparent;
   background-image:
-    radial-gradient(circle at 4px 4px, rgba(255, 242, 214, 0.45) 0 1px, #6a4d2d 1.5px 3.5px, rgba(43, 31, 21, 0.35) 3.8px, transparent 4.2px),
-    radial-gradient(circle at calc(100% - 4px) 4px, rgba(255, 242, 214, 0.45) 0 1px, #6a4d2d 1.5px 3.5px, rgba(43, 31, 21, 0.35) 3.8px, transparent 4.2px);
+    radial-gradient(circle at 3.5px 3.5px, rgba(255, 246, 224, 0.72) 0 0.9px, #926d3d 1.3px 2.7px, rgba(43, 31, 21, 0.3) 3px, transparent 3.4px),
+    radial-gradient(circle at calc(100% - 3.5px) 3.5px, rgba(255, 246, 224, 0.72) 0 0.9px, #926d3d 1.3px 2.7px, rgba(43, 31, 21, 0.3) 3px, transparent 3.4px);
   background-repeat: no-repeat;
   box-shadow: none;
   z-index: 1;
   pointer-events: none;
 }
-.paper-panel.corner-nails::before { top: 8px; }
-.paper-panel.corner-nails::after { bottom: 8px; }
+.paper-panel.corner-nails::before { top: 9px; }
+.paper-panel.corner-nails::after { bottom: 9px; }
 
 /* 不透明面板（表格/密集数据区） */
 .paper-panel-solid {
   background-color: var(--paper-soft);
   border: 1px solid var(--border-soft);
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  border-radius: 5px;
+  box-shadow: 0 3px 10px rgba(34, 21, 9, 0.14), inset 0 1px 0 rgba(255, 250, 238, 0.55);
 }
 
 /* 页面大标题（模板 .content h1：双线分隔、居中） */
@@ -1068,9 +1115,9 @@ input, textarea, select {
    集中兜底各业务组件中的羊皮纸、卡片、输入框与下拉浮层，确保视觉和谐无盲区。 */
 .dark-mode .paper-panel,
 .dark-theme .paper-panel {
-  background-color: rgba(36, 26, 18, 0.94);
-  border-color: rgba(168, 132, 82, 0.42);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(212, 163, 89, 0.12);
+  background: var(--surface-panel-bg);
+  border-color: var(--surface-panel-border);
+  box-shadow: var(--surface-panel-shadow);
 }
 
 .dark-mode .paper-panel.corner-nails::before,

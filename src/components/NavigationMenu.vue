@@ -482,23 +482,23 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
 
-  /* 边框 4：手造皮质缝线与内衬层 (无铆钉) */
-  border: 2px solid #7a5c3d;
-  box-shadow: inset 0 0 0 4px rgba(223, 206, 179, 0.9), inset 0 0 0 5.5px rgba(143, 115, 81, 0.55), 2px 4px 12px rgba(0, 0, 0, 0.22);
-  border-radius: 6px;
-  background: #e0cfb4;
-  padding: 6px;
+  /* 与右栏对称：统一高级典籍羊皮纸磨砂材质 */
+  border: 1px solid var(--surface-panel-border);
+  box-shadow: var(--surface-side-shadow);
+  border-radius: var(--surface-radius, 10px);
+  background: var(--surface-side-bg);
+  backdrop-filter: blur(10px) saturate(1.06);
+  -webkit-backdrop-filter: blur(10px) saturate(1.06);
+  padding: 8px;
   overflow: visible;
   box-sizing: border-box;
 }
 
 .dark-mode .side-panel.desktop-panel,
-.dark-theme .side-panel.desktop-panel,
-.dark-mode .side-panel.desktop-panel,
 .dark-theme .side-panel.desktop-panel {
-  border-color: #5c4327;
-  box-shadow: inset 0 0 0 4px rgba(46, 34, 23, 0.95), inset 0 0 0 5.5px rgba(110, 85, 55, 0.55), 2px 4px 12px rgba(0, 0, 0, 0.4);
-  background: #2b1f15;
+  border-color: var(--surface-panel-border);
+  box-shadow: var(--surface-side-shadow);
+  background: var(--surface-side-bg);
 }
 
 .side-header {

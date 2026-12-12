@@ -1583,10 +1583,21 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
 
 /* ====== 筛选面板：继承 theme.css 全局 .filter-panel（padding 12px 14px，搜索框与其余图鉴页面一致） ====== */
 
-/* ====== 魔物卡牌网格（大幅面 5 列精致展示，保持地图透底与适度间距） ====== */
+/* ====== 魔物卡牌网格（与物品图鉴统一的羊皮纸面板承载底板） ====== */
+.pets-card-grid {
+  background: var(--surface-panel-bg);
+  backdrop-filter: blur(10px) saturate(1.06);
+  -webkit-backdrop-filter: blur(10px) saturate(1.06);
+  border: 1px solid var(--surface-panel-border);
+  border-radius: var(--surface-radius, 6px);
+  box-shadow: var(--surface-panel-shadow);
+  padding: 12px;
+}
+
 .pets-card-grid :deep(.ui-card-grid) {
   grid-template-columns: repeat(5, 1fr);
   gap: 10px;
+  padding: 0;
 }
 
 .pets-card-grid :deep(.ui-item-card) {
@@ -1669,6 +1680,9 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
 
 /* 平板竖屏：5 列会压到 108px 以下，退到 4 列 */
 @media (max-width: 600px) {
+  .pets-card-grid {
+    padding: 8px;
+  }
   .pets-card-grid :deep(.ui-card-grid) {
     grid-template-columns: repeat(4, 1fr);
     gap: 6px;

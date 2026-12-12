@@ -34,6 +34,7 @@
 
           <!-- 桌面端全局搜索 -->
           <GlobalSearchBox
+            ref="desktopSearchBoxRef"
             container-class="desktop-search"
             v-model="globalQuery"
             :is-search-open="isSearchOpen"
@@ -578,6 +579,7 @@ const isNotFoundPage = computed(() => {
 
 const isNavOpen = ref(false)
 const isMobileSearchExpanded = ref(false)
+const desktopSearchBoxRef = ref(null)
 const mobileSearchBoxRef = ref(null)
 const {
   globalQuery,
@@ -1179,8 +1181,22 @@ const handleGlobalImageError = event => {
   event.stopImmediatePropagation()
 }
 
+const handleGlobalSearchShortcut = (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return
+  if (String(e.key || '').toLowerCase() !== 'k') return
+  if (isGachaFullscreen.value || isAdminRoute.value) return
+  e.preventDefault()
+  if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+    openMobileSearch()
+  } else {
+    handleSearchFocus()
+    desktopSearchBoxRef.value?.focusInput?.()
+  }
+}
+
 onMounted(() => {
   document.addEventListener('error', handleGlobalImageError, true)
+  window.addEventListener('keydown', handleGlobalSearchShortcut)
   window.addEventListener('resize', scheduleStickyClipping, { passive: true })
   window.addEventListener('syzg:sticky-clip-sync', scheduleStickyClipping)
   // 过滤掉 [data-main-scroll] 内部虚拟列表/懒加载节点的滚动突变，仅对结构边界或筛选栏/弹窗变动重算吸顶裁切
@@ -1256,6 +1272,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('error', handleGlobalImageError, true)
+  window.removeEventListener('keydown', handleGlobalSearchShortcut)
   window.removeEventListener('resize', scheduleStickyClipping)
   window.removeEventListener('syzg:sticky-clip-sync', scheduleStickyClipping)
   recentDesktopMq?.removeEventListener('change', onRecentViewportChange)
@@ -1393,11 +1410,15 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 .app-header {
   position: relative;
   flex-shrink: 0;
-  background-color: var(--wood, #2b1f15);
+  background: linear-gradient(180deg, rgba(48, 35, 24, 0.96) 0%, rgba(34, 24, 15, 0.98) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   z-index: 10000;
   padding-top: var(--safe-top);
-  box-shadow: 0 4px 10px #00000080;
-  border-bottom: 2px solid var(--border-color, #6b5134);
+  box-shadow:
+    0 6px 20px rgba(14, 8, 3, 0.44),
+    inset 0 -1px 0 rgba(255, 224, 168, 0.14);
+  border-bottom: 1px solid rgba(196, 158, 96, 0.42);
 }
 .header-progress-bar {
   position: absolute;
@@ -1482,10 +1503,10 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 }
 
 .header-top-row {
-  display: grid;
-  grid-template-columns: 250px minmax(0, 1fr) 300px;
-  gap: 20px;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   height: var(--header-height, 60px);
   width: 100%;
 }
@@ -1495,7 +1516,7 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   align-items: center;
   gap: 10px;
   min-width: 0;
-  width: 100%;
+  flex-shrink: 0;
 }
 
 /*
@@ -1557,9 +1578,10 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 
 .desktop-search {
   display: flex;
-  width: 100%;
-  max-width: 100%;
-  margin: 0;
+  width: clamp(220px, 22vw, 310px);
+  max-width: 310px;
+  margin: 0 0 0 auto;
+  flex-shrink: 1;
 }
 
 .mobile-search-row {
@@ -1673,22 +1695,23 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 }
 
 .icon-btn {
-  background: rgba(70, 52, 36, 0.85);
-  border: 1px solid rgba(143, 115, 81, 0.65);
+  background: rgba(74, 54, 36, 0.72);
+  border: 1px solid rgba(182, 144, 88, 0.42);
   color: var(--on-wood-text);
   cursor: pointer;
   width: 36px;
   height: 36px;
-  border-radius: 4px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: all var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
-  box-shadow: inset 0 1px 0 rgba(223, 206, 179, 0.15), 0 2px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 190, 0.14), 0 2px 6px rgba(0, 0, 0, 0.28);
 }
 .icon-btn:hover {
-  background: rgba(85, 117, 116, 0.5);
-  border-color: var(--accent-bright, #7a9a99);
+  background: rgba(96, 72, 48, 0.88);
+  border-color: rgba(226, 186, 118, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 198, 0.22), 0 3px 10px rgba(0, 0, 0, 0.36);
 }
 .icon-btn:active {
   transform: scale(0.93);
@@ -1916,7 +1939,7 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   .app-main {
     display: block;
     height: auto;
-    min-height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
+    min-height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 36px);
     overflow: visible;
   }
   .app-main :deep(.page-view-container) {
@@ -1958,11 +1981,14 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   .app-main :deep(.page-view-container > .filter-sticky-bar),
   .app-main :deep(.page-view-container > [class*="-filter-panel"]) {
     position: sticky;
-    top: calc(var(--header-height, 60px) + var(--safe-top, 0px) + 33px);
+    top: calc(var(--header-height, 60px) + var(--safe-top, 0px) + 18px);
     z-index: 30;
     overflow: visible;
-    background-color: var(--paper);
-    box-shadow: 0 8px 18px rgba(43, 31, 21, 0.3), inset 0 0 20px rgba(135, 107, 72, 0.1);
+    background: var(--surface-panel-sticky-bg);
+    box-shadow:
+      0 10px 24px rgba(34, 21, 9, 0.24),
+      0 2px 6px rgba(34, 21, 9, 0.14),
+      inset 0 1px 0 rgba(255, 250, 238, 0.78);
   }
 }
 
@@ -1988,13 +2014,13 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 
 .main-layout-row {
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr) 300px;
-  gap: 20px;
+  grid-template-columns: 246px minmax(0, 1fr) 296px;
+  gap: 18px;
   flex: 1;
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
-  padding: 30px 20px 20px 20px;
+  padding: 18px 20px 18px 20px;
   position: relative;
   overflow: hidden;
   box-sizing: border-box;
@@ -2005,7 +2031,8 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   grid-template-columns: minmax(0, 1fr);
 }
 .is-native-shell .header-top-row {
-  grid-template-columns: minmax(180px, 250px) minmax(0, 1fr) auto;
+  display: flex;
+  justify-content: space-between;
 }
 .is-native-shell :deep(.ui-back-to-top) {
   right: 20px;
@@ -2035,7 +2062,7 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
     flex: none;
     /* 基线=视口高：内容不超一屏时页面无人工溢出（无滚动条）；切页/首屏保护由 is-route-pending/is-boot-loading 负责 */
     min-height: calc(var(--vh100) - var(--safe-top, 0px));
-    padding-top: calc(33px + var(--header-height, 60px) + var(--safe-top, 0px));
+    padding-top: calc(18px + var(--header-height, 60px) + var(--safe-top, 0px));
     overflow: visible;
   }
   /* Facility panels end at the same baseline as the fixed side information panels. */
@@ -2047,9 +2074,9 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   .desktop-sidebar-container,
   .desktop-right-container {
     position: sticky;
-    top: calc(var(--header-height, 60px) + var(--safe-top, 0px) + 33px);
-    height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
-    max-height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
+    top: calc(var(--header-height, 60px) + var(--safe-top, 0px) + 18px);
+    height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 36px);
+    max-height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 36px);
   }
 }
 
@@ -2091,7 +2118,7 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   }
   .is-mail-reader .app-main {
     display: flex;
-    height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 53px);
+    height: calc(var(--vh100) - var(--header-height, 60px) - var(--safe-top, 0px) - 36px);
     min-height: 0;
     overflow: hidden;
   }
@@ -2234,31 +2261,29 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   }
 }
 
-/* 右侧页面信息面板：与左侧导航栏对称，手造皮质缝线与内衬层 */
+/* 右侧页面信息面板：与左侧导航栏对称，统一高级典籍羊皮纸磨砂材质 */
 .page-info-panel {
   width: 100%;
   height: 100%;
   flex: 1;
   margin: 0;
-  padding: 8px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   overflow: hidden;
-  border: 2px solid #7a5c3d;
-  box-shadow: inset 0 0 0 4px rgba(223, 206, 179, 0.9),
-              inset 0 0 0 5.5px rgba(143, 115, 81, 0.55),
-              2px 4px 12px rgba(0, 0, 0, 0.22);
-  border-radius: 6px;
-  background: #e0cfb4;
+  border: 1px solid var(--surface-panel-border);
+  box-shadow: var(--surface-side-shadow);
+  border-radius: var(--surface-radius, 10px);
+  background: var(--surface-side-bg);
+  backdrop-filter: blur(10px) saturate(1.06);
+  -webkit-backdrop-filter: blur(10px) saturate(1.06);
 }
 
 .dark-mode .page-info-panel {
-  border-color: #5c4327;
-  box-shadow: inset 0 0 0 4px rgba(46, 34, 23, 0.95),
-              inset 0 0 0 5.5px rgba(110, 85, 55, 0.55),
-              2px 4px 12px rgba(0, 0, 0, 0.4);
-  background: #2b1f15;
+  border-color: var(--surface-panel-border);
+  box-shadow: var(--surface-side-shadow);
+  background: var(--surface-side-bg);
 }
 
 /* 屏蔽默认四角铜钉 */
@@ -2803,11 +2828,11 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 
 .spotlight-panel {
   width: 100%;
-  max-width: 440px;
-  border-radius: 12px;
-  border: 1.5px solid var(--border-color, #8f7351);
+  max-width: 500px;
+  border-radius: 8px;
+  border: 1px solid var(--surface-panel-border, #8f7351);
   background: var(--paper-soft, #efe2c4);
-  box-shadow: 0 18px 44px rgba(18, 10, 4, 0.52);
+  box-shadow: 0 20px 48px rgba(18, 10, 4, 0.54);
   overflow: hidden;
   transform-origin: top center;
 }

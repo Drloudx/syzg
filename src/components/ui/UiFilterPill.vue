@@ -58,11 +58,11 @@ const emit = defineEmits(['click'])
   transform: scale(0.95);
 }
 .ui-filter-pill.is-active {
-  background: var(--wood, #2b1f15);
-  color: #f5ead6;
-  border-color: #17100a;
+  background: linear-gradient(180deg, #4b3522 0%, #2f2014 100%);
+  color: #fbf0dc;
+  border-color: rgba(196, 152, 82, 0.72);
   font-weight: 700;
-  box-shadow: 0 1px 4px rgba(43, 31, 21, 0.28);
+  box-shadow: 0 2px 8px rgba(43, 31, 21, 0.30), inset 0 1px 0 rgba(255, 228, 174, 0.28);
 }
 /* 普通激活胶囊（无品质）：暖木金边与高对比象牙暖白文字 */
 .dark-mode .ui-filter-pill.is-active:not([class*="quality-text-"]),

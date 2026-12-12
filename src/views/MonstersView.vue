@@ -237,10 +237,21 @@ const handleImgError = (e, mon) => {
 </script>
 
 <style scoped>
-/* 怪物卡片网格（5列大幅面展示，卡片更大更精致） */
+/* 怪物卡片网格：与物品图鉴统一的羊皮纸面板承载底板 */
+.monsters-card-grid {
+  background: var(--surface-panel-bg);
+  backdrop-filter: blur(10px) saturate(1.06);
+  -webkit-backdrop-filter: blur(10px) saturate(1.06);
+  border: 1px solid var(--surface-panel-border);
+  border-radius: var(--surface-radius, 6px);
+  box-shadow: var(--surface-panel-shadow);
+  padding: 12px;
+}
+
 .monsters-card-grid :deep(.ui-card-grid) {
   grid-template-columns: repeat(5, 1fr);
   gap: 12px;
+  padding: 0;
 }
 
 .monsters-card-grid :deep(.ui-item-card) {
@@ -274,6 +285,9 @@ const handleImgError = (e, mon) => {
 
 /* 平板竖屏：5 列会压到 108px 以下，退到 4 列 */
 @media (max-width: 600px) {
+  .monsters-card-grid {
+    padding: 8px;
+  }
   .monsters-card-grid :deep(.ui-card-grid) {
     grid-template-columns: repeat(4, 1fr);
     gap: 8px;
