@@ -105,23 +105,23 @@
   --danger-soft: rgba(139, 0, 0, 0.10);
   --gold: #8a6a1f;                    /* 暗金（强调） */
   --panel-list-background: rgba(232, 218, 193, 0.92);
-  /* —— P0 高级典籍羊皮纸面板材质（全站统一通透磨砂 + 细腻暗金双线层次） —— */
+  /* —— P0 高级典籍羊皮纸面板材质（全站统一温润羊皮纸 + 细腻暗金双线层次） —— */
   --surface-radius: 6px;
-  --surface-panel-bg: linear-gradient(180deg, rgba(244, 234, 214, 0.90) 0%, rgba(226, 210, 182, 0.92) 100%);
-  --surface-panel-sticky-bg: linear-gradient(180deg, rgba(245, 236, 218, 0.96) 0%, rgba(231, 216, 190, 0.96) 100%);
-  --surface-panel-border: rgba(138, 106, 62, 0.56);
+  --surface-panel-bg: linear-gradient(180deg, rgba(235, 222, 198, 0.95) 0%, rgba(221, 205, 177, 0.96) 100%);
+  --surface-panel-sticky-bg: linear-gradient(180deg, rgba(236, 223, 199, 0.97) 0%, rgba(223, 207, 179, 0.98) 100%);
+  --surface-panel-border: rgba(132, 100, 58, 0.64);
   --surface-panel-shadow:
-    0 10px 28px rgba(34, 21, 9, 0.22),
-    0 2px 6px rgba(34, 21, 9, 0.12),
-    inset 0 1px 0 rgba(255, 250, 238, 0.78),
-    inset 0 0 0 1px rgba(255, 245, 224, 0.34);
-  --surface-side-bg: linear-gradient(180deg, rgba(243, 232, 210, 0.91) 0%, rgba(224, 207, 178, 0.93) 100%);
+    0 10px 26px rgba(34, 21, 9, 0.22),
+    0 2px 6px rgba(34, 21, 9, 0.13),
+    inset 0 1px 0 rgba(255, 248, 232, 0.50),
+    inset 0 0 0 1px rgba(255, 245, 224, 0.24);
+  --surface-side-bg: linear-gradient(180deg, rgba(234, 221, 196, 0.95) 0%, rgba(219, 203, 174, 0.96) 100%);
   --surface-side-shadow:
-    0 12px 30px rgba(34, 21, 9, 0.24),
+    0 12px 28px rgba(34, 21, 9, 0.24),
     0 2px 6px rgba(34, 21, 9, 0.14),
-    inset 0 1px 0 rgba(255, 250, 238, 0.75),
-    inset 0 0 0 4px rgba(238, 224, 198, 0.55),
-    inset 0 0 0 5px rgba(143, 115, 81, 0.36);
+    inset 0 1px 0 rgba(255, 248, 232, 0.50),
+    inset 0 0 0 4px rgba(228, 214, 188, 0.62),
+    inset 0 0 0 5px rgba(138, 106, 68, 0.42);
   --segmented-active-bg: linear-gradient(180deg, #f0e3c6, #dcc8a4);
   --segmented-active-color: var(--text-main);
   --segmented-text: rgba(223, 206, 179, 0.65);
@@ -489,13 +489,13 @@ input, textarea, select {
 }
 
 /* ====== 3. 羊皮纸面板（高级典籍羊皮纸核心形态） ====== */
+/* 注意：不在此处加 backdrop-filter，否则会为 UiModal 等内部的 position: fixed
+   元素（如 UiBackToTop）创建新的 containing block，导致悬浮按钮定位偏移。 */
 .paper-panel {
   background: var(--surface-panel-bg);
-  backdrop-filter: blur(10px) saturate(1.06);
-  -webkit-backdrop-filter: blur(10px) saturate(1.06);
   border: 1px solid var(--surface-panel-border);
   box-shadow: var(--surface-panel-shadow);
-  border-radius: var(--surface-radius, 10px);
+  border-radius: var(--surface-radius, 6px);
   position: relative;
   /* 本组件带边框，必须用 border-box：否则 `width: 100%` 的元素（如角色详情的
      .portrait-section）实际占位会超出，把 .ui-modal-body（overflow-x: auto）

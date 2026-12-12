@@ -6,7 +6,143 @@
         <div v-if="isOpen && !isDesktop" class="nav-mask" @click="handleClose"></div>
       </Transition>
       <Transition :name="isDesktop ? '' : 'slide-side'">
-        <div v-if="isOpen || isDesktop" class="side-panel" :class="{ 'desktop-panel': isDesktop }">
+        <div
+          v-if="isOpen || isDesktop"
+          ref="sidePanelRef"
+          class="side-panel"
+          :class="{ 'desktop-panel': isDesktop }"
+        >
+          <!-- 桌面端左侧书脊分类耳标轨（4 大章节 + 全部网格总览面板触发器） -->
+          <nav
+            v-if="isDesktop"
+            class="book-spine-rail"
+            aria-label="目录章节索引"
+          >
+            <button
+              v-for="shelf in desktopShelves"
+              :key="shelf.key"
+              type="button"
+              class="book-tab"
+              :class="{
+                'is-active': shelf.key === 'all' ? isAllDrawerOpen : (!isAllDrawerOpen && activeShelf === shelf.key),
+                'is-all-tab': shelf.key === 'all'
+              }"
+              :aria-pressed="shelf.key === 'all' ? isAllDrawerOpen : (!isAllDrawerOpen && activeShelf === shelf.key)"
+              :aria-expanded="shelf.key === 'all' ? isAllDrawerOpen : undefined"
+              :title="`${shelf.title}（${shelf.count}）`"
+              @click="selectShelf(shelf.key)"
+            >
+              <svg
+                class="book-tab__icon"
+                viewBox="0 0 20 20"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <template v-if="shelf.key === 'core'">
+                  <path d="M10 3.2L15.8 6.5v7L10 16.8 4.2 13.5v-7L10 3.2z" />
+                  <path d="M10 3.2v13.6" />
+                </template>
+                <template v-else-if="shelf.key === 'explore'">
+                  <circle cx="10" cy="10" r="6.5" />
+                  <polygon points="12.7,7.3 11.1,11.1 7.3,12.7 8.9,8.9" />
+                </template>
+                <template v-else-if="shelf.key === 'tools'">
+                  <path d="M12.6 4.2a3.3 3.3 0 0 0-4.1 4.1L4.2 12.6a1.4 1.4 0 1 0 2 2l4.3-4.3a3.3 3.3 0 0 0 4.1-4.1l-1.9 1.9-1.9-1.9 1.8-2z" />
+                </template>
+                <template v-else-if="shelf.key === 'misc'">
+                  <path d="M4.5 4.8h11v10.4h-11z" />
+                  <path d="M4.5 6.8l5.5 4 5.5-4" />
+                </template>
+                <template v-else>
+                  <rect x="3.8" y="3.8" width="5" height="5" rx="1" />
+                  <rect x="11.2" y="3.8" width="5" height="5" rx="1" />
+                  <rect x="3.8" y="11.2" width="5" height="5" rx="1" />
+                  <rect x="11.2" y="11.2" width="5" height="5" rx="1" />
+                </template>
+              </svg>
+              <span class="book-tab__label">{{ shelf.shortLabel }}</span>
+            </button>
+          </nav>
+
+          <!-- 桌面端「全部」网格总览浮层（精准对齐左侧红框区域，复用 3 列卡片总览规范） -->
+          <Transition name="fade">
+            <div
+              v-if="isDesktop && isAllDrawerOpen"
+              class="desktop-all-mask"
+              @click="closeAllDrawer"
+            ></div>
+          </Transition>
+          <Transition name="all-drawer-pop">
+            <div
+              v-if="isDesktop && isAllDrawerOpen"
+              class="desktop-all-drawer paper-panel"
+              :style="allDrawerStyle"
+              role="dialog"
+              aria-label="全部功能导航"
+              @click.stop
+            >
+              <div class="sheet-header desktop-all-header">
+                <h3>功能导航</h3>
+                <div class="sheet-header-actions">
+                  <div
+                    class="header-home-btn"
+                    :class="{ active: currentRoute === '/' }"
+                    @click="handleNavigate('/')"
+                    title="返回首页"
+                  >
+                    <img :src="getImageUrl('/ui/item_00004.webp')" class="home-btn-icon" alt="" />
+                    <span class="home-btn-text">首页</span>
+                  </div>
+                  <button type="button" class="close-btn" aria-label="关闭全部导航" @click="closeAllDrawer">✕</button>
+                </div>
+              </div>
+              <div class="sheet-content desktop-all-content">
+                <div class="grid-section">
+                  <div class="grid-category-title">导航目录</div>
+                  <div v-for="cat in navCategories" :key="cat.key" class="nav-category-group">
+                    <div
+                      class="nav-category-header is-sheet"
+                      :class="{ 'is-collapsed': isCategoryCollapsed(cat.key) }"
+                      @click="toggleCategory(cat.key)"
+                    >
+                      <span class="nav-category-name">{{ cat.title }}</span>
+                      <span class="nav-category-line"></span>
+                      <span class="nav-category-count">{{ cat.items.length }}</span>
+                      <svg class="nav-category-arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                        <path d="M2.5 4.5L6 8L9.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </div>
+                    <div
+                      class="nav-category-collapse"
+                      :class="{ 'is-collapsed': isCategoryCollapsed(cat.key) }"
+                    >
+                      <div class="nav-category-collapse__clip">
+                        <div class="tools-grid desktop-all-grid">
+                          <div
+                            v-for="item in cat.items"
+                            :key="item.path"
+                            class="grid-item"
+                            :class="{ active: currentRoute === item.path }"
+                            @click="handleNavigate(item.path)"
+                          >
+                            <img :src="getImageUrl(item.icon)" class="icon-img game-sprite" />
+                            <span class="grid-item-name">{{ item.name }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Transition>
+
           <div v-if="!isDesktop" class="side-header">
             <div class="side-header-title">
               <h2>功能导航</h2>
@@ -22,6 +158,10 @@
           >
             <div class="side-category-title">
               <span>导航目录</span>
+              <span v-if="isDesktop && activeShelfMeta" class="side-shelf-indicator">
+                {{ activeShelfMeta.title }}
+                <em class="side-shelf-count">{{ activeShelfMeta.count }}</em>
+              </span>
             </div>
 
             <!-- 首页置顶入口 -->
@@ -34,8 +174,22 @@
               <span class="item-name">首页</span>
             </div>
 
-            <!-- 分组导航列表（支持展开/收起） -->
-            <div class="nav-groups-container">
+            <!-- 桌面端分章视图（单屏展示选定章节条目） -->
+            <div v-if="isDesktop" class="nav-shelf-items">
+              <div
+                v-for="item in activeShelfItems"
+                :key="item.path"
+                class="side-item"
+                :class="{ active: currentRoute === item.path }"
+                @click="handleNavigate(item.path)"
+              >
+                <img :src="getImageUrl(item.icon)" class="icon-img game-sprite" />
+                <span class="item-name">{{ item.name }}</span>
+              </div>
+            </div>
+
+            <!-- 移动端抽屉分组导航列表 -->
+            <div v-else class="nav-groups-container">
               <div v-for="cat in navCategories" :key="cat.key" class="nav-category-group">
                 <div
                   class="nav-category-header"
@@ -214,6 +368,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { getImageUrl } from '../utils/env.js'
 import { prefetchDeferredRouteChunks } from '../router/index.js'
 import { NAV_ROUTES, getGroupedNavRoutes } from '../config/navRoutes.js'
+import { useOverlay } from '../composables/useOverlay.js'
 
 const props = defineProps({
   isOpen: Boolean,
@@ -263,6 +418,7 @@ watch(() => props.isOpen, open => {
 })
 
 const currentRoute = computed(() => route.path)
+const sidePanelRef = ref(null)
 const sideBodyRef = ref(null)
 const canScrollUp = ref(false)
 const canScrollDown = ref(false)
@@ -294,6 +450,149 @@ const navCategories = computed(() => {
     items: g.items
   }))
 })
+
+// --- 桌面端书脊章节索引（4 大章 + 「全部」网格总览浮层；不改动 navRoutes.js 分组契约） ---
+const DESKTOP_SHELF_DEFS = [
+  {
+    key: 'core',
+    shortLabel: '图鉴',
+    title: '核心图鉴',
+    paths: [
+      '/items', '/heroes', '/pets', '/equip', '/monsters',
+      '/skins', '/relics', '/runes', '/furniture', '/facilities',
+      '/recipes', '/achievement'
+    ]
+  },
+  {
+    key: 'explore',
+    shortLabel: '探索',
+    title: '副本探索',
+    paths: [
+      '/dungeons', '/chapters', '/tasks', '/events',
+      '/diary', '/daily', '/tower', '/activity-dungeons',
+      '/activities', '/pvp', '/hidden'
+    ]
+  },
+  {
+    key: 'tools',
+    shortLabel: '工具',
+    title: '实用工具',
+    paths: ['/gacha', '/gacha/analysis', '/damage', '/petseggs', '/monster-team']
+  },
+  {
+    key: 'misc',
+    shortLabel: '其他',
+    title: '其他功能',
+    paths: ['/partner-mails', '/exchange', '/freight', '/glossary', '/misc']
+  }
+]
+
+const desktopShelves = computed(() => {
+  const itemMap = new Map(navList.value.map(item => [item.path, item]))
+  const assigned = new Set()
+  const shelves = DESKTOP_SHELF_DEFS.map(def => {
+    const items = []
+    for (const p of def.paths) {
+      if (itemMap.has(p)) {
+        items.push(itemMap.get(p))
+        assigned.add(p)
+      }
+    }
+    return {
+      key: def.key,
+      shortLabel: def.shortLabel,
+      title: def.title,
+      items,
+      count: items.length
+    }
+  })
+  // 兜底任何后续新增且未列入上述分章的路由，归入「其他」确保零遗漏
+  const miscShelf = shelves.find(s => s.key === 'misc')
+  for (const item of navList.value) {
+    if (!assigned.has(item.path) && miscShelf) {
+      miscShelf.items.push(item)
+      miscShelf.count = miscShelf.items.length
+    }
+  }
+  shelves.push({
+    key: 'all',
+    shortLabel: '全部',
+    title: '全部功能总览',
+    items: navList.value,
+    count: navList.value.length
+  })
+  return shelves
+})
+
+const activeShelf = ref('core')
+const isAllDrawerOpen = ref(false)
+const allDrawerRect = ref({ top: 78, left: 20, width: 468, height: 720 })
+
+const updateAllDrawerRect = () => {
+  if (typeof window === 'undefined' || !sidePanelRef.value) return
+  const rect = sidePanelRef.value.getBoundingClientRect()
+  const desiredWidth = Math.min(468, Math.max(320, window.innerWidth - 32))
+  // 宽屏时面板右缘严格对齐左栏右缘，完整落入左侧红框区域而不遮挡中栏
+  const left = Math.max(16, Math.round(rect.right - desiredWidth))
+  allDrawerRect.value = {
+    top: Math.round(rect.top),
+    left,
+    width: Math.round(desiredWidth),
+    height: Math.round(rect.height)
+  }
+}
+
+const allDrawerStyle = computed(() => ({
+  top: `${allDrawerRect.value.top}px`,
+  left: `${allDrawerRect.value.left}px`,
+  width: `${allDrawerRect.value.width}px`,
+  height: `${allDrawerRect.value.height}px`
+}))
+
+const closeAllDrawer = () => {
+  isAllDrawerOpen.value = false
+}
+
+const openAllDrawer = () => {
+  prefetchDeferredRouteChunks()
+  updateAllDrawerRect()
+  isAllDrawerOpen.value = true
+}
+
+useOverlay(isAllDrawerOpen, {
+  priority: 6001,
+  close: closeAllDrawer
+})
+
+const findShelfKeyByPath = (path) => {
+  for (const shelf of desktopShelves.value) {
+    if (shelf.key === 'all') continue
+    if (shelf.items.some(item => item.path === path)) {
+      return shelf.key
+    }
+  }
+  return null
+}
+
+const activeShelfMeta = computed(() => (
+  desktopShelves.value.find(s => s.key === activeShelf.value) || desktopShelves.value[0]
+))
+
+const activeShelfItems = computed(() => activeShelfMeta.value?.items || [])
+
+const selectShelf = (key) => {
+  if (key === 'all') {
+    if (isAllDrawerOpen.value) closeAllDrawer()
+    else openAllDrawer()
+    return
+  }
+  closeAllDrawer()
+  activeShelf.value = key
+  nextTick(() => {
+    if (sideBodyRef.value) sideBodyRef.value.scrollTop = 0
+    syncSideScrollState()
+  })
+}
 
 const STORAGE_KEY = 'syzg_nav_categories_collapsed'
 const collapsedCategories = ref(new Set())
@@ -330,10 +629,15 @@ const toggleCategory = (key) => {
   })
 }
 
-// 确保当前所在路由对应的分类始终保持展开，并自动把高亮项滚入左侧可视区
+// 确保当前所在路由对应的分类与桌面书脊耳标同步高亮，并自动把高亮项滚入左侧可视区
 watch(
   () => currentRoute.value,
   (path) => {
+    closeAllDrawer()
+    const matchedShelf = findShelfKeyByPath(path)
+    if (matchedShelf) {
+      activeShelf.value = matchedShelf
+    }
     for (const cat of navCategories.value) {
       if (cat.items.some(item => item.path === path)) {
         if (collapsedCategories.value.has(cat.key)) {
@@ -344,7 +648,10 @@ watch(
         break
       }
     }
-    nextTick(() => scrollActiveSideItemIntoView({ smooth: true }))
+    nextTick(() => {
+      syncSideScrollState()
+      scrollActiveSideItemIntoView({ smooth: true })
+    })
   },
   { immediate: true }
 )
@@ -352,14 +659,24 @@ watch(
 initCollapsedState()
 
 const handleClose = () => {
+  closeAllDrawer()
   emit('close')
 }
 
 const handleNavigate = (path) => {
+  closeAllDrawer()
   if (currentRoute.value !== path) {
     router.push(path)
   }
   handleClose()
+}
+
+const handleWindowResize = () => {
+  syncSideScrollState()
+  if (isAllDrawerOpen.value) {
+    if (window.innerWidth <= 1024) closeAllDrawer()
+    else updateAllDrawerRect()
+  }
 }
 
 onMounted(() => {
@@ -371,11 +688,11 @@ onMounted(() => {
       sideBodyResizeObserver.observe(sideBodyRef.value)
     }
   })
-  window.addEventListener('resize', syncSideScrollState)
+  window.addEventListener('resize', handleWindowResize, { passive: true })
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', syncSideScrollState)
+  window.removeEventListener('resize', handleWindowResize)
   sideBodyResizeObserver?.disconnect()
 })
 </script>
@@ -485,10 +802,8 @@ onBeforeUnmount(() => {
   /* 与右栏对称：统一高级典籍羊皮纸磨砂材质 */
   border: 1px solid var(--surface-panel-border);
   box-shadow: var(--surface-side-shadow);
-  border-radius: var(--surface-radius, 10px);
+  border-radius: var(--surface-radius, 6px);
   background: var(--surface-side-bg);
-  backdrop-filter: blur(10px) saturate(1.06);
-  -webkit-backdrop-filter: blur(10px) saturate(1.06);
   padding: 8px;
   overflow: visible;
   box-sizing: border-box;
@@ -730,7 +1045,239 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
-/* 桌面端专属：PA 风格（深棕烫金压纹徽章） */
+/* 桌面端专属：PA 风格（深棕烫金压纹徽章） + 左侧复古胡桃木书脊耳标（4 章节 + 全部网格总览） */
+.book-spine-rail {
+  position: absolute;
+  right: calc(100% - 1px);
+  top: 18px;
+  width: 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 2;
+}
+
+.book-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 54px;
+  margin-left: auto;
+  padding: 10px 4px 9px;
+  border: 1px solid rgba(154, 118, 72, 0.52);
+  border-right: none;
+  border-radius: 6px 0 0 6px;
+  /* 温润复古胡桃木棕：柔和不发黑，与浅羊皮纸和地图自然衔接 */
+  background: linear-gradient(180deg, #684d34 0%, #523b26 100%);
+  color: #efe1c4;
+  font-family: var(--font-ui);
+  cursor: pointer;
+  box-shadow:
+    -2px 2px 6px rgba(34, 21, 9, 0.22),
+    inset 0 1px 0 rgba(255, 236, 198, 0.18);
+  transition:
+    width 0.18s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.book-tab.is-all-tab {
+  margin-top: 14px;
+}
+
+.book-tab:hover:not(.is-active) {
+  width: 57px;
+  background: linear-gradient(180deg, #7a5c3e 0%, #60462d 100%);
+  border-color: rgba(176, 142, 96, 0.68);
+  color: #fff3da;
+}
+
+.book-tab:focus-visible {
+  outline: 2px solid rgba(143, 115, 81, 0.85);
+  outline-offset: -2px;
+}
+
+/* 选中耳标：切换为与羊皮纸主目录连成一体的实体书页耳签（同色细边 + 右侧无缝融边，无突兀色条） */
+.book-tab.is-active {
+  width: 60px;
+  z-index: 4;
+  background: linear-gradient(180deg, #e6d8bc 0%, #ded0b1 100%);
+  color: #362210;
+  border-color: var(--surface-panel-border, rgba(132, 100, 58, 0.64));
+  border-right: none;
+  box-shadow:
+    -3px 2px 8px rgba(34, 21, 9, 0.18),
+    inset 1px 1px 0 rgba(255, 248, 232, 0.52),
+    inset 0 -1px 0 rgba(132, 100, 58, 0.14);
+}
+
+/* 融掉与主面板外框的 1px 接缝，让翻开耳签与羊皮纸主卷自然连成一整张纸 */
+.book-tab.is-active::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -4px;
+  width: 5px;
+  background: linear-gradient(180deg, #e6d8bc 0%, #ded0b1 100%);
+  pointer-events: none;
+}
+
+.book-tab__icon {
+  flex-shrink: 0;
+  opacity: 0.92;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.book-tab.is-active .book-tab__icon {
+  color: #4a3419;
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+.book-tab__label {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.dark-mode .book-tab,
+.dark-theme .book-tab {
+  background: linear-gradient(180deg, #342518 0%, #241910 100%);
+  border-color: rgba(168, 132, 82, 0.42);
+  color: #cbb696;
+}
+
+.dark-mode .book-tab:hover:not(.is-active),
+.dark-theme .book-tab:hover:not(.is-active) {
+  background: linear-gradient(180deg, #443020 0%, #2f2115 100%);
+  border-color: rgba(196, 160, 108, 0.62);
+  color: #f3e2c2;
+}
+
+.dark-mode .book-tab.is-active,
+.dark-theme .book-tab.is-active {
+  background: linear-gradient(180deg, #2c2016 0%, #221810 100%);
+  color: #f2dfb8;
+  border-color: var(--surface-panel-border, rgba(182, 144, 88, 0.42));
+  box-shadow:
+    -4px 3px 12px rgba(0, 0, 0, 0.45),
+    inset 1px 1px 0 rgba(255, 228, 180, 0.14);
+}
+.dark-mode .book-tab.is-active::after,
+.dark-theme .book-tab.is-active::after {
+  background: linear-gradient(180deg, #2c2016 0%, #221810 100%);
+}
+
+.dark-mode .book-tab.is-active .book-tab__icon,
+.dark-theme .book-tab.is-active .book-tab__icon {
+  color: #e6cca0;
+}
+
+/* 较窄桌面视口（左侧红框余量不足 65px 时）：耳标自动收进左栏顶部为紧凑 5 格横排书签条 */
+@media (min-width: 1025px) and (max-width: 1530px) {
+  .book-spine-rail {
+    position: static;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3px;
+    padding: 4px 6px 2px;
+    box-sizing: border-box;
+  }
+  .book-tab {
+    width: 100% !important;
+    margin-left: 0;
+    margin-top: 0 !important;
+    padding: 5px 2px 4px;
+    border-right: 1px solid rgba(154, 118, 72, 0.5);
+    border-radius: 4px;
+    box-shadow: none;
+  }
+  .book-tab.is-active {
+    border-right: 1px solid var(--surface-panel-border, rgba(132, 100, 58, 0.64));
+    box-shadow: inset 0 -2px 0 rgba(74, 52, 25, 0.58);
+  }
+  .dark-mode .book-tab.is-active,
+  .dark-theme .book-tab.is-active {
+    box-shadow: inset 0 -2px 0 rgba(230, 204, 160, 0.52);
+  }
+  .book-tab.is-active::after {
+    display: none;
+  }
+  .book-tab__icon {
+    width: 13px;
+    height: 13px;
+  }
+  .book-tab__label {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}
+
+/* ====== 桌面端「全部」网格总览浮层（严格落于左侧红框区域，复用 3 列网格卡规范） ====== */
+.desktop-all-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 15, 7, 0.24);
+  z-index: var(--navigation-overlay-z, 6000);
+}
+
+.desktop-all-drawer {
+  position: fixed;
+  z-index: var(--navigation-panel-z, 6001);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow:
+    0 18px 42px rgba(24, 14, 6, 0.38),
+    0 4px 12px rgba(24, 14, 6, 0.22),
+    inset 0 1px 0 rgba(255, 248, 232, 0.52);
+  transform-origin: left center;
+}
+
+.desktop-all-header {
+  padding: 12px 16px 11px;
+  border-bottom: 1.5px solid rgba(138, 106, 68, 0.45);
+  flex-shrink: 0;
+}
+
+.desktop-all-content {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 16px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.desktop-all-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.all-drawer-pop-enter-active {
+  transition:
+    opacity var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--dur-base, 210ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.all-drawer-pop-leave-active {
+  transition:
+    opacity var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1)),
+    transform var(--dur-fast, 140ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
+}
+.all-drawer-pop-enter-from,
+.all-drawer-pop-leave-to {
+  opacity: 0;
+  transform: translateX(-14px) scale(0.985);
+}
+
 .side-panel.desktop-panel .side-category-title {
   font-size: 14.5px;
   font-weight: 700;
@@ -744,13 +1291,46 @@ onBeforeUnmount(() => {
   border-bottom: 1.5px solid rgba(143, 115, 81, 0.45);
 }
 .side-panel.desktop-panel .side-category-title::after {
-  content: '◆';
-  font-size: 10px;
-  color: #a88452;
+  content: none;
+}
+.side-shelf-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: var(--text-muted, #6b5134);
+}
+.side-shelf-count {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #7c5320;
+  background: rgba(168, 132, 82, 0.18);
+  border: 1px solid rgba(168, 132, 82, 0.36);
+  border-radius: 4px;
+  padding: 0 5px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.dark-mode .side-shelf-indicator {
+  color: #c9b492;
+}
+.dark-mode .side-shelf-count {
+  color: #f0cf8c;
+  background: rgba(212, 163, 89, 0.18);
+  border-color: rgba(212, 163, 89, 0.42);
 }
 .dark-mode .side-panel.desktop-panel .side-category-title {
   color: #dfceb3;
   border-bottom-color: rgba(143, 115, 81, 0.3);
+}
+
+.nav-shelf-items {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
 }
 
 .side-panel.desktop-panel .side-item {

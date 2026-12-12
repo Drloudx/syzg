@@ -2114,7 +2114,8 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   .is-mail-reader .main-layout-row {
     height: var(--vh100);
     min-height: 0;
-    overflow: hidden;
+    /* 保持横向可见，避免裁切左栏向左探出的书脊耳标；整页滚动由 .app-container.is-mail-reader 与 .app-main 的 overflow: hidden 兜住 */
+    overflow: visible;
   }
   .is-mail-reader .app-main {
     display: flex;
@@ -2274,10 +2275,8 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   overflow: hidden;
   border: 1px solid var(--surface-panel-border);
   box-shadow: var(--surface-side-shadow);
-  border-radius: var(--surface-radius, 10px);
+  border-radius: var(--surface-radius, 6px);
   background: var(--surface-side-bg);
-  backdrop-filter: blur(10px) saturate(1.06);
-  -webkit-backdrop-filter: blur(10px) saturate(1.06);
 }
 
 .dark-mode .page-info-panel {

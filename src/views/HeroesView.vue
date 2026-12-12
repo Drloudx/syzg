@@ -1419,8 +1419,6 @@ const handleGiftClick = (giftId) => {
 /* 英雄卡网格：与物品图鉴统一的羊皮纸面板承载底板，压住地图杂色 */
 .heroes-scroll {
   background: var(--surface-panel-bg);
-  backdrop-filter: blur(10px) saturate(1.06);
-  -webkit-backdrop-filter: blur(10px) saturate(1.06);
   border: 1px solid var(--surface-panel-border);
   border-radius: var(--surface-radius, 6px);
   box-shadow: var(--surface-panel-shadow);
