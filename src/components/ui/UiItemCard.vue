@@ -182,8 +182,103 @@ const qualityFrame = computed(() => getQualityFrame(props.quality))
   box-sizing: border-box;
 }
 
+/*
+ * P2-3：高稀有度（紫 q4 / 橙金 q5 / 红 q6）槽位克制光泽：
+ * - 不做 3D 倾角、不改动盒模型（零位移）；
+ * - 悬停时由左上方划过一束细斜向扫光（::before）并保留淡淡的边角金属润泽（::after）。
+ */
+.ui-item-card--q4 .ui-item-card__slot::before,
+.ui-item-card--q5 .ui-item-card__slot::before,
+.ui-item-card--q6 .ui-item-card__slot::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transform: translate3d(-125%, 0, 0) skewX(-24deg);
+  transition: opacity 0.2s ease, transform 0s linear 0.22s;
+  mix-blend-mode: screen;
+}
+
+.ui-item-card--q4 .ui-item-card__slot::before {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(232, 184, 255, 0.14) 36%,
+    rgba(250, 230, 255, 0.44) 50%,
+    rgba(232, 184, 255, 0.14) 64%,
+    transparent 100%
+  );
+}
+
+.ui-item-card--q5 .ui-item-card__slot::before {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 212, 128, 0.16) 35%,
+    rgba(255, 244, 206, 0.54) 50%,
+    rgba(255, 202, 108, 0.18) 65%,
+    transparent 100%
+  );
+}
+
+.ui-item-card--q6 .ui-item-card__slot::before {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 160, 182, 0.18) 34%,
+    rgba(255, 232, 218, 0.58) 50%,
+    rgba(255, 212, 148, 0.2) 66%,
+    transparent 100%
+  );
+}
+
+.ui-item-card--q4:hover .ui-item-card__slot::before,
+.ui-item-card--q5:hover .ui-item-card__slot::before,
+.ui-item-card--q6:hover .ui-item-card__slot::before {
+  opacity: 1;
+  transform: translate3d(135%, 0, 0) skewX(-24deg);
+  transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+}
+
+.ui-item-card--q4 .ui-item-card__slot::after,
+.ui-item-card--q5 .ui-item-card__slot::after,
+.ui-item-card--q6 .ui-item-card__slot::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  mix-blend-mode: screen;
+  transition: opacity 0.22s ease;
+}
+
+.ui-item-card--q4 .ui-item-card__slot::after {
+  background: radial-gradient(circle at 22% 18%, rgba(238, 196, 255, 0.34) 0%, transparent 62%);
+}
+
+.ui-item-card--q5 .ui-item-card__slot::after {
+  background: radial-gradient(circle at 22% 18%, rgba(255, 230, 166, 0.4) 0%, transparent 62%);
+}
+
+.ui-item-card--q6 .ui-item-card__slot::after {
+  background: radial-gradient(circle at 22% 18%, rgba(255, 198, 208, 0.44) 0%, transparent 64%);
+}
+
+.ui-item-card--q4:hover .ui-item-card__slot::after,
+.ui-item-card--q5:hover .ui-item-card__slot::after,
+.ui-item-card--q6:hover .ui-item-card__slot::after {
+  opacity: 1;
+}
+
 /* 中间图标微调适中（68% 大小）；宽高同时受限，长图/宽图都按 contain 缩放，不撑开外框 */
 .ui-item-card__icon {
+  position: relative;
+  z-index: 1;
   max-width: 68%;
   max-height: 68%;
   width: auto;
@@ -191,7 +286,22 @@ const qualityFrame = computed(() => getQualityFrame(props.quality))
   object-fit: contain;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
   opacity: 0;
-  transition: opacity 0.15s ease-out;
+  transition: opacity 0.15s ease-out, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ui-item-card:hover .ui-item-card__icon:not(.is-placeholder) {
+  transform: scale(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-item-card--q4 .ui-item-card__slot::before,
+  .ui-item-card--q5 .ui-item-card__slot::before,
+  .ui-item-card--q6 .ui-item-card__slot::before {
+    display: none;
+  }
+  .ui-item-card:hover .ui-item-card__icon:not(.is-placeholder) {
+    transform: none;
+  }
 }
 
 .ui-item-card__icon.is-loaded {
@@ -314,6 +424,7 @@ const qualityFrame = computed(() => getQualityFrame(props.quality))
   position: absolute;
   right: 4px;
   bottom: 4px;
+  z-index: 3;
   font-size: 11px;
   font-weight: 700;
   color: #fff;

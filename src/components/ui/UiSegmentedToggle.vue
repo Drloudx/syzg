@@ -35,8 +35,9 @@ defineEmits(['update:modelValue'])
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  background: var(--paper-soft, rgba(0, 0, 0, 0.05));
-  border: 1px solid var(--border-soft);
+  background: var(--toggle-track-bg, rgba(112, 84, 52, 0.11));
+  border: 1px solid var(--toggle-track-border, rgba(128, 98, 62, 0.34));
+  box-shadow: var(--toggle-track-shadow, inset 0 1px 2px rgba(43, 31, 21, 0.08));
   border-radius: 6px;
   padding: 2px;
 }
@@ -53,18 +54,19 @@ defineEmits(['update:modelValue'])
   font-weight: 600;
   line-height: 1.4;
   cursor: pointer;
-  transition: all .15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
   white-space: nowrap;
 }
 
-.seg-btn:hover {
-  color: var(--accent-ink);
-  background: rgba(255, 255, 255, .3);
+.seg-btn:hover:not(.is-active) {
+  color: var(--text-main);
+  background: var(--toggle-hover-bg, rgba(248, 240, 224, 0.56));
 }
 
 .seg-btn.is-active {
-  background: var(--paper-solid, #fff);
-  color: var(--accent-ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+  background: var(--toggle-active-bg, linear-gradient(180deg, #523b26 0%, #3a2819 100%));
+  color: var(--toggle-active-color, #f6e7c8);
+  font-weight: 700;
+  box-shadow: var(--toggle-active-shadow, 0 1px 3px rgba(34, 21, 9, 0.28), inset 0 1px 0 rgba(255, 232, 192, 0.18));
 }
 </style>

@@ -206,6 +206,7 @@
                 <img
                   :src="getImageUrl(`/images/PetPanel/petcard_${pet.starDisplay}.webp`)"
                   class="pet-card-frame"
+                  :class="`pet-card-frame--star-${pet.starDisplay}`"
                   alt=""
                 />
                 <!--
@@ -1367,8 +1368,9 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
   flex-wrap: wrap;
   gap: 3px;
   max-width: 100%;
-  background: var(--paper-soft, rgba(0, 0, 0, 0.05));
-  border: 1px solid var(--border-soft);
+  background: var(--toggle-track-bg, rgba(112, 84, 52, 0.11));
+  border: 1px solid var(--toggle-track-border, rgba(128, 98, 62, 0.34));
+  box-shadow: var(--toggle-track-shadow, inset 0 1px 2px rgba(43, 31, 21, 0.08));
   border-radius: 6px;
   padding: 2px;
 }
@@ -1385,18 +1387,19 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
   line-height: 1.4;
   white-space: nowrap;
 }
-.view-mode-btn:hover {
-  color: var(--accent-ink);
-  background: rgba(255, 255, 255, 0.3);
+.view-mode-btn:hover:not(.is-active) {
+  color: var(--text-main);
+  background: var(--toggle-hover-bg, rgba(248, 240, 224, 0.56));
 }
 .view-mode-btn.is-active {
-  background: var(--paper-solid, #fff);
-  color: var(--accent-ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  background: var(--toggle-active-bg, linear-gradient(180deg, #523b26 0%, #3a2819 100%));
+  color: var(--toggle-active-color, #f6e7c8);
+  font-weight: 700;
+  box-shadow: var(--toggle-active-shadow, 0 1px 3px rgba(34, 21, 9, 0.28), inset 0 1px 0 rgba(255, 232, 192, 0.18));
 }
 .view-mode-icon { width: 14px; height: 14px; flex-shrink: 0; }
 
@@ -1651,11 +1654,20 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
   width: 100%;
 }
 
-/* 魔物卡的悬停抬升与轮廓投影统一交给外层 .holo-card__stage，避免与 UiItemCard 默认悬停叠加双重位移 */
+/* 魔物卡的悬停抬升、光栅与轮廓投影统一交给外层 .holo-card__stage，避免与 UiItemCard 默认悬停与扫光叠加 */
 .pets-card-grid :deep(.ui-item-card:hover),
 .pets-card-grid :deep(.ui-item-card:active) {
   transform: none;
   filter: none;
+}
+
+.pets-card-grid :deep(.ui-item-card__slot::before),
+.pets-card-grid :deep(.ui-item-card__slot::after) {
+  display: none;
+}
+
+.pets-card-grid :deep(.ui-item-card:hover .ui-item-card__icon) {
+  transform: none;
 }
 
 .pets-card-grid :deep(.ui-item-card__slot) {
@@ -1708,11 +1720,31 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
   height: 100%;
   z-index: 3;
   pointer-events: none;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/*
+ * 去除游戏原卡框（petcard_3/4/5.webp，136×136）内底部的半透明黑影条（原用于垫白字名字；
+ * 本站名称已外置到卡下方，保留黑影会遮暗底板），同时顺带裁掉 4★ 底边外的图集杂线。
+ * 纯 CSS SVG 遮罩，不改动游戏原图文件。
+ */
+.pet-card-frame--star-3,
+.pet-card-frame--star-4 {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 136 136'%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M0,0 H136 V132 H0 Z M8,82 H128 V106 A22,22 0 0 1 106,128 H30 A22,22 0 0 1 8,106 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 136 136'%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M0,0 H136 V132 H0 Z M8,82 H128 V106 A22,22 0 0 1 106,128 H30 A22,22 0 0 1 8,106 Z'/%3E%3C/svg%3E");
+}
+
+.pet-card-frame--star-5 {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 136 136'%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M0,0 H136 V136 H0 Z M8,82 H128 V124 A4,4 0 0 1 124,128 H12 A4,4 0 0 1 8,124 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 136 136'%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M0,0 H136 V136 H0 Z M8,82 H128 V124 A4,4 0 0 1 124,128 H12 A4,4 0 0 1 8,124 Z'/%3E%3C/svg%3E");
 }
 
 .pet-card-avatar {
   position: absolute;
-  top: 5%;
+  top: 15%;
   left: 10%;
   width: 80%;
   height: 80%;

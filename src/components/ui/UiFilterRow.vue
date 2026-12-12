@@ -33,9 +33,10 @@ const displayLabel = computed(() => String(props.label || '').replace(/[：:]\s*
   width: 100%;
 }
 .ui-filter-row__label {
-  color: var(--text-faint, #8a6d4d);
+  color: var(--text-muted, #6b5134);
+  opacity: 0.9;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   width: 52px;
   min-width: 52px;

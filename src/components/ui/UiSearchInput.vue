@@ -96,9 +96,10 @@ const clear = () => emit('update:modelValue', '')
   min-height: 36px;
   padding: 0 11px;
   flex-shrink: 0;
-  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
+  border: 1px solid var(--filter-pill-border, rgba(128, 98, 62, 0.34));
   border-radius: 6px;
-  background: var(--filter-pill-bg, rgba(235, 224, 200, 0.72));
+  background: var(--filter-pill-bg, rgba(244, 236, 218, 0.78));
+  box-shadow: var(--filter-pill-inset, inset 0 1px 0 rgba(255, 250, 238, 0.56));
   color: var(--text-muted, #6b5134);
   font: 600 13px var(--font-ui);
   cursor: pointer;
@@ -109,8 +110,8 @@ const clear = () => emit('update:modelValue', '')
     transform var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .ui-search__toggle:hover {
-  background: var(--filter-pill-hover-bg, rgba(244, 235, 214, 0.94));
-  border-color: var(--border-color);
+  background: var(--filter-pill-hover-bg, rgba(251, 245, 231, 0.96));
+  border-color: var(--filter-pill-hover-border, rgba(114, 84, 50, 0.58));
   color: var(--text-main);
 }
 .ui-search__toggle:active {
@@ -157,9 +158,9 @@ const clear = () => emit('update:modelValue', '')
 }
 .ui-search__input:focus {
   outline: none;
-  border-color: rgba(168, 128, 66, 0.78);
+  border-color: rgba(142, 106, 58, 0.78);
   background: var(--filter-input-focus-bg, #f6eedc);
-  box-shadow: inset 0 1px 2px rgba(43, 31, 21, 0.06), 0 0 0 3px rgba(196, 152, 82, 0.22);
+  box-shadow: inset 0 1px 2px rgba(43, 31, 21, 0.06), 0 0 0 3px rgba(154, 116, 66, 0.20);
 }
 .ui-search__clear {
   position: absolute;

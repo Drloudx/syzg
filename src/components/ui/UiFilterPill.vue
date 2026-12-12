@@ -30,8 +30,8 @@ const emit = defineEmits(['click'])
 
 <style scoped>
 .ui-filter-pill {
-  background: var(--filter-pill-bg, rgba(235, 224, 200, 0.72));
-  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.28));
+  background: var(--filter-pill-bg, rgba(244, 236, 218, 0.78));
+  border: 1px solid var(--filter-pill-border, rgba(128, 98, 62, 0.34));
   border-radius: 999px;
   padding: 3px 11px;
   font-size: 13px;
@@ -47,22 +47,22 @@ const emit = defineEmits(['click'])
     box-shadow var(--dur-fast, 140ms) ease,
     transform var(--dur-fast, 140ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
   font-family: var(--font-ui);
-  box-shadow: none;
+  box-shadow: var(--filter-pill-inset, inset 0 1px 0 rgba(255, 250, 238, 0.56));
 }
 .ui-filter-pill:hover:not(.is-disabled):not(.is-active) {
-  background: var(--filter-pill-hover-bg, rgba(244, 235, 214, 0.94));
+  background: var(--filter-pill-hover-bg, rgba(251, 245, 231, 0.96));
   color: var(--text-main, #3e2a14);
-  border-color: var(--border-soft, rgba(143, 115, 81, 0.5));
+  border-color: var(--filter-pill-hover-border, rgba(114, 84, 50, 0.58));
 }
 .ui-filter-pill:active:not(.is-disabled) {
   transform: scale(0.95);
 }
 .ui-filter-pill.is-active {
-  background: linear-gradient(180deg, #4b3522 0%, #2f2014 100%);
-  color: #fbf0dc;
-  border-color: rgba(196, 152, 82, 0.72);
+  background: linear-gradient(180deg, #523b26 0%, #372517 100%);
+  color: #f8ebd2;
+  border-color: #3a2819;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgba(43, 31, 21, 0.30), inset 0 1px 0 rgba(255, 228, 174, 0.28);
+  box-shadow: 0 2px 6px rgba(43, 31, 21, 0.28), inset 0 1px 0 rgba(255, 232, 192, 0.22);
 }
 /* 普通激活胶囊（无品质）：暖木金边与高对比象牙暖白文字 */
 .dark-mode .ui-filter-pill.is-active:not([class*="quality-text-"]),

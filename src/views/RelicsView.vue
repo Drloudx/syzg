@@ -667,9 +667,10 @@ onMounted(loadData)
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  background: rgba(0, 0, 0, 0.05);
-  border: 1px solid var(--border-soft);
-  border-radius: 4px;
+  background: var(--toggle-track-bg, rgba(112, 84, 52, 0.11));
+  border: 1px solid var(--toggle-track-border, rgba(128, 98, 62, 0.34));
+  box-shadow: var(--toggle-track-shadow, inset 0 1px 2px rgba(43, 31, 21, 0.08));
+  border-radius: 6px;
   padding: 2px;
 }
 .fapan-mode-btn {
@@ -679,17 +680,19 @@ onMounted(loadData)
   font-size: 11.5px;
   font-weight: 600;
   color: var(--text-muted);
-  border-radius: 3px;
+  border-radius: 4px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
-.fapan-mode-btn:hover {
+.fapan-mode-btn:hover:not(.is-active) {
   color: var(--text-main);
+  background: var(--toggle-hover-bg, rgba(248, 240, 224, 0.56));
 }
 .fapan-mode-btn.is-active {
-  background: var(--paper-solid, #fff);
-  color: var(--accent-ink, #557574);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  background: var(--toggle-active-bg, linear-gradient(180deg, #523b26 0%, #3a2819 100%));
+  color: var(--toggle-active-color, #f6e7c8);
+  font-weight: 700;
+  box-shadow: var(--toggle-active-shadow, 0 1px 3px rgba(34, 21, 9, 0.28), inset 0 1px 0 rgba(255, 232, 192, 0.18));
 }
 .fapan-board {
   display: grid;
