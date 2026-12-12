@@ -25,7 +25,7 @@ test('only the protagonist has paired desktop portraits and a mobile gender swit
     const bounds = await portrait.boundingBox()
     const button = await toggle.boundingBox()
     expect(button.x).toBeGreaterThan(bounds.x + bounds.width / 2)
-    expect(button.y - bounds.y).toBeLessThan(20)
+    expect((bounds.y + bounds.height) - (button.y + button.height)).toBeLessThan(24)
     await portrait.screenshot({ path: testInfo.outputPath('protagonist-female.png') })
     const url = page.url()
     const badges = await page.locator('.hero-badges-row-container').innerText()

@@ -157,7 +157,13 @@
 
       <template v-if="selectedHero">
         <!-- TOP SECTION: Standup portrait -->
-        <div class="portrait-section paper-panel corner-nails" :class="{ 'portrait-section--protagonist': isProtagonist }">
+        <div
+          class="portrait-section paper-panel corner-nails"
+          :class="[
+            { 'portrait-section--protagonist': isProtagonist },
+            `portrait-section--el-${getElementSlug(selectedHero.element)}`
+          ]"
+        >
           <template v-if="isProtagonist">
             <UiButton class="protagonist-portrait-toggle" size="sm" variant="secondary"
               :aria-label="protagonistGender === 'female' ? '切换男主' : '切换女主'"
@@ -181,12 +187,6 @@
                   class="chara-portrait-img" @error="handlePortraitImgError" />
               </div>
             </template>
-            <!-- 切换「立绘 / 模型图」：手机端由 CSS 放到性别切换按钮**下面** -->
-            <UiButton v-if="hasHeroModel" class="hero-model-toggle" size="sm" variant="secondary"
-              :aria-label="showHeroModel ? '切换到立绘' : '切换到模型图'"
-              @click="showHeroModel = !showHeroModel">
-              {{ showHeroModel ? '立绘' : '模型' }}
-            </UiButton>
           </template>
           <template v-else>
             <img
@@ -196,7 +196,7 @@
               class="chara-portrait-img"
               @error="handlePortraitImgError"
             />
-            <!-- 角色模型图（Q 版小人立绘）：与立绘同区二选一，叠在立绘区域右下角 -->
+            <!-- 角色模型图（Q 版小人立绘）：与立绘同区二选一 -->
             <img
               v-else-if="heroModelImage"
               :src="getImageUrl(heroModelImage)"
@@ -204,13 +204,15 @@
               class="chara-model-img"
               @error="handleModelImgError"
             />
-            <!-- 切换「立绘 / 模型图」：仅对**有模型图**的角色显示 -->
-            <UiButton v-if="hasHeroModel" class="hero-model-toggle" size="sm" variant="secondary"
-              :aria-label="showHeroModel ? '切换到立绘' : '切换到模型图'"
-              @click="showHeroModel = !showHeroModel">
-              {{ showHeroModel ? '立绘' : '模型' }}
-            </UiButton>
           </template>
+          <!-- 切换「立绘 | 模型」：仅对有模型图的角色显示，全角色统一固定右上角；主角手机端性别切换位于右下角 -->
+          <UiSegmentedToggle
+            v-if="hasHeroModel"
+            v-model="showHeroModel"
+            class="hero-model-toggle"
+            :options="heroVisualOptions"
+            aria-label="切换立绘与模型图"
+          />
         </div>
 
         <!-- Badges & Favorite Gifts Row -->
@@ -861,6 +863,7 @@ import {
   UiModal,
   UiFilterPanel, UiSearchInput,
   UiSection,
+  UiSegmentedToggle,
   UiTag,
   UiTabs
 } from '../components/ui/index.js'
@@ -937,6 +940,10 @@ const isProtagonist = computed(() => selectedHero.value?.id === 'hero_001')
 const protagonistGender = ref('female')
 /** 立绘区显示的是「模型图」还是「立绘」；仅对有模型图的角色有效 */
 const showHeroModel = ref(false)
+const heroVisualOptions = [
+  { value: false, label: '立绘', title: '查看角色立绘' },
+  { value: true, label: '模型', title: '查看角色模型图' }
+]
 const hasHeroModel = computed(() => hasHeroModelFor(selectedHero.value?.id))
 // 主角传当前性别以取对应模型（女主 hero_001 / 男主 hero_001_male）；其他角色忽略该参数
 const heroModelImage = computed(() => getHeroModelImage(selectedHero.value?.id, protagonistGender.value))
@@ -1600,22 +1607,72 @@ const handleGiftClick = (giftId) => {
   color: rgba(223, 206, 179, 0.7);
 }
 
-/* 立绘区 */
+/* 立绘区：典籍展板内框 + 克制属性水彩底韵 */
 .portrait-section {
   position: relative;
   min-height: 300px;
   width: 100%;
+  padding: 12px 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 16px;
   overflow: hidden;
+  --portrait-tint-core: rgba(164, 128, 76, 0.18);
+  --portrait-tint-mid: rgba(164, 128, 76, 0.08);
+  background:
+    radial-gradient(ellipse 78% 84% at 50% 48%, var(--portrait-tint-core) 0%, var(--portrait-tint-mid) 52%, transparent 82%),
+    var(--surface-panel-bg);
+  box-shadow:
+    0 6px 18px rgba(34, 21, 9, 0.14),
+    inset 0 1px 0 rgba(255, 248, 232, 0.52),
+    inset 0 0 0 4px rgba(228, 214, 188, 0.44),
+    inset 0 0 0 5px rgba(138, 106, 68, 0.24);
+}
+.portrait-section--el-water {
+  --portrait-tint-core: rgba(74, 138, 178, 0.25);
+  --portrait-tint-mid: rgba(82, 144, 180, 0.11);
+}
+.portrait-section--el-fire {
+  --portrait-tint-core: rgba(202, 92, 52, 0.24);
+  --portrait-tint-mid: rgba(214, 132, 64, 0.11);
+}
+.portrait-section--el-wind {
+  --portrait-tint-core: rgba(72, 148, 108, 0.24);
+  --portrait-tint-mid: rgba(98, 160, 120, 0.11);
+}
+.portrait-section--el-ground {
+  --portrait-tint-core: rgba(176, 124, 52, 0.26);
+  --portrait-tint-mid: rgba(168, 124, 62, 0.12);
+}
+.dark-mode .portrait-section {
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 224, 168, 0.12),
+    inset 0 0 0 4px rgba(34, 24, 16, 0.62),
+    inset 0 0 0 5px rgba(176, 138, 84, 0.22);
+}
+.dark-mode .portrait-section--el-water {
+  --portrait-tint-core: rgba(72, 144, 192, 0.26);
+  --portrait-tint-mid: rgba(72, 144, 192, 0.10);
+}
+.dark-mode .portrait-section--el-fire {
+  --portrait-tint-core: rgba(212, 94, 52, 0.26);
+  --portrait-tint-mid: rgba(212, 130, 58, 0.10);
+}
+.dark-mode .portrait-section--el-wind {
+  --portrait-tint-core: rgba(72, 158, 112, 0.25);
+  --portrait-tint-mid: rgba(92, 160, 122, 0.10);
+}
+.dark-mode .portrait-section--el-ground {
+  --portrait-tint-core: rgba(194, 142, 64, 0.26);
+  --portrait-tint-mid: rgba(172, 126, 62, 0.10);
 }
 .chara-portrait-img {
-  max-height: 340px;
+  max-height: 316px;
   max-width: 90%;
   object-fit: contain;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+  filter: drop-shadow(0 6px 14px rgba(46, 30, 14, 0.24));
 }
 .portrait-section--protagonist {
   display: grid;
@@ -1627,27 +1684,37 @@ const handleGiftClick = (giftId) => {
   align-items: center;
   justify-content: center;
   min-width: 0;
+  min-height: 0;
   height: 100%;
 }
-.protagonist-portrait-slot .chara-portrait-img {
+.protagonist-portrait-slot .chara-portrait-img,
+.protagonist-portrait-slot .chara-model-img {
   width: 90%;
-  height: 340px;
+  height: 100%;
+  max-height: 100%;
 }
-/* 模型图（Q 版小人）：与立绘同区二选一，不设 max-width 让 90% 生效 */
+/* 模型图（Q 版小人）：原图自带脚底柔和落地影，不再叠外圈糊边 drop-shadow */
 .chara-model-img {
-  max-height: 340px;
+  max-height: 316px;
   width: 90%;
-  height: 340px;
+  height: 316px;
   object-fit: contain;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+  filter: none;
 }
-/* 切换「立绘 / 模型图」：叠在立绘区右上角（与主角的性别切换同一位置）；仅对有模型图的角色渲染 */
+/* 切换「立绘 | 模型」：内收避开右上角铜钉，浮在立绘区上用实底羊皮纸托盘防透背景 */
 .hero-model-toggle {
   position: absolute;
-  right: 8px;
-  top: 8px;
-  z-index: 1;
-  min-height: 32px;
+  right: 20px;
+  top: 12px;
+  z-index: 2;
+  background: rgba(236, 226, 204, 0.94);
+  border-color: rgba(128, 98, 62, 0.44);
+  box-shadow: 0 2px 6px rgba(34, 21, 9, 0.14);
+}
+.dark-mode .hero-model-toggle {
+  background: rgba(40, 29, 19, 0.92);
+  border-color: rgba(168, 132, 82, 0.40);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
 }
 .protagonist-portrait-toggle { display: none; }
 @media (max-width: 640px) {
@@ -1658,14 +1725,14 @@ const handleGiftClick = (giftId) => {
   .protagonist-portrait-toggle {
     display: inline-flex;
     position: absolute;
-    top: 8px;
-    right: 8px;
-    z-index: 1;
-    min-height: 32px;
+    bottom: 14px;
+    right: 20px;
+    z-index: 2;
+    min-height: 30px;
   }
-  /* 主角页手机端两个按钮都在右上角：模型切换放在性别切换**下面**避免重叠 */
-  .portrait-section--protagonist .hero-model-toggle {
-    top: 46px;
+  .hero-model-toggle {
+    right: 20px;
+    top: 12px;
   }
 }
 

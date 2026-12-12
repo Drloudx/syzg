@@ -2,9 +2,9 @@
   "generator": "scripts/dev/subset-fonts.mjs",
   "note": "由 --apply 生成；--check（npm run verify 内）会核对字符集 sha256 与子集文件，数据更新后必须重新生成。",
   "charset": {
-    "count": 4537,
-    "contentCount": 4073,
-    "sha256": "24d7710219435121c0b7acbed80d3ee7a279d433a7506e6ab04551a398147b74"
+    "count": 4539,
+    "contentCount": 4075,
+    "sha256": "697f0049b00b091ae262acf5a2e04843521b15033ad5f4f8faa9df2ee0b8385f"
   },
   "inputs": [
     {
@@ -30,19 +30,19 @@
       "source": "HarmonyOS_Sans_SC_Regular.woff2",
       "output": "HarmonyOS_Sans_SC_Regular.subset.woff2",
       "sourceBytes": 4279448,
-      "outputBytes": 529268,
+      "outputBytes": 529696,
       "sourceGlyphs": 29063,
-      "glyphs": 4259,
-      "charsetCount": 4537
+      "glyphs": 4261,
+      "charsetCount": 4539
     },
     "Bold": {
       "source": "HarmonyOS_Sans_SC_Bold.woff2",
       "output": "HarmonyOS_Sans_SC_Bold.subset.woff2",
       "sourceBytes": 4403824,
-      "outputBytes": 536500,
+      "outputBytes": 536320,
       "sourceGlyphs": 29063,
-      "glyphs": 4259,
-      "charsetCount": 4537
+      "glyphs": 4261,
+      "charsetCount": 4539
     }
   }
 }

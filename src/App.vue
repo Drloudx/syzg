@@ -5,17 +5,10 @@
     :class="{ 'dark-mode': isDarkMode, 'dark-theme': isDarkMode, 'is-native-shell': isNative, 'has-mobile-bottom-bar': navTriggerMode === 'bottom' && !isGachaFullscreen && !isAdminRoute, 'is-mail-reader': route.path === '/partner-mails', 'is-gacha-stage': isGachaFullscreen, 'is-gacha-analysis': route.path.includes('/gacha/analysis') || route.path === '/gacha-analysis', 'is-privacy-page': route.path === '/privacy', 'is-not-found-page': isNotFoundPage, 'is-route-switching': routeNavigating }"
     @scroll.passive="scheduleStickyClipping"
   >
-    <!-- 顶部木质导航条 -->
     <header class="app-header">
       <div class="header-content">
         <div class="header-top-row">
-          <!--
-            标题区整块可点 → 回首页（2026-10-14）。
-            首页是 `path: '/'`（重定向到 `/items`）。此前没有"回首页"的入口，
-            用户只能靠侧栏或浏览器后退 —— 头部标题是所有人第一个会去点的地方。
-            用 div + role=link 而不是 `<a href="#/">`：避免与 router 的 hash
-            处理双触发，统一走 `router.push`。
-          -->
+          <!-- 标题区点击回首页：用 div + role=link 避免与 hash 路由双触发 -->
           <div
             class="header-left header-left--home"
             role="link"
@@ -32,7 +25,6 @@
             </div>
           </div>
 
-          <!-- 桌面端全局搜索 -->
           <GlobalSearchBox
             ref="desktopSearchBoxRef"
             container-class="desktop-search"
@@ -44,12 +36,6 @@
           />
 
           <div class="header-right">
-            <!--
-              深色模式切换：暂时隐藏，功能代码完整保留（useNativeShell 的 isDarkMode /
-              toggleDarkMode 与 html.dark-mode 样式都没删）。深色模式尚有未解决的问题，
-              等修好后再用 v-if 恢复这个按钮即可。localStorage 里已存的 theme=dark
-              仍会在启动时生效，不会因为按钮隐藏而失效。
-            -->
             <button
               v-if="showThemeToggle"
               class="icon-btn"
@@ -64,8 +50,6 @@
               />
             </button>
 
-            <!-- 讨论区入口：进入独立路由 /#/discussions（不在当前页就地替换，
-                 这样链接可分享可刷新、滚动天然隔离，也不用 11 个视图各自接入聊天状态） -->
             <button
               class="icon-btn header-discussions-btn"
               :class="{ 'is-active': route.path === '/discussions' }"
@@ -75,7 +59,6 @@
               <img :src="getImageUrl('/ui/chat-bubble.svg')" alt="讨论区" class="theme-icon-img" />
             </button>
 
-            <!-- 账号：点击弹出账号面板 -->
             <button class="icon-btn" @click.stop="openAccountModal()" title="账号">
               <img :src="getImageUrl('/ui/account.svg')" alt="账号" class="theme-icon-img" />
             </button>
@@ -100,7 +83,6 @@
                 <img :src="getImageUrl('/ui/setting.svg')" alt="设置" class="setting-icon-img" />
               </button>
 
-              <!-- 点击外部关闭的透明遮罩 -->
               <div v-if="isSettingsOpen" class="settings-mask" @click.stop="isSettingsOpen = false"></div>
 
               <Transition name="settings-drop">
@@ -129,14 +111,6 @@
                     <img :src="getImageUrl('/ui/output.svg')" class="item-icon" />
                     <span>导入数据</span>
                   </div>
-                  <!--
-                    后台入口：**只对管理员显示**（`role >= 1`）。
-                    此前没有任何界面入口，进后台必须手输 `#/admin` —— 现在有了角色概念，
-                    就该让管理员点得到；普通用户根本不该看到这一项。
-
-                    ⚠️ 这只是**入口可见性**，不是权限：真正的准入在服务端
-                    （`adminSession` 查 `users.role`），伪造导航也进不去。
-                  -->
                   <div v-if="isAdmin" class="dropdown-item" @click="goAdmin">
                     <img :src="getImageUrl('/ui/setting.svg')" class="item-icon" />
                     <span>后台管理</span>
@@ -178,15 +152,12 @@
       <div class="header-progress-bar" :class="{ 'is-active': routeLoading && !isAdminRoute }" aria-hidden="true"></div>
     </header>
 
-    <!-- 主区域 -->
     <div class="main-layout-row">
-      <!-- 电脑端左侧导航 -->
       <div v-if="!isNative" class="desktop-sidebar-container desktop-only">
         <NavigationMenu :is-desktop="true" menu-mode="side" />
       </div>
 
       <main class="app-main" @click="isSearchOpen = false" @animationend="scheduleStickyClipping">
-        <!-- 全局物品详情弹窗 -->
         <ItemDetailModal 
           v-if="itemModalMounted"
           v-model:visible="itemModalState.visible" 
@@ -217,22 +188,16 @@
         <RouterView v-show="!routeLoading || isAdminRoute" />
       </main>
 
-      <!-- 右栏：讨论区预览（用户要求把原「页面信息面板」换成讨论）。
-           原面板放的是当前模块/网站版本/游戏版本/交流群/备注；
-           按用户决定替换为讨论预览。**交流群链接保留在底部**（拉新入口）；
-           版本号原是硬编码 v1.0.0、仓库内仅此一处，随面板一并移除。
-           卡池页是固定设计分辨率画面，隐藏右栏把宽度让给设计画布。 -->
+      <!-- 右栏：最新讨论预览与交流群（卡池页隐藏以留出固定画布宽度） -->
       <div v-if="!isNative && route.path !== '/gacha'" class="desktop-right-container desktop-only">
         <aside class="page-info-panel paper-panel corner-nails">
           <div class="info-title-bar">
             <button type="button" class="info-title-text info-title-link" @click="openDiscussions">
               最新讨论
             </button>
-            <!-- 进入讨论区：羊皮纸浅棕微胶囊按钮 -->
             <button type="button" class="info-title-enter" @click="openDiscussions">进入讨论 ✦</button>
           </div>
           <div class="info-body">
-            <!-- 最近几条（只读、不放输入框）：点开进入讨论区 -->
             <div
               ref="recentDiscussionsRef"
               class="recent-discussions"
@@ -254,7 +219,6 @@
               <ul v-else class="recent-list">
                 <li v-for="c in recentComments" :key="c.id" class="recent-item">
                   <button type="button" class="recent-btn" @click="openDiscussionFor(c)">
-                    <!-- 缩小的头像：与讨论区里一致，没有头像时用昵称首字占位 -->
                     <img
                       v-if="recentAvatarUrl(c.avatar)"
                       class="recent-avatar"
@@ -286,7 +250,6 @@
             </div>
 
             <div class="info-section recent-foot">
-              <!-- 大书院交流群：附带专属矢量小图标，配色与整体风格呼应 -->
               <p class="info-note recent-group">
                 <span class="recent-group-label">
                   <img :src="getImageUrl('/ui/icon_group_users.svg')" class="recent-group-icon" alt="" />
@@ -380,7 +343,6 @@
     <!-- 侧边导航栏（模拟招募为整页游戏画面，不显示） -->
     <NavigationMenu v-if="!isGachaFullscreen" :class="{ 'mobile-only': !isNative }" :is-open="isNavOpen" :menu-mode="menuMode" @close="isNavOpen = false" />
       
-    <!-- 全局弹窗 -->
     <UpdateModal v-if="updateModalMounted" ref="updateModalRef" />
     <MenuModeModal v-if="menuModeMounted" v-model="showMenuModeModal" v-model:mode="menuMode" v-model:trigger-mode="navTriggerMode" />
     <NoticeModal v-model="showNoticeModal" />
@@ -642,13 +604,7 @@ function openDiscussionsFromBottomBar() {
   openDiscussions()
 }
 const { isDarkMode, toggleDarkMode } = useNativeShell()
-
-/**
- * 深色模式切换按钮是否显示（位于讨论区图标左侧）。
- */
 const showThemeToggle = true
-
-/** 账号弹窗可见性 */
 const isAccountOpen = ref(false)
 /** 从评论框等流程呼出时，登录/注册完成后自动关闭弹窗并触发回调 */
 const accountCloseOnAuth = ref(false)
@@ -685,13 +641,7 @@ function goAdmin() {
   router.push('/admin')
 }
 
-/**
- * 回到首页（标题区点击）。
- *
- * 首页是 `path: '/'`（路由表里重定向到 `/items`）。
- * 🔴 已经在首页时**不重复 push**：`router.push('/')` 会再走一次
- * 重定向、把滚动位置重置，而用户此时只是随手点了一下标题。
- */
+/** 回到首页：已在首页时不重复 push，避免重置滚动位置 */
 function goHome() {
   if (route.path === '/') return
   router.push('/')
@@ -724,25 +674,13 @@ function openDiscussionFor(comment) {
 }
 
 /**
- * 右栏的最近讨论。**数据由服务端带 30 秒边缘共享缓存**（`GET /api/recent`），
- * 所以右栏在每个页面都可见，也不会变成"每打开一页查一次库"。
- *
- * 刷新时机有三个，缺一不可：
- *   1. **路由变化**——覆盖站内切页，但**15 秒节流**（`allowThrottled` 可强制穿透）；
- *   2. **本机发表评论后**（监听 commentEvents 广播，绕过缓存）——
- *      实测踩到的坑：本站是 hash 路由，站内发帖**不改变路由也不重载应用**，
- *      光靠时机 1 会看到"刚发的评论只在左边、右栏还是旧的"；
- *   3. **定时 + 从后台切回时刷新**——让**别人发的**也能出现：
- *      用户停在某页不动时，光靠前两个时机右栏会一直停在旧内容。
- *      定时周期见 `RECENT_POLL_MS`（2026-11-14 由 1 分钟改为 **30 分钟**，
- *      因为右栏在每个页面都常驻，是 Workers 请求量的最大来源）。
- *
- * 三个时机都走 `fresh`（跳服务端共享缓存 + 时间戳穿透中间层缓存），
- * 否则会撞上 30 秒缓存窗口看到旧快照（实测：切页后新评论仍不出现）。
+ * 右栏「最新讨论」预览（服务端 `/api/recent` 带 30s 边缘共享缓存）：
+ *   1. 路由切换：走 15s 客户端节流 + 30s 服务端缓存；
+ *   2. 本机发帖：直接本地追加（`addRecentComment`），不重建 DOM；
+ *   3. 定时 / 后台切回：由 `useVisibilityPolling`（`RECENT_POLL_MS` = 30 分钟）走 `fresh` 穿透缓存。
  */
 const recentComments = ref([])
 const recentLoading = ref(false)
-/** 是否已经成功载入过——用来避免"重拉时先把列表抹成加载态"的闪烁 */
 const recentLoaded = ref(false)
 const RECENT_CLIENT_THROTTLE_MS = 15000
 let recentFetchedAt = 0
@@ -816,9 +754,7 @@ function addRecentComment(comment) {
 }
 
 
-// 跨页面跳转时刷新右栏（只监听 route.path，避免同页切分类/筛选/弹窗参数时无意义打 /api/recent；走 15s 客户端节流与 30s 服务端缓存）
 watch(() => route.path, () => loadRecentDiscussions())
-// 本机发表评论后**直接把那一条插进右栏**（不重新拉取，列表不重建、不闪）
 watch(commentPostedAt, () => addRecentComment(lastPostedComment.value))
 
 /**
@@ -860,7 +796,6 @@ watch(
   { immediate: true }
 )
 
-// --- 右栏「最新讨论」默认触底显示 ---
 const recentDiscussionsRef = ref(null)
 
 function scrollToRecentBottom() {
@@ -873,16 +808,7 @@ watch(recentComments, () => {
   nextTick(scrollToRecentBottom)
 })
 
-/**
- * 账号体系的接线：
- *   - 恢复会话（下面那个 `restoreSession`）；
- *   - 把"打开账号弹窗"注册出去 —— 评论组装器在未登录时要用它，
- *     这样不必让子组件各自维护一份弹窗开关（页面上只有一个账号弹窗）。
- *
- * ⚠️ **本机身份（`myrzg:identity`）已退役**：
- * 昵称与头像不再存本地，一律以账号为准。那个 localStorage 键不再读、不再写 ——
- * 留着不清理，因为清它需要跑一次迁移脚本，而它最多占用几百字节、且不含敏感信息。
- */
+/** 注册全局账号弹窗入口，供评论区等未登录流程统一唤起（避免各子组件重复维护弹窗开关） */
 registerAccountModal((options = {}) => {
   accountCloseOnAuth.value = Boolean(options?.closeOnAuth)
   accountAuthSuccessCb = typeof options?.onAuthSuccess === 'function' ? options.onAuthSuccess : null
@@ -906,10 +832,8 @@ restoreSession().catch((err) => {
   console.warn('[auth] 恢复会话异常:', err?.message)
 })
 
-// 右栏的"最新讨论"：首屏就绪后拉一次（服务端有 30 秒边缘缓存，成本可控）
 loadRecentDiscussions()
 
-// 新增设置菜单和弹窗状态
 const isSettingsOpen = ref(false)
 useOverlay(isNavOpen, { priority: 6001, close: () => { isNavOpen.value = false } })
 useOverlay(isMobileSearchExpanded, { priority: 10999, close: closeMobileSearch })
@@ -1266,7 +1190,6 @@ onMounted(() => {
     recentDesktopMq.addEventListener('change', onRecentViewportChange)
   }
 
-  // 右栏「最新讨论」的前台轮询由 useVisibilityPolling 自动接管（见其定义处的说明）
   nextTick(scrollToRecentBottom)
 })
 
@@ -1481,7 +1404,6 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
    * 那由 `.main-layout-row` 的 `--route-pending-h`（见 setRoutePending）负责。
    */
   .app-container.is-route-switching {
-    /* 仅用于调试定位，不产生视觉变化 */
     scroll-behavior: auto;
   }
   .app-header {
@@ -1844,7 +1766,7 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   filter: brightness(0.9);
 }
 
-/* ====== 主区域布局（三列等高 grid，严格与 ui模板.html 对齐：左 250 / 中 1fr / 右 300，间距 20px，顶部留白 33px = sticky 吸附位一致，切换页面不跳动） ====== */
+/* ====== 主区域布局（桌面三列 grid，顶部留白与 sticky 吸附位一致） ====== */
 .app-main {
   width: 100%;
   height: 100%;
@@ -2138,8 +2060,7 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 
 /* 模拟招募：整页游戏画面。隐藏 Wiki 顶栏 / 左导航 / 右信息栏，主视图区独占整个视口，
    画布由 `GachaStage` 等比缩放居中，背板由页面自己的模糊主视觉铺满（见 assets/gacha.css）。
-   注意：`.main-layout-row` 是 `grid-template-columns: 250px 1fr 300px`，只把左右栏
-   `display:none` 不够——唯一剩下的子元素会落进第一列 250px（画布会被压到 250/1534 缩放），
+   注意：`.main-layout-row` 默认是三列 grid，只把左右栏 `display:none` 会让唯一子元素落进第一列，
    因此这里必须把行布局改成单列 flex。 */
 .app-container.is-gacha-stage {
   display: flex;
@@ -2262,7 +2183,7 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   }
 }
 
-/* 右侧页面信息面板：与左侧导航栏对称，统一高级典籍羊皮纸磨砂材质 */
+/* 右侧面板：与左侧导航栏对称，统一典籍羊皮纸材质 */
 .page-info-panel {
   width: 100%;
   height: 100%;
@@ -2285,7 +2206,6 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   background: var(--surface-side-bg);
 }
 
-/* 屏蔽默认四角铜钉 */
 .page-info-panel.corner-nails::before,
 .page-info-panel.corner-nails::after {
   display: none !important;
@@ -2364,7 +2284,6 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   border-color: #e6d1a8;
 }
 
-/* 右栏「最新讨论」列表：典籍手账流式排版（去厚重白框与粗竖条，与左栏目录材质统一） */
 .recent-discussions {
   /*
    * **按内容高度**（`flex: 0 1 auto`），不能是 `flex: 1 1 auto`：
@@ -2494,7 +2413,6 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   border-color: rgba(168, 132, 82, 0.30);
 }
 
-/* 缩小的头像（28px）：柔和细暗棕描边，去橙金高饱和边 */
 .recent-avatar {
   flex: 0 0 auto;
   width: 28px;
@@ -2518,7 +2436,6 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   font-weight: 700;
 }
 
-/* 昵称 + 正文：竖排，占满头像右侧剩余宽度 */
 .recent-main {
   display: flex;
   flex-direction: column;
@@ -2603,7 +2520,6 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 .dark-mode .recent-foot {
   border-top-color: rgba(168, 132, 82, 0.24);
 }
-/* 交流群嵌条：自然融于羊皮纸底的微沉书签栏，去掉生硬白底贴纸感 */
 .recent-group {
   display: flex;
   align-items: center;
@@ -2711,7 +2627,6 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   color: var(--text-main, #3e2a14);
   font-weight: 600;
 }
-/* 可点击的 info-value（交流群）：字号、配色、字重全部沿用 .info-value，仅加可点提示 */
 .info-value--link {
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -2739,7 +2654,6 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   line-height: 1.65;
 }
 
-/* 全局消息弹窗文本 */
 .message-content {
   text-align: center;
   padding: 10px 0;
