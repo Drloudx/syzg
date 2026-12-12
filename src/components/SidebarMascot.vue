@@ -7,6 +7,11 @@
       <span v-if="currentAction === 'think' && !reducedMotion && (!hasMascotRig(active.id) || (hilState.action === 'think' && hilState.stage === 'loop'))" class="mascot-thought-bubble">?</span>
     </div>
     <div class="mascot-controls">
+      <div class="mascot-caption" aria-hidden="true">
+        <span class="mascot-caption-name">{{ active.name }}</span>
+        <span class="mascot-caption-sep">·</span>
+        <span class="mascot-caption-status">{{ paused ? '已暂停' : concreteActionName }}</span>
+      </div>
       <UiButton
         ref="switchButton"
         class="mascot-control mascot-switch"
@@ -351,20 +356,25 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .sidebar-mascot {
-  width: 192px;
+  width: 100%;
   max-width: 100%;
   flex: 0 0 auto;
-  align-self: flex-end;
+  align-self: stretch;
   margin-top: auto;
-  padding-top: 16px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(132, 100, 58, 0.28);
   display: flex;
   flex-direction: column;
   align-items: center;
   pointer-events: none;
 }
+.dark-mode .sidebar-mascot {
+  border-top-color: rgba(168, 132, 82, 0.24);
+}
 .mascot-art {
   position: relative;
-  width: 100%;
+  width: 192px;
+  max-width: 100%;
   aspect-ratio: 4 / 5;
   contain: layout paint;
 }
@@ -375,45 +385,83 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 .mascot-controls {
-  width: max-content;
-  align-self: flex-end;
+  width: 100%;
+  align-self: stretch;
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   padding-top: 4px;
+  min-height: 28px;
+  box-sizing: border-box;
+}
+.mascot-caption {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.mascot-caption-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #3e2a14;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mascot-caption-sep {
+  font-size: 11px;
+  color: rgba(122, 94, 62, 0.7);
+  flex-shrink: 0;
+}
+.mascot-caption-status {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #765a3a;
+  flex-shrink: 0;
+}
+.dark-mode .mascot-caption-name {
+  color: #efe0c2;
+}
+.dark-mode .mascot-caption-sep {
+  color: rgba(186, 160, 122, 0.6);
+}
+.dark-mode .mascot-caption-status {
+  color: #bba27d;
 }
 .mascot-control {
   pointer-events: auto;
-  font-size: 11.5px;
+  flex-shrink: 0;
+  font-size: 12px;
   font-weight: 600;
-  color: #5c3b1e;
-  background: rgba(143, 115, 81, 0.12);
-  border: 1px solid rgba(143, 115, 81, 0.35);
-  border-radius: 4px;
-  padding: 3px 8px;
-  min-height: 25px;
+  color: #3e2a14;
+  background: rgba(246, 238, 222, 0.7);
+  border: 1px solid rgba(132, 100, 58, 0.42);
+  border-radius: 5px;
+  padding: 3px 9px;
+  min-height: 26px;
   line-height: 1.35;
-  transition: all 0.18s ease;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
   cursor: pointer;
 }
 .mascot-control:hover {
-  background: rgba(197, 145, 62, 0.22);
-  border-color: rgba(197, 145, 62, 0.6);
-  color: #2b1a0d;
-  transform: translateY(-1px);
+  background: #4b3420;
+  border-color: #3a2616;
+  color: #f6e7c8;
 }
 .dark-mode .mascot-control {
-  color: #ffd78c;
-  background: rgba(143, 115, 81, 0.22);
-  border-color: rgba(143, 115, 81, 0.45);
+  color: #ebd6b0;
+  background: rgba(54, 39, 25, 0.68);
+  border-color: rgba(168, 132, 82, 0.46);
 }
 .dark-mode .mascot-control:hover {
-  background: rgba(197, 145, 62, 0.35);
-  border-color: #ffd78c;
-  color: #fff;
+  background: #e6d1a8;
+  border-color: #e6d1a8;
+  color: #24160a;
 }
-.mascot-switch { min-height: 25px; }
+.mascot-switch { min-height: 26px; }
 .mascot-chevron {
   display: inline-block;
   width: 6px;
@@ -464,17 +512,17 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .mascot-option:hover {
-  background: rgba(254, 249, 239, 0.88);
-  border-color: rgba(197, 145, 62, 0.6);
+  background: rgba(252, 246, 234, 0.86);
+  border-color: rgba(124, 92, 54, 0.56);
   transform: translateY(-2px);
-  box-shadow: 0 4px 10px rgba(90, 60, 30, 0.15);
+  box-shadow: 0 4px 10px rgba(43, 27, 13, 0.14);
 }
 .mascot-option[aria-pressed="true"] {
-  background: rgba(255, 248, 235, 0.95);
-  border: 1.5px solid #d4a359;
-  box-shadow: 
-    0 2px 8px rgba(197, 145, 62, 0.25),
-    inset 0 0 10px rgba(212, 163, 89, 0.18);
+  background: rgba(251, 245, 232, 0.94);
+  border: 1.5px solid #6b4b28;
+  box-shadow:
+    0 2px 8px rgba(43, 27, 13, 0.16),
+    inset 0 1px 0 rgba(255, 250, 238, 0.65);
 }
 .dark-mode .mascot-option {
   background: rgba(43, 31, 21, 0.55);
@@ -483,15 +531,15 @@ onBeforeUnmount(() => {
 }
 .dark-mode .mascot-option:hover {
   background: rgba(60, 42, 27, 0.85);
-  border-color: rgba(212, 163, 89, 0.7);
+  border-color: rgba(196, 160, 108, 0.68);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 .dark-mode .mascot-option[aria-pressed="true"] {
-  background: rgba(58, 40, 24, 0.9);
-  border-color: #ffd78c;
-  box-shadow: 
-    0 2px 10px rgba(0, 0, 0, 0.5),
-    inset 0 0 10px rgba(212, 163, 89, 0.25);
+  background: rgba(58, 40, 24, 0.92);
+  border-color: #dfc392;
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 232, 188, 0.14);
 }
 .mascot-option-art {
   display: block;
@@ -520,11 +568,11 @@ onBeforeUnmount(() => {
 }
 .mascot-picker-error { display: flex; align-items: center; justify-content: flex-end; font-size: 13px; gap: 8px; }
 
-/* 弹窗底部整合控制条 */
+/* 弹窗底部整合控制条：与全站深胡桃木选中胶囊风格统一，字重清晰可读 */
 .mascot-footer-settings {
   margin-top: 10px;
-  padding-top: 9px;
-  border-top: 1px dashed rgba(143, 115, 81, 0.35);
+  padding-top: 10px;
+  border-top: 1px dashed rgba(132, 100, 58, 0.35);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -533,101 +581,122 @@ onBeforeUnmount(() => {
 .mascot-action-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
 }
 .mascot-setting-label {
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 700;
-  color: #6b5134;
+  color: #3e2a14;
   flex-shrink: 0;
 }
 .mascot-action-chips {
   display: flex;
-  gap: 4px;
+  gap: 5px;
 }
 .mascot-action-chip {
-  font-size: 11.5px;
+  font-size: 12.5px;
+  font-weight: 600;
   font-family: inherit;
-  padding: 2.5px 7px;
-  border-radius: 4px;
-  background: rgba(143, 115, 81, 0.12);
-  border: 1px solid rgba(143, 115, 81, 0.3);
-  color: #5c3b1e;
+  letter-spacing: 0.3px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: rgba(246, 238, 222, 0.78);
+  border: 1px solid rgba(132, 100, 58, 0.48);
+  color: #3a2612;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
   line-height: 1.35;
 }
 .mascot-action-chip:hover {
-  background: rgba(197, 145, 62, 0.22);
-  border-color: rgba(197, 145, 62, 0.6);
-  color: #2b1a0d;
+  background: rgba(253, 248, 238, 0.96);
+  border-color: #6b4c28;
+  color: #24160a;
 }
 .mascot-action-chip.is-active {
-  background: #c5913e;
-  border-color: #ffd78c;
-  color: #2b1a0d;
+  background: linear-gradient(180deg, #4b3420 0%, #332113 100%);
+  border-color: #2b1a0d;
+  color: #f6e7c8;
   font-weight: 700;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  box-shadow:
+    0 2px 5px rgba(34, 21, 9, 0.22),
+    inset 0 1px 0 rgba(255, 236, 198, 0.16);
 }
 .mascot-motion-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11.5px;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
   font-family: inherit;
-  padding: 2.5px 8px;
-  border-radius: 4px;
-  background: rgba(143, 115, 81, 0.12);
-  border: 1px solid rgba(143, 115, 81, 0.3);
-  color: #5c3b1e;
+  letter-spacing: 0.3px;
+  padding: 4px 11px;
+  border-radius: 5px;
+  background: rgba(246, 238, 222, 0.82);
+  border: 1px solid rgba(124, 92, 54, 0.52);
+  color: #362210;
+  box-shadow: 0 1px 2px rgba(34, 21, 9, 0.08);
   cursor: pointer;
   flex-shrink: 0;
   line-height: 1.35;
-  transition: all 0.18s ease;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 .mascot-motion-btn:hover {
-  background: rgba(197, 145, 62, 0.22);
-  border-color: rgba(197, 145, 62, 0.6);
-  color: #2b1a0d;
+  background: #4b3420;
+  border-color: #332113;
+  color: #f6e7c8;
 }
 .mascot-motion-btn.is-paused {
-  background: rgba(192, 57, 43, 0.12);
-  border-color: rgba(192, 57, 43, 0.45);
-  color: #9c2718;
+  background: rgba(148, 44, 34, 0.14);
+  border-color: rgba(148, 44, 34, 0.52);
+  color: #7f1f16;
   font-weight: 700;
 }
+.mascot-motion-btn.is-paused:hover {
+  background: rgba(148, 44, 34, 0.22);
+  border-color: rgba(148, 44, 34, 0.72);
+  color: #61140d;
+}
 .mascot-motion-icon {
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 1;
 }
 .dark-mode .mascot-setting-label {
-  color: #c9b482;
+  color: #e6d4b2;
 }
 .dark-mode .mascot-action-chip,
 .dark-mode .mascot-motion-btn {
-  background: rgba(143, 115, 81, 0.22);
-  border-color: rgba(143, 115, 81, 0.45);
-  color: #ffd78c;
+  background: rgba(54, 39, 25, 0.76);
+  border-color: rgba(168, 132, 82, 0.46);
+  color: #e8d5b3;
 }
 .dark-mode .mascot-action-chip:hover,
 .dark-mode .mascot-motion-btn:hover {
-  background: rgba(197, 145, 62, 0.35);
-  border-color: #ffd78c;
-  color: #fff;
+  background: rgba(78, 56, 36, 0.92);
+  border-color: rgba(212, 178, 124, 0.72);
+  color: #fff3da;
 }
 .dark-mode .mascot-action-chip.is-active {
-  background: #c5913e;
-  border-color: #ffe6b0;
-  color: #2b1a0d;
+  background: linear-gradient(180deg, #e7d4af 0%, #d4bc8e 100%);
+  border-color: #e7d4af;
+  color: #25170b;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 .dark-mode .mascot-motion-btn.is-paused {
-  background: rgba(192, 57, 43, 0.25);
-  border-color: rgba(231, 76, 60, 0.6);
-  color: #ff8e80;
+  background: rgba(192, 68, 54, 0.24);
+  border-color: rgba(235, 136, 122, 0.58);
+  color: #ffd0c8;
+}
+.dark-mode .mascot-motion-btn.is-paused:hover {
+  background: rgba(192, 68, 54, 0.36);
+  border-color: rgba(242, 162, 150, 0.76);
+  color: #ffe8e4;
 }
 
 /* Keep the illustration secondary in short desktop windows; the notes stay above it in normal flow. */
 @media (max-height: 780px) {
-  .sidebar-mascot { width: 144px; padding-top: 8px; }
+  .sidebar-mascot { padding-top: 6px; }
+  .mascot-art { width: 144px; }
 }
 </style>

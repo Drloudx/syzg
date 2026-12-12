@@ -2295,11 +2295,11 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 4px 10px;
-  margin-bottom: 8px;
+  padding: 6px 6px 10px;
+  margin-bottom: 4px;
   background: transparent;
   border: none;
-  border-bottom: 1.5px solid rgba(143, 115, 81, 0.45);
+  border-bottom: 1.5px solid rgba(143, 115, 81, 0.42);
 }
 
 .info-title-text {
@@ -2315,11 +2315,14 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 }
 .info-title-text::before {
   content: '◆';
-  font-size: 9px;
-  color: #a88452;
+  font-size: 8.5px;
+  color: rgba(120, 88, 52, 0.72);
 }
 .dark-mode .info-title-text {
   color: #dfceb3;
+}
+.dark-mode .info-title-text::before {
+  color: rgba(212, 178, 124, 0.68);
 }
 
 .info-title-link {
@@ -2335,29 +2338,33 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   position: static;
   transform: none;
   padding: 3px 9px;
-  border-radius: 4px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #5a3e22;
-  background: rgba(143, 115, 81, 0.16);
-  border: 1px solid rgba(143, 115, 81, 0.45);
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4a3419;
+  background: rgba(246, 238, 222, 0.62);
+  border: 1px solid rgba(132, 100, 58, 0.42);
   cursor: pointer;
-  transition: all 0.18s ease;
-  line-height: 1.5;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  line-height: 1.45;
 }
 .info-title-enter:hover {
-  background: rgba(143, 115, 81, 0.3);
-  color: #382411;
-  border-color: #7a5c3d;
-  transform: translateX(1px);
+  background: #4b3420;
+  color: #f6e7c8;
+  border-color: #3a2616;
 }
 .dark-mode .info-title-enter {
-  color: #f7e6c4;
-  background: rgba(143, 115, 81, 0.25);
-  border-color: rgba(212, 163, 89, 0.5);
+  color: #ebd6b0;
+  background: rgba(54, 39, 25, 0.68);
+  border-color: rgba(168, 132, 82, 0.46);
+}
+.dark-mode .info-title-enter:hover {
+  background: #e6d1a8;
+  color: #24160a;
+  border-color: #e6d1a8;
 }
 
-/* 右栏「最新讨论」列表：紧凑、只读、不放输入框（隐藏滚动条，默认划到底部） */
+/* 右栏「最新讨论」列表：典籍手账流式排版（去厚重白框与粗竖条，与左栏目录材质统一） */
 .recent-discussions {
   /*
    * **按内容高度**（`flex: 0 1 auto`），不能是 `flex: 1 1 auto`：
@@ -2382,7 +2389,7 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
 }
 .recent-skeleton-list {
   list-style: none;
@@ -2390,27 +2397,24 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 .recent-skeleton-item {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 7px 9px;
-  border-radius: 5px;
-  background: rgba(247, 240, 227, 0.56);
-  border: 1px solid rgba(143, 115, 81, 0.25);
-  border-left: 3.5px solid rgba(168, 132, 82, 0.45);
+  gap: 9px;
+  padding: 8px 6px;
+  border-radius: 6px;
+  background: transparent;
+  border-bottom: 1px solid rgba(132, 100, 58, 0.18);
 }
 .dark-mode .recent-skeleton-item {
-  background: rgba(43, 31, 21, 0.5);
-  border-color: rgba(143, 115, 81, 0.35);
-  border-left-color: rgba(212, 163, 89, 0.45);
+  border-bottom-color: rgba(168, 132, 82, 0.16);
 }
 .recent-skeleton-avatar {
   flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
 }
 .recent-skeleton-main {
@@ -2432,59 +2436,77 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 .recent-skeleton-body.is-short { width: 68%; }
 .recent-item {
   min-width: 0;
+  position: relative;
+}
+.recent-item:not(:last-child)::after {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: 0 6px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgba(132, 100, 58, 0.24) 12%,
+    rgba(132, 100, 58, 0.24) 88%,
+    transparent
+  );
+}
+.dark-mode .recent-item:not(:last-child)::after {
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgba(168, 132, 82, 0.20) 12%,
+    rgba(168, 132, 82, 0.20) 88%,
+    transparent
+  );
 }
 .recent-btn {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
-  padding: 6px 9px;
-  border-radius: 5px;
-  background: rgba(247, 240, 227, 0.72);
-  border: 1px solid rgba(143, 115, 81, 0.35);
-  border-left: 3.5px solid #a88452;
-  box-shadow: 0 1px 4px rgba(60, 45, 30, 0.08);
+  padding: 7px 6px;
+  border-radius: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
   color: var(--text-main);
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
   position: relative;
 }
 .recent-btn:hover {
-  background: rgba(254, 249, 240, 0.94);
-  border-color: rgba(197, 145, 62, 0.6);
-  border-left: 3.5px solid #d4a359;
-  transform: translateX(-2.5px);
-  box-shadow: 0 2px 7px rgba(90, 60, 30, 0.14);
+  background-color: rgba(248, 241, 226, 0.62);
+  border-color: rgba(132, 100, 58, 0.26);
 }
 .recent-btn:active {
-  transform: translateX(-1px) scale(0.985);
+  background-color: rgba(240, 230, 210, 0.78);
 }
 .dark-mode .recent-btn {
-  background: rgba(43, 31, 21, 0.65);
-  border-color: rgba(143, 115, 81, 0.5);
-  border-left-color: #d4a359;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 .dark-mode .recent-btn:hover {
-  background: rgba(60, 42, 27, 0.85);
-  border-color: rgba(212, 163, 89, 0.8);
-  border-left-color: #ffd78c;
+  background-color: rgba(62, 46, 30, 0.52);
+  border-color: rgba(168, 132, 82, 0.30);
 }
 
-/* 缩小的头像（26px）：与讨论区里的头像同源，没有头像时用昵称首字占位 */
+/* 缩小的头像（28px）：柔和细暗棕描边，去橙金高饱和边 */
 .recent-avatar {
   flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  border: 1.5px solid #c5913e;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(124, 92, 54, 0.52);
+  box-shadow: 0 1px 2px rgba(34, 21, 9, 0.14);
   object-fit: cover;
+  margin-top: 1px;
 }
 .dark-mode .recent-avatar {
-  border-color: #d4a359;
+  border-color: rgba(182, 144, 88, 0.52);
 }
 .recent-avatar-fallback {
   display: flex;
@@ -2514,32 +2536,39 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 .recent-nick {
   font-size: 13px;
   font-weight: 700;
-  color: var(--text-main);
+  color: #3a2612;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   flex: 1 1 auto;
 }
+.dark-mode .recent-nick {
+  color: #efe0c2;
+}
 .recent-time {
   flex-shrink: 0;
   font-size: 11px;
-  color: var(--text-faint, #a88452);
+  color: #7e6344;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .dark-mode .recent-time {
-  color: #a88d6c;
+  color: #a89070;
 }
 /* 正文最多两行：右栏很窄，长评论会把其余消息挤下去 */
 .recent-body {
   font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--text-muted);
+  line-height: 1.5;
+  color: #5b4328;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   word-break: break-word;
   overflow-wrap: anywhere;
+}
+.dark-mode .recent-body {
+  color: #cbb89a;
 }
 /*
  * 去掉 line-clamp 给末尾加的省略号之外，表情要按右栏的窄宽度收一档：
@@ -2565,28 +2594,34 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
    * 这里让列表与交流群紧跟标题，剩余空白统一留在最下方。
    */
   margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(132, 100, 58, 0.26);
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-/* 交流群卡片样式：暖金边框微胶囊背景，与上方评论卡片质感呼应 */
+.dark-mode .recent-foot {
+  border-top-color: rgba(168, 132, 82, 0.24);
+}
+/* 交流群嵌条：自然融于羊皮纸底的微沉书签栏，去掉生硬白底贴纸感 */
 .recent-group {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: rgba(247, 240, 227, 0.75);
-  border: 1px solid rgba(143, 115, 81, 0.35);
-  padding: 6px 10px;
-  border-radius: 5px;
+  margin: 0;
+  background: rgba(132, 100, 58, 0.08);
+  border: 1px solid rgba(132, 100, 58, 0.24);
+  padding: 6px 9px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
   color: #4a3419;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: none;
 }
 .dark-mode .recent-group {
-  background: rgba(43, 31, 21, 0.65);
-  border-color: rgba(143, 115, 81, 0.5);
-  color: #e6c896;
+  background: rgba(24, 17, 11, 0.42);
+  border-color: rgba(168, 132, 82, 0.28);
+  color: #e6d1ab;
 }
 .recent-group-label {
   display: inline-flex;
@@ -2602,27 +2637,29 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 .recent-group-link {
   font-size: 12px;
   font-weight: 700;
-  color: #8c5a24;
+  font-variant-numeric: tabular-nums;
+  color: #4a3419;
   text-decoration: none;
-  background: rgba(140, 90, 36, 0.12);
-  padding: 2px 7px;
-  border-radius: 3px;
-  border: 1px solid rgba(140, 90, 36, 0.3);
-  transition: all 0.18s ease;
+  background: rgba(248, 241, 226, 0.68);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(132, 100, 58, 0.36);
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 .recent-group-link:hover {
-  background: rgba(140, 90, 36, 0.22);
-  color: #5c350c;
-  transform: scale(1.02);
+  background: #4b3420;
+  color: #f6e7c8;
+  border-color: #3a2616;
 }
 .dark-mode .recent-group-link {
-  color: #ffd78c;
-  background: rgba(212, 163, 89, 0.18);
-  border-color: rgba(212, 163, 89, 0.4);
+  color: #f0dcb8;
+  background: rgba(54, 39, 25, 0.68);
+  border-color: rgba(168, 132, 82, 0.42);
 }
 .dark-mode .recent-group-link:hover {
-  background: rgba(212, 163, 89, 0.32);
-  color: #fff;
+  background: #e6d1a8;
+  color: #24160a;
+  border-color: #e6d1a8;
 }
 .info-cover-image {
   width: 100%;

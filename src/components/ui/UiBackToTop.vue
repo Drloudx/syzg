@@ -7,7 +7,7 @@
       aria-label="回到顶部"
       @click="scrollToTop"
     >
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="18 15 12 9 6 15"></polyline>
       </svg>
     </button>
@@ -41,7 +41,14 @@ let ticking = false
 const preferredRoot = () => (props.scrollContainer ? document.querySelector(props.scrollContainer) : null)
 
 const handleScroll = event => {
-  const root = resolveScrollRootFromEvent(event, preferredRoot())
+  const preferred = preferredRoot()
+  // 显式绑定了特定滚动容器（如详情弹窗 #taskModalScroll）但该容器当前未挂载时，
+  // 不得回退监听全局 .app-container，否则会与主列表的回到顶部按钮叠放成两层
+  if (props.scrollContainer && !preferred) {
+    isVisible.value = false
+    return
+  }
+  const root = resolveScrollRootFromEvent(event, preferred)
   if (!root) return
   if (ticking) return
   ticking = true
@@ -120,14 +127,30 @@ onUnmounted(() => {
     display: none !important;
   }
 }
-@media (min-width: 1025px) and (max-width: 1400px) {
+@media (min-width: 1025px) {
+  /* 电脑端统一单套比例与定位：落在右栏左下角「角色铭牌」正上方空位，与铭牌左沿齐平，不遮挡角色也不压文字 */
   .ui-back-to-top {
-    right: 270px;
+    right: calc(max(0px, (100vw - 1400px) / 2) + 256px);
+    bottom: calc(74px + var(--safe-bottom, 0px));
+    width: 40px;
+    height: 40px;
+    border-radius: var(--surface-radius, 6px);
+    background: linear-gradient(180deg, #eadcc2 0%, #decba7 100%);
+    color: #3e2a14;
+    border: 1px solid var(--surface-panel-border, rgba(132, 100, 58, 0.64));
+    box-shadow:
+      0 4px 10px rgba(34, 21, 9, 0.16),
+      0 1px 3px rgba(34, 21, 9, 0.10),
+      inset 0 1px 0 rgba(255, 248, 232, 0.52);
   }
-}
-@media (min-width: 1401px) {
-  .ui-back-to-top {
-    right: calc((100vw - 1400px) / 2 + 270px);
+  .dark-mode .ui-back-to-top,
+  .dark-theme .ui-back-to-top {
+    background: linear-gradient(180deg, #322419 0%, #241910 100%);
+    color: #ebd6b0;
+    border-color: rgba(182, 144, 88, 0.46);
+    box-shadow:
+      0 6px 16px rgba(0, 0, 0, 0.44),
+      inset 0 1px 0 rgba(255, 228, 180, 0.12);
   }
 }
 @media (hover: hover) {
@@ -138,6 +161,25 @@ onUnmounted(() => {
   }
   .ui-back-to-top:active {
     transform: scale(0.94);
+  }
+}
+@media (min-width: 1025px) and (hover: hover) {
+  .ui-back-to-top:hover {
+    background: linear-gradient(180deg, #553d26 0%, #3d2a18 100%);
+    border-color: #3a2616;
+    color: #f6e7c8;
+    box-shadow: 0 6px 14px rgba(34, 21, 9, 0.24);
+    transform: translateY(-2px);
+  }
+  .dark-mode .ui-back-to-top:hover,
+  .dark-theme .ui-back-to-top:hover {
+    background: linear-gradient(180deg, #e7d4af 0%, #d4bc8e 100%);
+    border-color: #e7d4af;
+    color: #24160a;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+  }
+  .ui-back-to-top:active {
+    transform: scale(0.95);
   }
 }
 </style>
