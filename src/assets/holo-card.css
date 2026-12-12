@@ -1,0 +1,275 @@
+/* ==========================================================================
+   全站收藏卡 3D 倾斜 + 炫彩光栅统一控制中心
+   覆盖页面：角色图鉴（HeroesView）、皮肤图鉴（SkinsView）、魔物图鉴（PetsView）
+
+   【A / B 方案一键统一切换说明】
+   当前默认启用「方案 A（框内前探光栅版）」。
+   若需全站同步切换为「方案 B（1:1 纯净整卡锐度版）」，只需把下方「方案 A」
+   变量段注释掉，取消「方案 B」变量段的注释即可，无需修改任何页面组件。
+   ========================================================================== */
+
+:root {
+  /* --- 方案 A：框内立绘前探呼吸感（当前生效） --- */
+  --holo-stage-lift: -7px;
+  --holo-stage-scale: 1.065;
+  --holo-art-scale: 1.06;
+  --holo-art-shift: 2.5px;
+  --holo-art-filter: contrast(1.05) saturate(1.08) brightness(1.03);
+  --holo-sibling-filter: brightness(0.86) saturate(0.88);
+  --holo-foil-opacity-high: 0.46;
+  --holo-foil-opacity-mid: 0.36;
+
+  /* --- 方案 B：1:1 纯净整卡锐度版（取消注释即可一键全局切换） ---
+  --holo-stage-lift: -6px;
+  --holo-stage-scale: 1.045;
+  --holo-art-scale: 1;
+  --holo-art-shift: 0px;
+  --holo-art-filter: contrast(1.03) saturate(1.05);
+  --holo-sibling-filter: brightness(0.88) saturate(0.90);
+  --holo-foil-opacity-high: 0.44;
+  --holo-foil-opacity-mid: 0.34;
+  */
+
+  /* 通用透视与扫光强度（A / B 共用） */
+  --holo-perspective: 720px;
+  --holo-glare-opacity-high: 0.85;
+  --holo-glare-opacity-mid: 0.75;
+  --holo-glare-opacity-low: 0.65;
+}
+
+/* ====== 外层卡槽（稳定承接指针，杜绝边缘抖动） ====== */
+.holo-card {
+  position: relative;
+  perspective: var(--holo-perspective, 720px);
+  z-index: 1;
+  transition: z-index 0s linear 0.2s, filter 0.24s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .holo-grid.has-hovered-card .holo-card:not(.is-holo-active) {
+    filter: var(--holo-sibling-filter, brightness(0.86) saturate(0.88));
+  }
+}
+
+.holo-card:hover,
+.holo-card.is-holo-active {
+  z-index: 14;
+  transition: z-index 0s, filter 0.2s ease;
+}
+
+/* ====== 内层 3D 旋转舞台（贴合轮廓投影，无多余方框影） ====== */
+.holo-card__stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: translateY(0) scale(1) rotateX(0deg) rotateY(0deg);
+  transition:
+    transform 0.36s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter 0.24s ease;
+  filter: drop-shadow(0 4px 6px rgba(43, 31, 21, 0.26));
+  will-change: transform;
+}
+
+.holo-card.is-holo-active .holo-card__stage {
+  transform:
+    translateY(var(--holo-stage-lift, -7px))
+    scale(var(--holo-stage-scale, 1.065))
+    rotateX(var(--holo-rx, 0deg))
+    rotateY(var(--holo-ry, 0deg));
+  transition: transform 0.08s linear, filter 0.22s ease;
+  filter: drop-shadow(0 15px 19px rgba(34, 21, 9, 0.44));
+}
+
+.holo-card.is-holo-high.is-holo-active .holo-card__stage {
+  filter:
+    drop-shadow(0 15px 19px rgba(34, 21, 9, 0.44))
+    drop-shadow(0 0 11px rgba(236, 186, 92, 0.36));
+}
+
+.holo-card.is-holo-mid.is-holo-active .holo-card__stage {
+  filter:
+    drop-shadow(0 14px 18px rgba(34, 21, 9, 0.42))
+    drop-shadow(0 0 10px rgba(176, 128, 232, 0.34));
+}
+
+.holo-card:active .holo-card__stage {
+  transform: translateY(-2px) scale(0.99);
+}
+
+/* ====== 可选内窗立绘前探联动（方案 A 轻前探，方案 B 自动归零为 1:1 静止） ====== */
+.holo-card__art {
+  transform: scale(1) translate3d(0, 0, 0);
+  transition:
+    transform 0.34s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter 0.22s ease;
+}
+
+.holo-card.is-holo-active .holo-card__art {
+  transform: scale(var(--holo-art-scale, 1.06)) translate3d(
+    calc(var(--holo-dx, 0) * var(--holo-art-shift, 2.5px)),
+    calc(var(--holo-dy, 0) * var(--holo-art-shift, 2.5px)),
+    0
+  );
+  filter: var(--holo-art-filter, contrast(1.05) saturate(1.08) brightness(1.03));
+  transition: transform 0.08s linear, filter 0.22s ease;
+}
+
+/* ====== 炫彩光栅镭射层（静止不可见，悬停随倾角掠过，光标径向柔遮罩不糊脸） ====== */
+.holo-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.holo-layer__foil,
+.holo-layer__glare {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+/* 高阶（5★ / 传说皮肤 / 5★与可变异魔物）：冰青 → 淡紫 → 樱粉 → 香槟金 */
+.holo-card.is-holo-high .holo-layer__foil {
+  background-image:
+    repeating-linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0) 0px,
+      rgba(255, 255, 255, 0.22) 1px,
+      rgba(255, 255, 255, 0) 2.5px,
+      rgba(255, 255, 255, 0) 5px
+    ),
+    linear-gradient(
+      var(--holo-angle, 122deg),
+      transparent 10%,
+      rgba(118, 240, 255, 0.72) 28%,
+      rgba(186, 152, 255, 0.72) 43%,
+      rgba(255, 162, 214, 0.68) 57%,
+      rgba(255, 224, 134, 0.78) 72%,
+      rgba(130, 244, 224, 0.62) 84%,
+      transparent 94%
+    );
+  background-size: 100% 100%, 260% 260%;
+  background-position: 0 0, var(--holo-bg-x, 50%) var(--holo-bg-y, 50%);
+  mix-blend-mode: color-dodge;
+  -webkit-mask-image: radial-gradient(
+    ellipse 78% 72% at var(--holo-px, 50%) var(--holo-py, 50%),
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.48) 52%,
+    rgba(0, 0, 0, 0.08) 88%
+  );
+  mask-image: radial-gradient(
+    ellipse 78% 72% at var(--holo-px, 50%) var(--holo-py, 50%),
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.48) 52%,
+    rgba(0, 0, 0, 0.08) 88%
+  );
+}
+
+.holo-card.is-holo-high.is-holo-active .holo-layer__foil {
+  opacity: var(--holo-foil-opacity-high, 0.46);
+}
+
+.holo-card.is-holo-high .holo-layer__glare {
+  background: linear-gradient(
+    var(--holo-angle, 122deg),
+    transparent 34%,
+    rgba(255, 250, 232, 0.52) 48%,
+    rgba(255, 255, 255, 0.18) 55%,
+    transparent 68%
+  );
+  background-size: 240% 240%;
+  background-position: var(--holo-bg-x, 50%) var(--holo-bg-y, 50%);
+  mix-blend-mode: soft-light;
+}
+
+.holo-card.is-holo-high.is-holo-active .holo-layer__glare {
+  opacity: var(--holo-glare-opacity-high, 0.85);
+}
+
+/* 中阶（4★ / 史诗皮肤）：清透紫青银虹彩光栅 */
+.holo-card.is-holo-mid .holo-layer__foil {
+  background-image:
+    repeating-linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0) 0px,
+      rgba(255, 255, 255, 0.16) 1px,
+      rgba(255, 255, 255, 0) 2.5px,
+      rgba(255, 255, 255, 0) 5.5px
+    ),
+    linear-gradient(
+      var(--holo-angle, 122deg),
+      transparent 14%,
+      rgba(154, 218, 255, 0.66) 34%,
+      rgba(206, 166, 255, 0.72) 52%,
+      rgba(255, 198, 240, 0.56) 70%,
+      transparent 88%
+    );
+  background-size: 100% 100%, 250% 250%;
+  background-position: 0 0, var(--holo-bg-x, 50%) var(--holo-bg-y, 50%);
+  mix-blend-mode: color-dodge;
+  -webkit-mask-image: radial-gradient(
+    ellipse 74% 68% at var(--holo-px, 50%) var(--holo-py, 50%),
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.38) 52%,
+    rgba(0, 0, 0, 0.05) 86%
+  );
+  mask-image: radial-gradient(
+    ellipse 74% 68% at var(--holo-px, 50%) var(--holo-py, 50%),
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.38) 52%,
+    rgba(0, 0, 0, 0.05) 86%
+  );
+}
+
+.holo-card.is-holo-mid.is-holo-active .holo-layer__foil {
+  opacity: var(--holo-foil-opacity-mid, 0.36);
+}
+
+.holo-card.is-holo-mid .holo-layer__glare {
+  background: linear-gradient(
+    var(--holo-angle, 122deg),
+    transparent 36%,
+    rgba(242, 236, 255, 0.46) 50%,
+    transparent 64%
+  );
+  background-size: 240% 240%;
+  background-position: var(--holo-bg-x, 50%) var(--holo-bg-y, 50%);
+  mix-blend-mode: soft-light;
+}
+
+.holo-card.is-holo-mid.is-holo-active .holo-layer__glare {
+  opacity: var(--holo-glare-opacity-mid, 0.75);
+}
+
+/* 基础（3★ / 普通）：干净斜向镜面掠光，不上彩箔 */
+.holo-card.is-holo-low .holo-layer__glare {
+  background: linear-gradient(
+    var(--holo-angle, 122deg),
+    transparent 38%,
+    rgba(255, 252, 242, 0.42) 50%,
+    transparent 62%
+  );
+  background-size: 240% 240%;
+  background-position: var(--holo-bg-x, 50%) var(--holo-bg-y, 50%);
+  mix-blend-mode: soft-light;
+}
+
+.holo-card.is-holo-low.is-holo-active .holo-layer__glare {
+  opacity: var(--holo-glare-opacity-low, 0.65);
+}
+
+/* 触屏端与减弱动态模式：静默降级为无 3D 静态轻抬起 */
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .holo-card {
+    perspective: none;
+  }
+  .holo-card__stage {
+    will-change: auto;
+  }
+  .holo-layer {
+    display: none;
+  }
+}

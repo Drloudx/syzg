@@ -46,77 +46,91 @@
 
     <!-- 角色网格（懒加载每批 60 项） -->
     <UiCardGrid id="heroesGridScroll" v-if="isDataReady" class="heroes-scroll">
-      <div class="heroes-grid">
+      <div class="heroes-grid holo-grid" :class="{ 'has-hovered-card': !!hoveredHeroId }">
         <div
           v-for="hero in displayedHeroes"
           :key="hero.id"
-          class="hero-bag-card"
+          class="hero-bag-card holo-card"
+          :class="hero.rare >= 5 ? 'is-holo-high' : hero.rare === 4 ? 'is-holo-mid' : 'is-holo-low'"
+          @pointerenter="handleHeroCardEnter($event, hero)"
+          @pointermove="handleHeroCardMove($event, hero)"
+          @pointerleave="handleHeroCardLeave($event, hero)"
           @click="openHeroDetail(hero)"
         >
-          <!-- Card Background -->
-          <img
-            :src="getImageUrl(`/images/HeroBagPanel/card_${hero.rare}_botm.webp`)"
-            class="bag-card-background"
-            alt="background"
-            loading="lazy"
-            decoding="async"
-            @error="handleCardImgError"
-          />
+          <div class="hero-bag-card__stage holo-card__stage">
+            <!-- Card Background -->
+            <img
+              :src="getImageUrl(`/images/HeroBagPanel/card_${hero.rare}_botm.webp`)"
+              class="bag-card-background"
+              alt="background"
+              loading="lazy"
+              decoding="async"
+              @error="handleCardImgError"
+            />
 
-          <!-- Frame Background -->
-          <img
-            :src="getImageUrl(`/images/HeroBagPanel/card_${hero.rare}.webp`)"
-            class="bag-card-frame"
-            alt="frame"
-            loading="lazy"
-            decoding="async"
-            @error="handleCardImgError"
-          />
+            <!-- 立绘主视窗：联动全站 holo-card.css（方案 A 前探 / 方案 B 1:1 静止一键切换） -->
+            <div class="bag-card-window">
+              <img
+                :src="getImageUrl(`/images/HeroBagPanel/${hero.img}_ka.webp`)"
+                :alt="hero.name"
+                class="bag-card-avatar holo-card__art"
+                loading="lazy"
+                decoding="async"
+                @error="handleCardImgError"
+              />
 
-          <!-- Character Avatar -->
-          <img
-            :src="getImageUrl(`/images/HeroBagPanel/${hero.img}_ka.webp`)"
-            :alt="hero.name"
-            class="bag-card-avatar"
-            loading="lazy"
-            decoding="async"
-            @error="handleCardImgError"
-          />
+              <!-- 炫彩光栅镭射层（由 holo-card.css 统一控制） -->
+              <span class="bag-card-holo holo-layer" aria-hidden="true">
+                <span class="holo-layer__foil"></span>
+                <span class="holo-layer__glare"></span>
+              </span>
+            </div>
 
-          <!-- Attribute Icon (Top-Left) -->
-          <img
-            :src="getImageUrl(`/images/HeroBagPanel/card_atr_${getElementSlug(hero.element)}.webp`)"
-            class="bag-card-element"
-            :title="hero.elementName"
-            loading="lazy"
-            decoding="async"
-            @error="handleCardImgError"
-          />
+            <!-- Frame Background -->
+            <img
+              :src="getImageUrl(`/images/HeroBagPanel/card_${hero.rare}.webp`)"
+              class="bag-card-frame"
+              alt="frame"
+              loading="lazy"
+              decoding="async"
+              @error="handleCardImgError"
+            />
 
-          <!-- Class Icon (Top-Right) -->
-          <img
-            :src="getImageUrl(`/images/HeroBagPanel/class_icon_s_${getJobSlug(hero.job)}.webp`)"
-            class="bag-card-job"
-            :title="hero.jobName"
-            loading="lazy"
-            decoding="async"
-            @error="handleCardImgError"
-          />
+            <!-- Attribute Icon (Top-Left) -->
+            <img
+              :src="getImageUrl(`/images/HeroBagPanel/card_atr_${getElementSlug(hero.element)}.webp`)"
+              class="bag-card-element"
+              :title="hero.elementName"
+              loading="lazy"
+              decoding="async"
+              @error="handleCardImgError"
+            />
 
-          <!-- Bottom Card Info Overlay -->
-          <div class="bag-card-info">
-            <div class="hero-name-label">{{ hero.name }}</div>
+            <!-- Class Icon (Top-Right) -->
+            <img
+              :src="getImageUrl(`/images/HeroBagPanel/class_icon_s_${getJobSlug(hero.job)}.webp`)"
+              class="bag-card-job"
+              :title="hero.jobName"
+              loading="lazy"
+              decoding="async"
+              @error="handleCardImgError"
+            />
+
+            <!-- Bottom Card Info Overlay -->
+            <div class="bag-card-info">
+              <div class="hero-name-label">{{ hero.name }}</div>
+            </div>
+
+            <!-- Nameplate Star Icon (Bottom-Left Diamond) -->
+            <img
+              :src="getImageUrl('/PicHandBookPanel_Atlas/colect_star.webp')"
+              class="bag-card-name-star"
+              alt="star"
+              loading="lazy"
+              decoding="async"
+              @error="handleCardImgError"
+            />
           </div>
-
-          <!-- Nameplate Star Icon (Bottom-Left Diamond) -->
-          <img
-            :src="getImageUrl('/PicHandBookPanel_Atlas/colect_star.webp')"
-            class="bag-card-name-star"
-            alt="star"
-            loading="lazy"
-            decoding="async"
-            @error="handleCardImgError"
-          />
         </div>
       </div>
 
@@ -836,6 +850,7 @@ import HeroSkinsPanel from '../components/heroes/HeroSkinsPanel.vue'
 import CommentsPanel from '../components/CommentsPanel.vue'
 import { buildPageKey, COMMENT_PAGE_PREFIX } from '../utils/commentApi.js'
 import { hasHeroModel as hasHeroModelFor, getHeroModelImage } from '../utils/heroModels.js'
+import { useHoloCard } from '../composables/useHoloCard.js'
 import {
   UiBackToTop,
   UiButton,
@@ -852,6 +867,25 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const { onHoloEnter, onHoloMove, onHoloLeave } = useHoloCard({ maxTilt: 9.5 })
+const hoveredHeroId = ref(null)
+
+const getHeroTilt = (hero) => (hero?.rare >= 5 ? 9.5 : hero?.rare === 4 ? 8 : 6.5)
+const handleHeroCardEnter = (event, hero) => {
+  if (event?.pointerType === 'touch') return
+  hoveredHeroId.value = hero?.id ?? null
+  onHoloEnter(event, getHeroTilt(hero))
+}
+const handleHeroCardMove = (event, hero) => {
+  if (event?.pointerType === 'touch') return
+  onHoloMove(event, getHeroTilt(hero))
+}
+const handleHeroCardLeave = (event, hero) => {
+  if (hoveredHeroId.value === hero?.id) {
+    hoveredHeroId.value = null
+  }
+  onHoloLeave(event)
+}
 
 // Data refs
 const allHeroes = shallowRef([])
@@ -1123,6 +1157,7 @@ function getJobSlug(job) {
 
 // Navigation actions
 function openHeroDetail(hero) {
+  hoveredHeroId.value = null
   router.push({ query: { ...route.query, id: hero.id } })
 }
 
@@ -1443,20 +1478,11 @@ const handleGiftClick = (giftId) => {
   }
 }
 
-/* ====== 英雄背包卡（游戏原卡面分层） ====== */
+/* ====== 英雄背包卡（3D 倾斜、前探与炫彩光栅由全局 holo-card.css 统一控制） ====== */
 .hero-bag-card {
-  position: relative;
   aspect-ratio: 184 / 280;
   width: 100%;
-  border-radius: 6px;
   cursor: pointer;
-  transition: transform 0.22s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), box-shadow 0.22s ease, filter 0.22s ease;
-  box-shadow: 0 4px 10px rgba(43, 31, 21, 0.26);
-}
-.hero-bag-card:hover {
-  transform: translateY(-4px) scale(1.015);
-  box-shadow: 0 10px 20px rgba(43, 31, 21, 0.38);
-  filter: brightness(1.03);
 }
 .bag-card-background {
   position: absolute;
@@ -1465,22 +1491,34 @@ const handleGiftClick = (giftId) => {
   z-index: 0;
   pointer-events: none;
 }
+.bag-card-window {
+  position: absolute;
+  top: 4.5%;
+  left: 6.5%;
+  width: 87%;
+  height: 91%;
+  z-index: 1;
+  border-radius: 5px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bag-card-avatar {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.bag-card-holo {
+  z-index: 2;
+}
 .bag-card-frame {
   position: absolute;
   top: 0; left: 0;
   width: 100%; height: 100%;
   z-index: 3;
   pointer-events: none;
-}
-.bag-card-avatar {
-  position: absolute;
-  top: 4.5%;
-  left: 6.5%;
-  width: 87%;
-  height: 91%;
-  object-fit: cover;
-  z-index: 1;
-  border-radius: 5px;
 }
 .bag-card-element {
   position: absolute;
@@ -1498,6 +1536,7 @@ const handleGiftClick = (giftId) => {
   height: auto;
   aspect-ratio: 1 / 1;
   z-index: 5;
+  pointer-events: none;
 }
 .bag-card-info {
   position: absolute;
@@ -1507,6 +1546,7 @@ const handleGiftClick = (giftId) => {
   box-sizing: border-box;
   text-align: center;
   z-index: 5;
+  pointer-events: none;
 }
 .hero-name-label {
   font-size: clamp(10px, 3.2vw, 12px);

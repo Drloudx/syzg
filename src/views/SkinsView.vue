@@ -31,29 +31,43 @@
     <UiEmptyState v-else-if="error" type="error" :text="error" @retry="loadData" />
 
     <div v-else id="skinsScroll" class="skins-scroll" data-main-scroll>
-      <div v-if="filteredSkins.length" class="skins-grid">
+      <div
+        v-if="filteredSkins.length"
+        class="skins-grid holo-grid"
+        :class="{ 'has-hovered-card': !!hoveredSkinId }"
+      >
         <button
           v-for="skin in filteredSkins"
           :key="skin.id"
           type="button"
-          class="skin-card"
-          :class="`quality-border-${skin.quality || 1}`"
+          class="skin-card holo-card"
+          :class="skin.quality >= 5 ? 'is-holo-high' : skin.quality >= 4 ? 'is-holo-mid' : 'is-holo-low'"
           :aria-label="`查看皮肤详情：${skin.name}（${skin.heroName}）`"
+          @pointerenter="handleSkinCardEnter($event, skin)"
+          @pointermove="handleSkinCardMove($event, skin)"
+          @pointerleave="handleSkinCardLeave($event, skin)"
           @click="openDetail(skin)"
         >
-          <span class="skin-card__art">
-            <img
-              :src="getImageUrl(skin.cardImage)"
-              :alt="skin.name"
-              loading="lazy"
-              decoding="async"
-              @error="handleImgError"
-            />
-          </span>
+          <span class="skin-card__stage holo-card__stage" :class="`quality-border-${skin.quality || 1}`">
+            <span class="skin-card__art">
+              <img
+                :src="getImageUrl(skin.cardImage)"
+                :alt="skin.name"
+                class="skin-card__img"
+                loading="lazy"
+                decoding="async"
+                @error="handleImgError"
+              />
+              <span class="skin-card__holo holo-layer" aria-hidden="true">
+                <span class="holo-layer__foil"></span>
+                <span class="holo-layer__glare"></span>
+              </span>
+            </span>
 
-          <span class="skin-card__meta">
-            <span class="skin-card__name" :class="`quality-text-${skin.quality || 1}`" :title="skin.name">{{ skin.name }}</span>
-            <span class="skin-card__hero" :title="skin.heroName">{{ skin.heroName }}</span>
+            <span class="skin-card__meta">
+              <span class="skin-card__name" :class="`quality-text-${skin.quality || 1}`" :title="skin.name">{{ skin.name }}</span>
+              <span class="skin-card__hero" :title="skin.heroName">{{ skin.heroName }}</span>
+            </span>
           </span>
         </button>
       </div>
@@ -284,9 +298,29 @@ import { fetchWithFallback } from '../utils/request.js'
 import { getImageUrl, handleImageFallback } from '../utils/env.js'
 import { ELEMENT_SLUGS, JOB_SLUGS, getRarityName } from '../utils/gameMappings.js'
 import { isBlacklisted, isHiddenHero } from '../config/blacklist.js'
+import { useHoloCard } from '../composables/useHoloCard.js'
 
 const route = useRoute()
 const router = useRouter()
+const { onHoloEnter, onHoloMove, onHoloLeave } = useHoloCard({ maxTilt: 9.5 })
+const hoveredSkinId = ref(null)
+
+const getSkinTilt = (skin) => (skin?.quality >= 5 ? 9.5 : skin?.quality >= 4 ? 8 : 6.5)
+const handleSkinCardEnter = (event, skin) => {
+  if (event?.pointerType === 'touch') return
+  hoveredSkinId.value = skin?.id ?? null
+  onHoloEnter(event, getSkinTilt(skin))
+}
+const handleSkinCardMove = (event, skin) => {
+  if (event?.pointerType === 'touch') return
+  onHoloMove(event, getSkinTilt(skin))
+}
+const handleSkinCardLeave = (event, skin) => {
+  if (hoveredSkinId.value === skin?.id) {
+    hoveredSkinId.value = null
+  }
+  onHoloLeave(event)
+}
 
 const loading = ref(true)
 const error = ref('')
@@ -387,6 +421,7 @@ const filteredSkins = computed(() => {
 
 function openDetail(skin, syncQuery = true) {
   if (!skin) return
+  hoveredSkinId.value = null
   selectedSkin.value = skin
   stageTab.value = 'portrait'
   const initialExpanded = {}
@@ -488,7 +523,11 @@ onMounted(loadData)
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 4px calc(88px + var(--safe-bottom, 0px));
+  background: var(--surface-panel-bg);
+  border: 1px solid var(--surface-panel-border);
+  border-radius: var(--surface-radius, 6px);
+  box-shadow: var(--surface-panel-shadow);
+  padding: 12px;
 }
 
 /* 桌面端 6 列、手机端 4 列（对齐角色图鉴） */
@@ -500,6 +539,9 @@ onMounted(loadData)
 }
 
 @media (max-width: 767px) {
+  .skins-scroll {
+    padding: 8px;
+  }
   .skins-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 5px;
@@ -510,37 +552,40 @@ onMounted(loadData)
   width: 100%;
   height: 100%;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 4px 4px 6px;
-  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.34));
-  border-radius: 8px;
-  background: #e8dac1;
-  box-shadow: 0 2px 6px rgba(62, 42, 20, 0.08);
+  padding: 0;
+  border: none;
+  background: transparent;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
-}
-
-.skin-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 5px 14px rgba(62, 42, 20, 0.16);
 }
 
 .skin-card:focus-visible {
   outline: 2px solid var(--accent-bright);
   outline-offset: 2px;
+  border-radius: 6px;
 }
 
-.dark-mode .skin-card,
-.dark-theme .skin-card {
+.skin-card__stage {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 4px 4px 6px;
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.34));
+  border-radius: 6px;
+  background: #e8dac1;
+}
+
+.dark-mode .skin-card__stage,
+.dark-theme .skin-card__stage {
   background: #34271b;
   border-color: var(--border-soft, rgba(164, 126, 78, 0.34));
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
 .skin-card__art {
+  position: relative;
   display: block;
   width: 100%;
   border-radius: 5px;
@@ -549,12 +594,21 @@ onMounted(loadData)
 }
 
 /* 保留 skincard*.webp 完整雕花四角与自带阴影，不做放大裁切 */
-.skin-card__art img {
+.skin-card__img {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 172 / 256;
   object-fit: contain;
+  transition: filter 0.22s ease;
+}
+
+.skin-card.is-holo-active .skin-card__img {
+  filter: var(--holo-art-filter, contrast(1.05) saturate(1.08) brightness(1.03));
+}
+
+.skin-card__holo {
+  border-radius: 5px;
 }
 
 .skin-card__meta {
@@ -588,7 +642,7 @@ onMounted(loadData)
 }
 
 @media (max-width: 767px) {
-  .skin-card {
+  .skin-card__stage {
     padding: 3px 3px 5px;
     border-radius: 6px;
   }

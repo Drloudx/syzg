@@ -162,47 +162,68 @@
     </div>
 
     <!-- 列表区（5列大幅面卡片展示，懒加载每批 60 项） -->
-    <UiCardGrid v-else id="petsGridScroll" class="pets-card-grid">
-      <UiItemCard
+    <UiCardGrid
+      v-else
+      id="petsGridScroll"
+      class="pets-card-grid holo-grid"
+      :class="{ 'has-hovered-card': !!hoveredPetId }"
+    >
+      <div
         v-for="pet in displayedPets"
         :key="pet.id"
-        :name="pet.name"
-        :quality="pet.starDisplay"
-        @click="handlePetClick(pet)"
+        class="pet-holo-card holo-card"
+        :class="pet.starDisplay >= 5 || pet.variantChance > 0 ? 'is-holo-high' : pet.starDisplay === 4 ? 'is-holo-mid' : 'is-holo-low'"
+        @pointerenter="handlePetCardEnter($event, pet)"
+        @pointermove="handlePetCardMove($event, pet)"
+        @pointerleave="handlePetCardLeave($event, pet)"
       >
-        <template #icon>
-          <div class="pet-card-art">
-            <img
-              :src="getImageUrl(`/images/PetPanel/petcard_botm_${pet.starDisplay}.webp`)"
-              class="pet-card-background"
-              alt=""
-            />
-            <img
-              :src="getImageUrl(`/images/PicHandBookPanel_Atlas/${pet.monImg}.webp`)"
-              :alt="pet.name"
-              class="pet-card-avatar"
-              loading="lazy"
-              @error="handleImgError"
-            />
-            <img
-              :src="getImageUrl(`/images/PetPanel/petcard_${pet.starDisplay}.webp`)"
-              class="pet-card-frame"
-              alt=""
-            />
-            <!--
-              可变异标记：与游戏内一致（`PicCenterPetTemp.Init` 里 sprite `pet_info_mutate`）。
-              仅按 `variantChance != 0` 显隐；真实孵化概率服务端判定、数值未证实，故不展示百分比。
-            -->
-            <img
-              v-if="pet.variantChance > 0"
-              :src="getImageUrl('/ui/pet_info_mutate.png')"
-              class="pet-card-mutate"
-              alt="可变异"
-              title="可变异：孵化后判定"
-            />
-          </div>
-        </template>
-      </UiItemCard>
+        <div class="holo-card__stage">
+          <UiItemCard
+            :name="pet.name"
+            :quality="pet.starDisplay"
+            @click="handlePetClick(pet)"
+          >
+            <template #icon>
+              <div class="pet-card-art">
+                <img
+                  :src="getImageUrl(`/images/PetPanel/petcard_botm_${pet.starDisplay}.webp`)"
+                  class="pet-card-background"
+                  alt=""
+                />
+                <div class="pet-card-window">
+                  <img
+                    :src="getImageUrl(`/images/PicHandBookPanel_Atlas/${pet.monImg}.webp`)"
+                    :alt="pet.name"
+                    class="pet-card-avatar holo-card__art"
+                    loading="lazy"
+                    @error="handleImgError"
+                  />
+                  <span class="pet-card-holo holo-layer" aria-hidden="true">
+                    <span class="holo-layer__foil"></span>
+                    <span class="holo-layer__glare"></span>
+                  </span>
+                </div>
+                <img
+                  :src="getImageUrl(`/images/PetPanel/petcard_${pet.starDisplay}.webp`)"
+                  class="pet-card-frame"
+                  alt=""
+                />
+                <!--
+                  可变异标记：与游戏内一致（`PicCenterPetTemp.Init` 里 sprite `pet_info_mutate`）。
+                  仅按 `variantChance != 0` 显隐；真实孵化概率服务端判定、数值未证实，故不展示百分比。
+                -->
+                <img
+                  v-if="pet.variantChance > 0"
+                  :src="getImageUrl('/ui/pet_info_mutate.png')"
+                  class="pet-card-mutate"
+                  alt="可变异"
+                  title="可变异：孵化后判定"
+                />
+              </div>
+            </template>
+          </UiItemCard>
+        </div>
+      </div>
       <UiEmptyState v-if="filteredPets.length === 0" text="未找到匹配的魔物数据" />
     </UiCardGrid>
 
@@ -835,11 +856,31 @@ import { isBlacklisted } from '../config/blacklist.js'
 import { ELEMENT_SLUGS, ELEMENT_NAMES, formatHighlightedText, BASE_REWARD_PATHS } from '../utils/gameMappings'
 import { resolvePetTraitNotes } from '../utils/petTraitMechanics'
 import { useLazyList } from '../composables/useLazyList'
+import { useHoloCard } from '../composables/useHoloCard.js'
 import CommentsPanel from '../components/CommentsPanel.vue'
 import { buildPageKey, COMMENT_PAGE_PREFIX } from '../utils/commentApi.js'
 
 const route = useRoute()
 const router = useRouter()
+const { onHoloEnter, onHoloMove, onHoloLeave } = useHoloCard({ maxTilt: 9.5 })
+const hoveredPetId = ref(null)
+
+const getPetTilt = (pet) => (pet?.starDisplay >= 5 || pet?.variantChance > 0 ? 9.5 : pet?.starDisplay === 4 ? 8 : 6.5)
+const handlePetCardEnter = (event, pet) => {
+  if (event?.pointerType === 'touch') return
+  hoveredPetId.value = pet?.id ?? null
+  onHoloEnter(event, getPetTilt(pet))
+}
+const handlePetCardMove = (event, pet) => {
+  if (event?.pointerType === 'touch') return
+  onHoloMove(event, getPetTilt(pet))
+}
+const handlePetCardLeave = (event, pet) => {
+  if (hoveredPetId.value === pet?.id) {
+    hoveredPetId.value = null
+  }
+  onHoloLeave(event)
+}
 
 const allPets = shallowRef([])
 const petLevelData = ref(null)
@@ -1024,6 +1065,7 @@ const { displayedItems: displayedPets } = useLazyList(filteredPets, 60, '#petsGr
 
 // Navigation & Detail toggle
 const handlePetClick = (pet) => {
+  hoveredPetId.value = null
   router.push({ query: { ...route.query, id: pet.id } })
 }
 
@@ -1598,9 +1640,22 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
   padding: 0;
 }
 
+.pet-holo-card {
+  width: 100%;
+  max-width: 140px;
+  margin: 0 auto;
+}
+
 .pets-card-grid :deep(.ui-item-card) {
   max-width: 140px;
   width: 100%;
+}
+
+/* 魔物卡的悬停抬升与轮廓投影统一交给外层 .holo-card__stage，避免与 UiItemCard 默认悬停叠加双重位移 */
+.pets-card-grid :deep(.ui-item-card:hover),
+.pets-card-grid :deep(.ui-item-card:active) {
+  transform: none;
+  filter: none;
 }
 
 .pets-card-grid :deep(.ui-item-card__slot) {
@@ -1636,6 +1691,15 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
   object-fit: cover;
 }
 
+.pet-card-window {
+  position: absolute;
+  inset: 6%;
+  z-index: 1;
+  border-radius: 6px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .pet-card-frame {
   position: absolute;
   top: 0;
@@ -1648,12 +1712,18 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
 
 .pet-card-avatar {
   position: absolute;
-  top: 10%;
-  left: 15%;
-  width: 70%;
-  height: 70%;
+  top: 5%;
+  left: 10%;
+  width: 80%;
+  height: 80%;
   object-fit: contain;
   z-index: 1;
+  pointer-events: none;
+}
+
+.pet-card-holo {
+  z-index: 2;
+  border-radius: 6px;
 }
 
 /* 可变异标记：贴在卡片左下角（与游戏内图鉴位置一致），压在边框之上 */
