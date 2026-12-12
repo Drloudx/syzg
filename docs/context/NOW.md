@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-10 ｜ **最近代码提交**：`d64d6ae4` ｜ **分支**：`main`
+**核对时间**：2026-12-13 ｜ **最近代码提交**：`779c75c4` ｜ **分支**：`main`
 
 ---
 
@@ -20,10 +20,18 @@
 | 部署 | Cloudflare Pages 项目 `syzg`，推送即上线 |
 | 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `myrzg-comments` |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
-| 单测 | `npm run test:unit` 586 项全绿；`vite build` / `build:taptap` 通过 |
-| 最近重点修复 | 怪物 `model-previews` 去重剪裁与 Spine WebGL 兜底精修（`461` 张/`26.85 MB` → `87` 张/`4.01 MB`）、桌面端吸顶 `MutationObserver` 降噪、弹窗与页签加载态双轴居中、构建与离线包剔除 `8.28 MiB` 全字集源字体 |
+| 单测 | `npm run test:unit` 586 项全绿；`dark-mode-layout.spec.js` 28/28 全绿；`npx vite build` 通过 |
+| 最近重点修复 | 桌面/双端典籍羊皮纸 UI 视觉升级（P0 全局材质与顶栏搜索、左栏书脊耳标与全部浮层、右栏流式讨论/伴读区与回到顶部统一去双层叠放、角色/皮肤/魔物 3D 炫彩光栅卡与魔物原框纯 CSS 去底影、高稀有槽位扫光与筛选/分段控件统一、角色立绘展板精修与字体子集 4539 字同步） |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-12-10-核对)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
+
+### 本次推送（2026-12-13）
+
+- **全站典籍羊皮纸 UI 升级、3D 炫彩光栅卡体系与角色/魔物展示精修（详情见 [2026-12-13 开发汇总](../history/dev-logs/2026-12/2026-12-13.md)）**：
+  - **全局材质与双侧栏**（`58476370` / `9e4cf77d` / `2b8c3ea8`）：统一 `--surface-panel-bg` / `--surface-side-bg` 典籍羊皮纸材质与 `6px` 克制圆角、`1400px` 三列比例与顶栏右侧快捷搜索；左栏升级为书脊章节耳标（`图鉴 / 探索 / 工具 / 其他 / 全部`）+ 全部总览面板并修复 `/partner-mails` 左耳标裁切；右栏升级为手账流式讨论、嵌条交流群与居中吉祥物伴读栏（高对比深胡桃木弹窗按钮）；[UiBackToTop.vue](../../src/components/ui/UiBackToTop.vue) 收敛为桌面/手机双模式并修复未挂载弹窗容器导致的双按钮叠放。
+  - **3D 炫彩光栅卡与魔物卡框去底影**（`3a8aa377` / `03fa293d`）：新增 [useHoloCard.js](../../src/composables/useHoloCard.js) 与 [holo-card.css](../../src/assets/holo-card.css) 统一接入 [HeroesView.vue](../../src/views/HeroesView.vue)、[SkinsView.vue](../../src/views/SkinsView.vue) 与 [PetsView.vue](../../src/views/PetsView.vue)（顶部 `:root` 支持单文件一键切换方案 A/B，当前生效方案 A，待设计确认）；魔物 3/4/5★ 卡框通过纯 CSS SVG `mask-image` 抠除原图底部黑影条与 4★ 杂线（零改原图）并将立绘居中至 `top: 15%`。
+  - **高稀有槽位光泽、筛选控件与角色立绘展板**（`03fa293d` / `779c75c4`）：[UiItemCard.vue](../../src/components/ui/UiItemCard.vue) 补齐 `q4~q6` 悬停克制扫光与图标微放大（保持深色盒模型零位移）；[theme.css](../../src/assets/theme.css)、[UiFilterPill.vue](../../src/components/ui/UiFilterPill.vue)、[UiFilterRow.vue](../../src/components/ui/UiFilterRow.vue)、[UiSearchInput.vue](../../src/components/ui/UiSearchInput.vue)、[UiSegmentedToggle.vue](../../src/components/ui/UiSegmentedToggle.vue) 及装备/魔物/遗器页统一胡桃木分段切换；[HeroesView.vue](../../src/views/HeroesView.vue) 立绘/模型展板升级为实底 `立绘 | 模型` 分段开关（主角 `hero_001` 手机端性别切换移至右下角并同步 [protagonist-portraits.spec.js](../../tests/ui/protagonist-portraits.spec.js)）、去除 Q 版模型糊影并加入细内框线与属性水彩底韵；清理 [App.vue](../../src/App.vue) 过期注释（`+11/-97` 行）并同步 `4539` 字字体子集。
+  - **验证与后续交接**：`npm run test:unit` **586/586**、`dark-mode-layout.spec.js` **28/28**、`npx vite build` 均通过；后续需按设计定稿确认光栅卡 A/B 预设，并同步更新 [sidebar-mascot.spec.js](../../tests/ui/sidebar-mascot.spec.js)（新版弹窗内暂停按钮与 `aria-label`）及 [protagonist-portraits.spec.js](../../tests/ui/protagonist-portraits.spec.js) 的异步公告弹窗关闭等待。
 
 ### 本次推送（2026-12-10）
 
