@@ -25,7 +25,7 @@ function dayBucket(unixSec) {
 }
 
 /** 复刻实现里的 SQL 判据：**小时桶与日桶分开判**（长度不同，不能一起比） */
-const HOUR_PREFIXES = ['h:', 'authh:', 'loginfail:']
+const HOUR_PREFIXES = ['h:', 'authh:', 'loginfail:', 'adminr:', 'adminw:', 'reporth:']
 const DAY_PREFIXES = ['d:', 'authd:']
 function isExpired(bucket, ts) {
   if (HOUR_PREFIXES.some((p) => bucket.startsWith(p))) {
@@ -105,7 +105,10 @@ test('小时桶各类前缀都被覆盖到', () => {
     [`h:ip:${prev}`, true, '评论限流小时桶'],
     [`authh:ip:${prev}`, true, '发码 IP 小时桶'],
     [`loginfail:mail:${prev}`, true, '登录失败邮箱桶'],
-    [`loginfail:ip:ip:${prev}`, true, '登录失败 IP 桶']
+    [`loginfail:ip:ip:${prev}`, true, '登录失败 IP 桶'],
+    [`adminr:1:${prev}`, true, '后台读限流小时桶'],
+    [`adminw:1:${prev}`, true, '后台写限流小时桶'],
+    [`reporth:1:${prev}`, true, '举报限流小时桶']
   ]
   for (const [bucket, want, label] of cases) {
     assert.equal(isExpired(bucket, NOW), want, `${label} (${bucket})`)

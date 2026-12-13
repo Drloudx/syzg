@@ -408,6 +408,25 @@ CREATE TABLE IF NOT EXISTS home_blocks (
   is_active INTEGER NOT NULL DEFAULT 1
 );
 
+-- 评论举报（2026-12-13）
+CREATE TABLE IF NOT EXISTS comment_reports (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  comment_id  INTEGER NOT NULL,
+  reporter_id INTEGER NOT NULL,
+  reason      TEXT    NOT NULL,
+  detail      TEXT    DEFAULT NULL,
+  status      INTEGER NOT NULL DEFAULT 0, -- 0 待处理 / 1 已处理 / 2 已忽略
+  created_at  INTEGER NOT NULL,
+  handled_at  INTEGER DEFAULT NULL,
+  handled_by  INTEGER DEFAULT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_comment_reports_unique
+  ON comment_reports(comment_id, reporter_id);
+CREATE INDEX IF NOT EXISTS idx_comment_reports_status_id
+  ON comment_reports(status, id DESC);
+CREATE INDEX IF NOT EXISTS idx_comment_reports_comment
+  ON comment_reports(comment_id);
+
 -- ============================================================
 -- ⚠️ 以下**不是建表**，是**一次性的测试数据清理**，默认注释掉。
 -- 要执行时**单独**跑，别跟着上面的建表语句一起跑：

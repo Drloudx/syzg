@@ -50,7 +50,7 @@ async function computeAdminStats(env) {
   const yesterdayStart = dayStart - 86400
   const weekStart = dayStart - 6 * 86400
 
-  const [cmtTotals, cmtByStatus, cmtDaily, usrByStatus, usrToday, usrDaily, sessionCount, usrActiveToday, usrActiveYesterday] =
+  const [cmtTotals, cmtByStatus, cmtDaily, usrByStatus, usrToday, usrDaily, sessionCount, usrActiveToday, usrActiveYesterday, pendingReportRow] =
     await Promise.all([
       env.DB.prepare(
         `SELECT COUNT(*) AS total,
@@ -70,16 +70,6 @@ async function computeAdminStats(env) {
          FROM users WHERE created_at >= ?1 GROUP BY d`
       ).bind(weekStart).all(),
       env.DB.prepare(`SELECT COUNT(*) AS n FROM sessions WHERE expires_at > ?1`).bind(ts * 1000).first(),
-      /*
-       * 今日 DAU。
-       *
-       * 🔴 必须写成**双边区间** `>= dayStart AND < 次日`，不能只写 `>= dayStart`。
-       * 原因：SQLite 只有在 OR 两侧**都带上界**时才能用 `MULTI-INDEX OR` 各自定位；
-       * 单边 `>=` 会让它退回 `SCAN sessions`（扫全部会话）。
-       * 实测（本地 ~3.1k sessions）：单边 → `SCAN sessions USING INDEX idx_sessions_user`；
-       * 双边 → `MULTI-INDEX OR` + 两个 `SEARCH ... idx_sessions_last_seen / idx_sessions_created`。
-       * 语义完全等价（未来时间的 last_seen_at / created_at 不存在），但读行数差一个量级。
-       */
       env.DB.prepare(
         `SELECT COUNT(DISTINCT user_id) AS n FROM sessions
          WHERE (last_seen_at >= ?1 AND last_seen_at < ?2) OR (created_at >= ?1 AND created_at < ?2)`
@@ -87,7 +77,8 @@ async function computeAdminStats(env) {
       env.DB.prepare(
         `SELECT COUNT(DISTINCT user_id) AS n FROM sessions
          WHERE (last_seen_at >= ?1 AND last_seen_at < ?2) OR (created_at >= ?1 AND created_at < ?2)`
-      ).bind(yesterdayStart, dayStart).first()
+      ).bind(yesterdayStart, dayStart).first(),
+      env.DB.prepare(`SELECT COUNT(*) AS n FROM comment_reports WHERE status = 0`).first().catch(() => ({ n: 0 }))
     ])
 
   const cmt = countsByStatus(cmtByStatus.results, [0, 1, 2])
@@ -114,6 +105,7 @@ async function computeAdminStats(env) {
       pending: cmt[0],
       visible: cmt[1],
       hidden: cmt[2],
+      pendingReports: pendingReportRow?.n ?? 0,
       last7d: cmt7d
     },
     users: {

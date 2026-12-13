@@ -7,9 +7,9 @@ import { invalidateAdminStatsCache } from '../../src/config/adminStatsCache.js'
 import { COMMENT_PAGE_SIZE } from '../../src/config/discussions.js'
 import { sha256Hex } from '../../src/utils/authCrypto.js'
 import {
-  BATCH_MAX, ERR, JSON_HEADERS, MAX_BODY, MAX_LIMIT, PAGE_KEY_RE,
-  RECENT_CACHE_SECONDS, RECENT_LIMIT, SITE_PAGE_KEY,
-  bad, checkRateLimit, clientIp, getRecentCache, invalidateRecentCache,
+  AERR, BATCH_MAX, ERR, JSON_HEADERS, MAX_BODY, MAX_LIMIT, PAGE_KEY_RE,
+  RECENT_CACHE_SECONDS, RECENT_LIMIT, REPORT_DETAIL_MAX, REPORT_REASONS, SITE_PAGE_KEY,
+  bad, checkRateLimit, checkReportRateLimit, clientIp, getRecentCache, invalidateRecentCache,
   json, normalizeReviewNote, sanitize, setRecentCache, verifyTurnstile, writeAudit
 } from './shared.js'
 import { loadSession } from './session.js'
@@ -1075,4 +1075,228 @@ export async function loadReviewOverlay(env) {
     keywords: kw.results || [],
     disabled: (flags.results || []).map((r) => r.category)
   }
+}
+
+/**
+ * `POST /api/comments/report` —— 举报他人评论（必须登录）。
+ *
+ * 规则：
+ * - 只能举报公开（`status = 1`）且非本人发表的评论；
+ * - 原因必须在预设白名单内（`REPORT_REASONS`），补充说明选填（最多 100 字）；
+ * - 同一账号每小时最多举报 10 次（`checkReportRateLimit`）；
+ * - 同一账号对同一评论重复举报走幂等提示（`alreadyReported: true`），不报错炸裂。
+ */
+export async function reportComment(env, request, ts) {
+  const session = await loadSession(env, request, ts)
+  if (!session) return bad(AERR.sessionExpired, 401)
+
+  let payload
+  try {
+    payload = await request.json()
+  } catch {
+    return bad(ERR.badRequest)
+  }
+
+  const commentId = Number.parseInt(payload?.commentId ?? payload?.id, 10)
+  if (!Number.isFinite(commentId) || commentId <= 0) return bad(ERR.badRequest)
+
+  const reason = String(payload?.reason || '').trim()
+  if (!REPORT_REASONS.includes(reason)) return bad(ERR.reportReasonInvalid)
+
+  const rawDetail = payload?.detail === undefined || payload?.detail === null ? '' : String(payload.detail).trim()
+  if (rawDetail.length > REPORT_DETAIL_MAX) return bad(ERR.reportDetailTooLong)
+  const detail = rawDetail ? sanitize(rawDetail, REPORT_DETAIL_MAX) : null
+
+  const limited = await checkReportRateLimit(env, session.row.id, ts)
+  if (limited) return bad(limited.message, limited.status)
+
+  const target = await env.DB.prepare(
+    `SELECT id, user_id, status FROM comments WHERE id = ?1`
+  )
+    .bind(commentId)
+    .first()
+  if (!target || target.status !== 1) return bad(ERR.notFound, 404)
+  if (target.user_id && Number(target.user_id) === Number(session.row.id)) {
+    return bad(ERR.reportSelf, 400)
+  }
+
+  try {
+    await env.DB.prepare(
+      `INSERT INTO comment_reports (comment_id, reporter_id, reason, detail, status, created_at)
+       VALUES (?1, ?2, ?3, ?4, 0, ?5)`
+    )
+      .bind(commentId, session.row.id, reason, detail, ts)
+      .run()
+  } catch (err) {
+    const msg = String(err?.message || '')
+    if (/UNIQUE constraint failed/i.test(msg)) {
+      return json({ ok: true, alreadyReported: true, notice: '你已举报过这条评论' })
+    }
+    throw err
+  }
+
+  invalidateAdminStatsCache()
+  return json({ ok: true, alreadyReported: false, notice: '已收到举报，管理员将尽快处理' }, 201)
+}
+
+/**
+ * `GET /api/admin/reports` —— 后台评论举报列表（按 status 筛选，支持页码分页）。
+ */
+export async function adminReportList(env, url) {
+  const rawLimit = Number.parseInt(url.searchParams.get('limit') || '50', 10)
+  const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 50, 1), MAX_LIMIT)
+  const rawPage = Number.parseInt(url.searchParams.get('page') || '1', 10)
+  const pageNum = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1
+
+  const statusParam = url.searchParams.get('status')
+  const hasStatus = statusParam === '0' || statusParam === '1' || statusParam === '2'
+  const status = hasStatus ? Number.parseInt(statusParam, 10) : null
+
+  const where = []
+  const binds = []
+  if (hasStatus) {
+    binds.push(status)
+    where.push(`r.status = ?${binds.length}`)
+  }
+  const whereClause = where.length ? `WHERE ${where.join(' AND ')}` : ''
+
+  const countStmt = binds.length
+    ? env.DB.prepare(`SELECT COUNT(*) AS total FROM comment_reports r ${whereClause}`).bind(...binds)
+    : env.DB.prepare(`SELECT COUNT(*) AS total FROM comment_reports r ${whereClause}`)
+  const countRes = await countStmt.first()
+  const total = countRes?.total ?? 0
+  const totalPages = Math.max(1, Math.ceil(total / limit))
+  const offset = (pageNum - 1) * limit
+
+  const queryBinds = [...binds, limit, offset]
+  const { results } = await env.DB.prepare(
+    `SELECT r.id, r.comment_id, r.reporter_id, r.reason, r.detail, r.status, r.created_at, r.handled_at,
+            u.nick AS reporter_nick,
+            c.nick AS comment_nick, c.body AS comment_body, c.page_key, c.page_label, c.status AS comment_status
+     FROM comment_reports r
+     LEFT JOIN users u ON u.id = r.reporter_id
+     LEFT JOIN comments c ON c.id = r.comment_id
+     ${whereClause}
+     ORDER BY r.id DESC LIMIT ?${queryBinds.length - 1} OFFSET ?${queryBinds.length}`
+  )
+    .bind(...queryBinds)
+    .all()
+
+  return json({
+    ok: true,
+    reports: (results || []).map((r) => ({
+      id: r.id,
+      commentId: r.comment_id,
+      reporterId: r.reporter_id,
+      reporterNick: r.reporter_nick || `#${r.reporter_id}`,
+      reason: r.reason,
+      detail: r.detail || null,
+      status: r.status,
+      createdAt: r.created_at,
+      handledAt: r.handled_at || null,
+      comment: r.comment_body !== null && r.comment_body !== undefined
+        ? {
+            id: r.comment_id,
+            nick: r.comment_nick || '',
+            body: r.comment_body,
+            pageKey: r.page_key || '',
+            pageLabel: r.page_label || null,
+            status: r.comment_status
+          }
+        : null
+    })),
+    total,
+    totalPages,
+    page: pageNum,
+    limit,
+    hasMore: pageNum < totalPages
+  })
+}
+
+/**
+ * `PATCH /api/admin/reports` —— 后台处置举报。
+ *
+ * action:
+ * - `'hide'`：隐藏被举报评论（status=2）并将该评论的全部待处理举报标为已处理（status=1）；
+ * - `'pending'`：将评论转待审（status=0）并将该评论的全部待处理举报标为已处理（status=1）；
+ * - `'dismiss'`：仅将本条举报标为已忽略（status=2），不改评论状态。
+ */
+export async function adminReportResolve(env, request, actor, ts) {
+  let payload
+  try {
+    payload = await request.json()
+  } catch {
+    return bad(ERR.badRequest)
+  }
+
+  const id = Number.parseInt(payload?.id, 10)
+  const action = String(payload?.action || '').trim()
+  if (!Number.isFinite(id) || id <= 0 || !['hide', 'pending', 'dismiss'].includes(action)) {
+    return bad(ERR.badRequest)
+  }
+
+  const report = await env.DB.prepare(
+    `SELECT r.id, r.comment_id, r.reason, c.nick AS comment_nick, c.body AS comment_body, c.status AS comment_status
+     FROM comment_reports r
+     LEFT JOIN comments c ON c.id = r.comment_id
+     WHERE r.id = ?1`
+  )
+    .bind(id)
+    .first()
+  if (!report) return bad(ERR.notFound, 404)
+
+  const statements = []
+  const snippet = report.comment_body ? `${report.comment_nick || ''}：${String(report.comment_body).slice(0, 40)}` : `评论 #${report.comment_id}（已删除）`
+
+  if (action === 'dismiss') {
+    statements.push(
+      env.DB.prepare(
+        `UPDATE comment_reports SET status = 2, handled_at = ?1, handled_by = ?2 WHERE id = ?3`
+      ).bind(ts, actor.id, id)
+    )
+  } else {
+    const nextCommentStatus = action === 'hide' ? 2 : 0
+    const nextNote = action === 'pending' ? `用户举报（${report.reason}）` : null
+    if (report.comment_body !== null && report.comment_body !== undefined) {
+      const modTs = Date.now()
+      statements.push(
+        env.DB.prepare(
+          `UPDATE comments
+           SET status = ?1,
+               review_note = ?2,
+               moderated_at = CASE WHEN status <> ?1 THEN ?3 ELSE moderated_at END
+           WHERE id = ?4`
+        ).bind(nextCommentStatus, nextNote, modTs, report.comment_id)
+      )
+    }
+    statements.push(
+      env.DB.prepare(
+        `UPDATE comment_reports
+         SET status = 1, handled_at = ?1, handled_by = ?2
+         WHERE comment_id = ?3 AND (status = 0 OR id = ?4)`
+      ).bind(ts, actor.id, report.comment_id, id)
+    )
+  }
+
+  statements.push(
+    env.DB.prepare(
+      `INSERT INTO admin_audit (actor_id, actor_nick, actor_role, action, target_type, target_id, detail, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+    ).bind(
+      actor.id,
+      String(actor.nick || ''),
+      Number(actor.role) || 0,
+      `report_${action}`,
+      'comment',
+      report.comment_id,
+      `${snippet}（举报原因：${report.reason}）`,
+      ts
+    )
+  )
+
+  await env.DB.batch(statements)
+  invalidateAdminStatsCache()
+  if (action !== 'dismiss') invalidateRecentCache()
+
+  return json({ ok: true })
 }

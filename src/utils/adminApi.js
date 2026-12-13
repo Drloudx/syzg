@@ -173,6 +173,24 @@ export function deleteCommentPermanently(target) {
   return request('/api/admin/comments', { method: 'DELETE', body })
 }
 
+// ── 评论举报 ──────────────────────────────────────────────────────
+
+/**
+ * 拉取用户举报列表（按状态筛选：0 待处理 / 1 已处理 / 2 已忽略）。
+ */
+export function fetchAdminReports({ status, page = 1, limit = 50 } = {}) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) })
+  if (status !== undefined && status !== null && status !== '') params.set('status', String(status))
+  return request(`/api/admin/reports?${params.toString()}`)
+}
+
+/**
+ * 处置举报：`action` 为 `'hide'`（隐藏评论）| `'pending'`（转待审）| `'dismiss'`（忽略举报）。
+ */
+export function resolveAdminReport(id, action) {
+  return request('/api/admin/reports', { method: 'PATCH', body: { id, action } })
+}
+
 // ── 用户 ─────────────────────────────────────────────────────────
 
 /**

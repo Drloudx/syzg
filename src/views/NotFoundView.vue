@@ -125,7 +125,7 @@ const navigateTo = (path) => {
 <style scoped>
 .not-found-page {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   min-height: 100%;
   padding: 36px 16px;
@@ -135,6 +135,7 @@ const navigateTo = (path) => {
 .not-found-card {
   width: 100%;
   max-width: 640px;
+  margin: auto 0;
   padding: 42px 36px 36px;
   border-radius: 10px;
   text-align: center;

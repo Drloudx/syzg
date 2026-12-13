@@ -29,6 +29,18 @@ export const MAX_LIMIT = 50
  */
 export const RATE_DEFAULTS = { perHour: 5, perDay: 20 }
 
+/** 后台管理接口每小时限流默认值（读 / 写分开，可用环境变量覆盖便于测试） */
+export const ADMIN_RATE_DEFAULTS = { readPerHour: 600, writePerHour: 120 }
+
+/** 举报每小时每账号上限（可用 REPORT_LIMIT_PER_HOUR 覆盖） */
+export const REPORT_LIMIT_PER_HOUR = 10
+
+/** 评论举报预设原因（前后端同源校验） */
+export const REPORT_REASONS = ['广告引流', '人身攻击', '剧透/误导', '违规内容', '其他']
+
+/** 举报补充说明上限（🔴 必须声明在 ERR 之前，避免 TDZ） */
+export const REPORT_DETAIL_MAX = 100
+
 export function positiveInt(value, fallback) {
   const n = Number.parseInt(value ?? '', 10)
   return Number.isFinite(n) && n > 0 ? n : fallback
@@ -127,6 +139,9 @@ export const ERR = {
   batchTooMany: `一次最多处理 ${BATCH_MAX} 条，请分批操作`,
   keywordTooLong: `关键词不能超过 ${KEYWORD_MAX} 个字`,
   keywordTooMany: `自定义关键词最多 ${KEYWORD_COUNT_MAX} 条`,
+  reportSelf: '不能举报自己发表的评论',
+  reportReasonInvalid: '请选择有效的举报原因',
+  reportDetailTooLong: `补充说明不能超过 ${REPORT_DETAIL_MAX} 个字`,
   fallback: '操作失败，请稍后再试'
 }
 
@@ -224,7 +239,14 @@ export async function pruneExpiredRateLimits(env, ts) {
     /* 小时桶：末尾 10 位是 YYYYMMDDHH，同长度比较，字典序 == 数值序 */
     await env.DB.prepare(
       `DELETE FROM rate_limits
-        WHERE (bucket LIKE 'h:%' OR bucket LIKE 'authh:%' OR bucket LIKE 'loginfail:%')
+        WHERE (
+          bucket LIKE 'h:%'
+          OR bucket LIKE 'authh:%'
+          OR bucket LIKE 'loginfail:%'
+          OR bucket LIKE 'adminr:%'
+          OR bucket LIKE 'adminw:%'
+          OR bucket LIKE 'reporth:%'
+        )
           AND length(bucket) >= 10
           AND substr(bucket, -10) < ?1`
     )
@@ -275,6 +297,35 @@ export async function checkRateLimit(env, ipHash, ts) {
   const dayCount = await bump(env, `d:${ipHash}:${dayBucket(ts)}`, ts)
   if (dayCount > perDay) return { message: ERR.rateLimitedDay, status: 429 }
 
+  return null
+}
+
+/**
+ * 评论举报限流（按登录账号，每小时上限默认 10 次）。
+ * 返回 null 表示放行，否则返回 `{ message, status: 429 }`。
+ */
+export async function checkReportRateLimit(env, userId, ts) {
+  const perHour = positiveInt(env.REPORT_LIMIT_PER_HOUR, REPORT_LIMIT_PER_HOUR)
+  const count = await bump(env, `reporth:${userId}:${hourBucket(ts)}`, ts)
+  if (count > perHour) return { message: ERR.rateLimited, status: 429 }
+  return null
+}
+
+/**
+ * 后台管理接口限流（按管理员账号 + 读写分离，防会话泄露后无限刷接口）。
+ *
+ * - 读请求（GET / HEAD）：默认 600 次 / 小时（可通过 `ADMIN_RATE_LIMIT_READ_PER_HOUR` 覆盖）
+ * - 写请求（POST / PATCH / PUT / DELETE）：默认 120 次 / 小时（可通过 `ADMIN_RATE_LIMIT_WRITE_PER_HOUR` 覆盖）
+ * 返回 null 表示放行，否则返回 `{ message, status: 429 }`。
+ */
+export async function checkAdminRateLimit(env, actorId, method, ts) {
+  const isRead = method === 'GET' || method === 'HEAD'
+  const limit = isRead
+    ? positiveInt(env.ADMIN_RATE_LIMIT_READ_PER_HOUR, ADMIN_RATE_DEFAULTS.readPerHour)
+    : positiveInt(env.ADMIN_RATE_LIMIT_WRITE_PER_HOUR, ADMIN_RATE_DEFAULTS.writePerHour)
+  const prefix = isRead ? 'adminr' : 'adminw'
+  const count = await bump(env, `${prefix}:${actorId}:${hourBucket(ts)}`, ts)
+  if (count > limit) return { message: ERR.rateLimited, status: 429 }
   return null
 }
 

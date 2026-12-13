@@ -418,14 +418,53 @@ export async function authLogin(env, request, ts) {
    * 因此必须失效概览缓存；漏掉这处会让登录后概览的活跃数滞后到最多一个 TTL。
    */
   invalidateAdminStatsCache()
-  return json({ ok: true, token, user: toPublicUser(row) })
+  const unread = await countUnreadNotifications(env, row)
+  return json({ ok: true, token, user: toPublicUser(row), unread })
+}
+
+/**
+ * 计算用户的全局未读数（回复未读 + 评论处理未读）。
+ * 依赖既有索引 `idx_comments_user`、`idx_comments_parent` 与 `idx_comments_user_moderated`，
+ * 避免全表扫描；随 `GET /api/auth/me` 与登录返回，零额外首屏请求。
+ */
+async function countUnreadNotifications(env, userRow) {
+  if (!userRow?.id) return { replies: 0, moderation: 0 }
+  const readId = userRow.replies_read_id || 0
+  const modReadAt = userRow.moderation_read_at || 0
+  try {
+    const [replyRow, modRow] = await Promise.all([
+      env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM comments c
+         JOIN comments p ON p.id = c.parent_id
+         WHERE p.user_id = ?1
+           AND (c.user_id IS NULL OR c.user_id <> ?1)
+           AND c.status = 1 AND c.id > ?2`
+      )
+        .bind(userRow.id, readId)
+        .first(),
+      env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM comments
+         WHERE user_id = ?1 AND status IN (0, 2) AND moderated_at > ?2`
+      )
+        .bind(userRow.id, modReadAt)
+        .first()
+    ])
+    return {
+      replies: replyRow?.n || 0,
+      moderation: modRow?.n || 0
+    }
+  } catch (err) {
+    console.error('[auth] unread count failed:', err)
+    return { replies: 0, moderation: 0 }
+  }
 }
 
 /** `GET /api/auth/me` */
 export async function authMe(env, request, ts) {
   const session = await loadSession(env, request, ts)
   if (!session) return bad(AERR.sessionExpired, 401)
-  return json({ ok: true, user: toPublicUser(session.row) })
+  const unread = await countUnreadNotifications(env, session.row)
+  return json({ ok: true, user: toPublicUser(session.row), unread })
 }
 
 /** `PATCH /api/auth/me` —— 只允许改昵称与头像。 */

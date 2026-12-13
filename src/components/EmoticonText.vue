@@ -30,6 +30,14 @@
     <span v-else-if="segment.type === 'emoticon'" class="emoticon-missing">{{
       segment.item.name
     }}</span>
+    <a
+      v-else-if="segment.type === 'link'"
+      class="comment-auto-link"
+      :href="segment.href"
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      @click.stop
+    >{{ segment.text }}</a>
     <template v-else>{{ segment.text }}</template>
   </template>
 </template>
@@ -37,14 +45,31 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { splitEmoticonSegments } from '../config/emoticons.js'
+import { splitTextWithLinks } from '../utils/commentLinks.js'
 import { getImageUrl } from '../utils/env.js'
 
 const props = defineProps({
   /** 评论正文（纯文本，可能含 `[e:包:名]` 表情 token） */
-  text: { type: String, default: '' }
+  text: { type: String, default: '' },
+  /** 是否自动将 http/https 链接渲染为外部跳转链接（按钮内引用行需传 false 避免嵌套交互元素） */
+  linkify: { type: Boolean, default: true }
 })
 
-const segments = computed(() => splitEmoticonSegments(props.text))
+const segments = computed(() => {
+  const base = splitEmoticonSegments(props.text)
+  if (!props.linkify) return base
+  const out = []
+  for (const seg of base) {
+    if (seg.type !== 'text') {
+      out.push(seg)
+      continue
+    }
+    for (const part of splitTextWithLinks(seg.text)) {
+      out.push(part)
+    }
+  }
+  return out
+})
 
 /** 加载失败的表情段下标（按段隔离，换正文就清空） */
 const failed = ref(new Set())
@@ -91,5 +116,17 @@ function markFailed(index) {
   color: var(--text-faint);
   font-size: 12px;
   word-break: break-all;
+}
+
+/* 自动识别的 http/https 外链：保持正文阅读节奏，不破坏行高与换行 */
+.comment-auto-link {
+  color: var(--accent-gold-strong, #8c5a2b);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+
+.comment-auto-link:hover {
+  opacity: 0.85;
 }
 </style>

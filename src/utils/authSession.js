@@ -45,6 +45,27 @@ const STORAGE_KEY = 'myrzg:auth'
 /** 当前登录用户（`null` = 未登录）。对外形状见服务端 `toPublicUser()`。 */
 export const currentUser = ref(null)
 
+/** 全局未读提醒数（回复未读 + 评论审核处理未读），随 `/api/auth/me` 与登录同步 */
+export const unreadRepliesCount = ref(0)
+export const unreadModerationCount = ref(0)
+export const totalUnreadCount = computed(
+  () => (unreadRepliesCount.value || 0) + (unreadModerationCount.value || 0)
+)
+
+let lastUnreadSyncAt = 0
+const UNREAD_SYNC_COOLDOWN_MS = 60_000
+
+export function applyUnreadCounts(unread) {
+  if (!unread || typeof unread !== 'object') return
+  if (typeof unread.replies === 'number' && Number.isFinite(unread.replies)) {
+    unreadRepliesCount.value = Math.max(0, Math.floor(unread.replies))
+  }
+  if (typeof unread.moderation === 'number' && Number.isFinite(unread.moderation)) {
+    unreadModerationCount.value = Math.max(0, Math.floor(unread.moderation))
+  }
+  lastUnreadSyncAt = Date.now()
+}
+
 /** 会话令牌。**不要绑到界面上**，只在本模块与 API 调用里流转。 */
 let token = ''
 
@@ -119,6 +140,9 @@ function persist() {
 export function clearSession() {
   token = ''
   currentUser.value = null
+  unreadRepliesCount.value = 0
+  unreadModerationCount.value = 0
+  lastUnreadSyncAt = 0
   safeRemove(STORAGE_KEY)
   sessionState.value = 'ready'
 }
@@ -169,6 +193,7 @@ export async function restoreSession() {
     try {
       const data = await fetchMe(token)
       applySession(token, data.user)
+      applyUnreadCounts(data.unread)
       return data.user
     } catch (err) {
       if (err instanceof AuthApiError && err.isUnauthorized) {
@@ -295,6 +320,7 @@ export async function loginWithPassword({ email, password }) {
   try {
     const data = await login({ email, verifier })
     applySession(data.token, data.user)
+    applyUnreadCounts(data.unread)
     return data.user
   } catch (err) {
     // 失败即清缓存：下次用新鲜盐，不必为可能过期的值付重试成本
@@ -358,7 +384,23 @@ export async function refreshMe() {
     currentUser.value = data.user
     persist()
   }
+  applyUnreadCounts(data?.unread)
   return data?.user
+}
+
+/**
+ * 节流刷新全局未读数（切回标签页等场景调用，60 秒内不重复打接口）。
+ */
+export async function refreshUnreadSummary({ force = false } = {}) {
+  if (!isLoggedIn.value) return
+  const now = Date.now()
+  if (!force && now - lastUnreadSyncAt < UNREAD_SYNC_COOLDOWN_MS) return
+  lastUnreadSyncAt = now
+  try {
+    await refreshMe()
+  } catch {
+    /* 静默失败，不影响前台浏览 */
+  }
 }
 
 /** 退出登录。即使服务端调用失败也**一定清掉本地态**（用户点了退出就该退出）。 */
@@ -397,29 +439,31 @@ export async function deleteMyAccount() {
  * @param {{cursor?: number, limit?: number}} options
  */
 export async function loadMyComments({ cursor, limit = 20 } = {}) {
-  return withSession((t) => fetchMyComments(t, { cursor, limit }))
+  const data = await withSession((t) => fetchMyComments(t, { cursor, limit }))
+  if (!cursor && typeof data?.moderatedUnread === 'number') {
+    unreadModerationCount.value = Math.max(0, data.moderatedUnread)
+  }
+  return data
 }
 
-/**
- * 取回"谁回复了我"。
- *
- * 返回体里带 `unread`：服务端用 `users.replies_read_id` 当基准算出来的条数，
- * 不建已读表（少一张表、少一次写入）。
- *
- * 🔴 基准存的是**评论 id**，不是时间戳。原因：`comments.created_at` 只有秒级精度，
- * "标已读"与"收到回复"同秒时 `S > S` 为假 → 提醒被静默吞掉。见
- * `functions/api/[[path]].js` 的 `authMyReplies`。
- */
 export async function loadMyReplies({ cursor, limit = 20 } = {}) {
-  return withSession((t) => fetchMyReplies(t, { cursor, limit }))
+  const data = await withSession((t) => fetchMyReplies(t, { cursor, limit }))
+  if (!cursor && typeof data?.unread === 'number') {
+    unreadRepliesCount.value = Math.max(0, data.unread)
+  }
+  return data
 }
 
 /** 把"谁回复了我"标为已读（把基准推到当前读到的最大评论 id） */
 export async function markMyRepliesRead() {
-  return withSession((t) => markRepliesRead(t))
+  const data = await withSession((t) => markRepliesRead(t))
+  unreadRepliesCount.value = 0
+  return data
 }
 
 /** 把「评论被处理」标为已读（与 `markMyRepliesRead` 完全对称） */
 export async function markModerationReadSafe() {
-  return withSession((t) => markModerationRead(t))
+  const data = await withSession((t) => markModerationRead(t))
+  unreadModerationCount.value = 0
+  return data
 }

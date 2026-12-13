@@ -9,11 +9,13 @@
  *   - auth.js     账号注册 / 登录 / 验证码 / 个人评论与回复通知
  *   - home.js     首页配置与公告管理
  */
-import { ERR, ROLE_SUPER, bad, json, nowSec, resetRatePruneThrottleForTest } from '../../server/api/shared.js'
+import {
+  AERR, ERR, ROLE_SUPER, bad, checkAdminRateLimit, json, nowSec, resetRatePruneThrottleForTest
+} from '../../server/api/shared.js'
 import { adminSession, loadSession } from '../../server/api/session.js'
 import {
-  adminDelete, adminList, adminPatch, commentContext, createComment,
-  deleteOwnComment, listComments, listRecent
+  adminDelete, adminList, adminPatch, adminReportList, adminReportResolve,
+  commentContext, createComment, deleteOwnComment, listComments, listRecent, reportComment
 } from '../../server/api/comments.js'
 import {
   adminAuditList, adminReviewKeywordsGet, adminReviewKeywordsPut,
@@ -136,6 +138,11 @@ export async function onRequest(context) {
       return await commentContext(env, url, viewer?.row?.id ?? null)
     }
 
+    if (path === '/api/comments/report') {
+      if (request.method !== 'POST') return bad(ERR.fallback, 405)
+      return await reportComment(env, request, nowSec())
+    }
+
     /*
      * `/api/my-comments` 与 `listMyComments()` **已随本机身份一并退役**。
      * 它靠"逐条出示浏览器自删令牌"来证明归属，而那个机制在有了账号之后
@@ -172,6 +179,18 @@ export async function onRequest(context) {
       if (!admin) return bad(ERR.rejected, 401)
       const actor = admin.row
 
+      if (path === '/api/admin/ping') {
+        if (request.method !== 'GET') return bad(ERR.fallback, 405)
+        return json({ ok: true, role: Number(actor.role) || 0 })
+      }
+
+      /*
+       * 后台接口限流（2026-12-13）：防管理员会话泄露后无限次刷后台接口。
+       * 放在 `/api/admin/ping` 之后以保持 ping 零额外 D1 查询的契约。
+       */
+      const adminLimited = await checkAdminRateLimit(env, actor.id, request.method, nowSec())
+      if (adminLimited) return bad(adminLimited.message, adminLimited.status)
+
       if (path === '/api/admin/comments') {
         if (request.method === 'GET') return await adminList(env, url)
         if (request.method === 'PATCH') return await adminPatch(env, request, actor, nowSec())
@@ -179,28 +198,15 @@ export async function onRequest(context) {
         return bad(ERR.fallback, 405)
       }
 
+      if (path === '/api/admin/reports') {
+        if (request.method === 'GET') return await adminReportList(env, url)
+        if (request.method === 'PATCH') return await adminReportResolve(env, request, actor, nowSec())
+        return bad(ERR.fallback, 405)
+      }
+
       if (path === '/api/admin/stats') {
         if (request.method !== 'GET') return bad(ERR.fallback, 405)
         return await adminStats(env)
-      }
-
-      /*
-       * `GET /api/admin/ping` —— **权限探活**。
-       *
-       * 为什么不用 `/api/admin/stats` 判权限：stats 为渲染概览要跑 **9 条聚合查询**
-       * （含多次全表扫，实测约 **2.4 万行 / 次**），而闸门只关心 **401 还是 200**。
-       * 用整屏指标换一个布尔值，在 D1 按 rows read 计费的额度下是纯浪费。
-       *
-       * 这条端点不做任何查询 —— `adminSession()` 已经把该查的会话与角色查完了，
-       * 能走到这里就说明鉴权已通过（上方 `if (!admin) return 401`）。
-       * 于是成本从「9 条查询 + 多次全表扫」降到 **0 条额外查询**。
-       *
-       * ⚠️ 返回体**刻意只给角色，不给任何统计数字**：它是权限验伪，不是数据接口。
-       *    `role` 是调用者自己的角色，本就随登录态可见，不算泄漏。
-       */
-      if (path === '/api/admin/ping') {
-        if (request.method !== 'GET') return bad(ERR.fallback, 405)
-        return json({ ok: true, role: Number(actor.role) || 0 })
       }
 
       /*

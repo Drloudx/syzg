@@ -278,6 +278,24 @@ export function deleteOwnComment(id) {
   return request('/api/comments', { method: 'DELETE', body: { id } })
 }
 
+/** 评论举报预设原因（与服务端 REPORT_REASONS 保持一致） */
+export const REPORT_REASONS = ['广告引流', '人身攻击', '剧透/误导', '违规内容', '其他']
+
+/**
+ * 举报他人评论（必须登录）。
+ * @param {{ commentId: number, reason: string, detail?: string }} payload
+ */
+export function reportComment({ commentId, reason, detail = '' }) {
+  return request('/api/comments/report', {
+    method: 'POST',
+    body: {
+      commentId,
+      reason,
+      detail: detail ? String(detail).trim() : undefined
+    }
+  })
+}
+
 /*
  * 管理端那三个接口（列评论 / 改状态 / 彻底删除）在后台改版时**整块搬到了
  * `utils/adminApi.js`**。搬的理由不是"文件太长"，而是两者的契约不一样：

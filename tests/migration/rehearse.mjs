@@ -94,7 +94,8 @@ const STEPS = [
   ['第 10 步 回复未读改 id 基准', 'scripts/sql/2026-10-09-replies-read-id.sql'],
   ['第 11 步 后台分页索引', 'scripts/sql/2026-10-13-admin-paging-indexes.sql'],
   ['第 12 步 首页内容表', 'scripts/sql/2026-11-01-home-content.sql'],
-  ['第 13 步 公告管理', 'scripts/sql/2026-11-01-notice-admin.sql']
+  ['第 13 步 公告管理', 'scripts/sql/2026-11-01-notice-admin.sql'],
+  ['第 14 步 评论举报', 'scripts/sql/2026-12-13-comment-reports.sql']
 ].map(([label, file]) => [label, readFileSync(file, 'utf8')])
 
 const colsOf = (db, table) => db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name).sort().join(',')
@@ -656,6 +657,16 @@ try {
     check('第 13 步重跑后插槽仍是 8 个（没有重复播种）', slotsAfter === 8, `重跑后 ${slotsAfter}`)
     const noticesStill7 = db.prepare('SELECT COUNT(*) AS n FROM notices').get().n
     check('第 13 步重跑后公告仍是 7 条', noticesStill7 === 7, `重跑后 ${noticesStill7}`)
+
+    // ---- 第 14 步：评论举报 ----
+    const tablesAfter14 = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name)
+    check('🔴 comment_reports 表已建（第 14 步）', tablesAfter14.includes('comment_reports'))
+    const idxAfter14 = db.prepare("SELECT name FROM sqlite_master WHERE type='index'").all().map((r) => r.name)
+    for (const idxName of ['idx_comment_reports_unique', 'idx_comment_reports_status_id', 'idx_comment_reports_comment']) {
+      check('🔴 索引 ' + idxName + ' 已建（第 14 步）', idxAfter14.includes(idxName))
+    }
+    const step14Rerun = exec(STEPS[13][1])
+    check('🔴 第 14 步重复执行幂等无报错', step14Rerun.ok, step14Rerun.error)
   })
 
   console.log(`\n  演练结果：通过 ${pass} / 失败 ${fail}`)

@@ -59,8 +59,16 @@
               <img :src="getImageUrl('/ui/chat-bubble.svg')" alt="讨论区" class="theme-icon-img" />
             </button>
 
-            <button class="icon-btn" @click.stop="openAccountModal()" title="账号">
+            <button
+              class="icon-btn header-account-btn"
+              @click.stop="openAccountModal()"
+              :title="totalUnreadCount > 0 ? `账号（${totalUnreadCount} 条未读提醒）` : '账号'"
+              :aria-label="totalUnreadCount > 0 ? `账号，有 ${totalUnreadCount} 条未读提醒` : '账号'"
+            >
               <img :src="getImageUrl('/ui/account.svg')" alt="账号" class="theme-icon-img" />
+              <span v-if="totalUnreadCount > 0" class="header-unread-badge" data-unread-badge>
+                {{ totalUnreadCount > 99 ? '99+' : totalUnreadCount }}
+              </span>
             </button>
             <!-- 平板 / 原生壳顶部导航入口（仅 769~1024px 或原生壳，手机端在底部栏或下方搜索栏旁） -->
             <button
@@ -433,7 +441,7 @@ import NavigationMenu from './components/NavigationMenu.vue'
 import GlobalSearchBox from './components/GlobalSearchBox.vue'
 import { avatarPath, avatarCatalogState, loadAvatarCatalog } from './utils/avatarCatalog.js'
 import { openAccountModal, registerAccountModal } from './utils/accountModal.js'
-import { currentUser, restoreSession } from './utils/authSession.js'
+import { currentUser, isLoggedIn, refreshUnreadSummary, restoreSession, totalUnreadCount } from './utils/authSession.js'
 import { SITE_PAGE_KEY, fetchRecentComments } from './utils/commentApi.js'
 import { lastPostedComment, commentPostedAt } from './utils/commentEvents.js'
 import UiButton from './components/ui/UiButton.vue'
@@ -775,6 +783,11 @@ watch(commentPostedAt, () => addRecentComment(lastPostedComment.value))
 useVisibilityPolling(() => loadRecentDiscussions({ fresh: true }), {
   intervalMs: RECENT_POLL_MS,
   enabled: canShowRecentPanel
+})
+
+useVisibilityPolling(() => refreshUnreadSummary(), {
+  intervalMs: RECENT_POLL_MS,
+  enabled: isLoggedIn
 })
 
 /**
@@ -1644,6 +1657,29 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 .icon-btn.is-active {
   background: rgba(85, 117, 116, 0.7);
   border-color: var(--accent-bright, #7a9a99);
+}
+
+.header-account-btn {
+  position: relative;
+}
+
+.header-unread-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #c83e37;
+  color: #fff8f2;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  border: 1.5px solid #3c2a1b;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 .theme-icon-img,

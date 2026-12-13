@@ -132,6 +132,15 @@
                        那样「回复」会被推到中间、与「删除」之间空出一大截（实测被指出） -->
                   <div class="comment-actions">
                     <button v-if="replyable" type="button" class="comment-reply" @click="requestReply(row.comment)">回复</button>
+                    <button
+                      v-if="!ownedIds.has(row.comment.id)"
+                      type="button"
+                      class="comment-report"
+                      :disabled="reportedIds.has(row.comment.id)"
+                      @click="requestReport(row.comment)"
+                    >
+                      {{ reportedIds.has(row.comment.id) ? '已举报' : '举报' }}
+                    </button>
                     <template v-if="props.deletable && ownedIds.has(row.comment.id)">
                       <span v-if="deletingConfirmId === row.comment.id" class="comment-del-confirm-group">
                         <span class="comment-del-prompt">确定删除？</span>
@@ -179,7 +188,7 @@
                     >
                       <template v-if="row.comment.replyTo">
                         <span class="comment-quote-nick">回复 @{{ row.comment.replyTo.nick }}</span>
-                        <span class="comment-quote-body"><EmoticonText :text="row.comment.replyTo.body" /></span>
+                        <span class="comment-quote-body"><EmoticonText :text="row.comment.replyTo.body" :linkify="false" /></span>
                       </template>
                       <span v-else class="comment-quote-gone">回复的那条消息已不可见</span>
                     </button>
@@ -195,6 +204,15 @@
                     </time>
                     <div class="comment-actions">
                       <button v-if="replyable" type="button" class="comment-reply" @click="requestReply(row.comment)">回复</button>
+                      <button
+                        v-if="!ownedIds.has(row.comment.id)"
+                        type="button"
+                        class="comment-report"
+                        :disabled="reportedIds.has(row.comment.id)"
+                        @click="requestReport(row.comment)"
+                      >
+                        {{ reportedIds.has(row.comment.id) ? '已举报' : '举报' }}
+                      </button>
                       <template v-if="props.deletable && ownedIds.has(row.comment.id)">
                         <span v-if="deletingConfirmId === row.comment.id" class="comment-del-confirm-group">
                           <span class="comment-del-prompt">确定删除？</span>
@@ -271,6 +289,15 @@
                         <time class="comment-time" :datetime="isoTime(r.createdAt)">{{ formatTime(r.createdAt) }}</time>
                         <div class="comment-actions">
                           <button v-if="replyable" type="button" class="comment-reply" @click="requestReply(r)">回复</button>
+                          <button
+                            v-if="!ownedIds.has(r.id)"
+                            type="button"
+                            class="comment-report"
+                            :disabled="reportedIds.has(r.id)"
+                            @click="requestReport(r)"
+                          >
+                            {{ reportedIds.has(r.id) ? '已举报' : '举报' }}
+                          </button>
                           <template v-if="props.deletable && ownedIds.has(r.id)">
                             <span v-if="deletingConfirmId === r.id" class="comment-del-confirm-group">
                               <span class="comment-del-prompt">确定删除？</span>
@@ -342,6 +369,52 @@
 
       <!-- 删除等操作的失败提示：列表仍然可见，只提示这一次操作失败 -->
       <p v-if="actionError" class="comment-submit-error" role="alert">{{ actionError }}</p>
+      <p v-else-if="actionNotice" class="comment-submit-notice" role="status">{{ actionNotice }}</p>
+
+      <!-- 评论举报弹窗 -->
+      <UiModal
+        :visible="Boolean(reportTarget)"
+        teleport-to="body"
+        title="举报评论"
+        max-width="440px"
+        @update:visible="(v) => { if (!v) closeReportModal() }"
+      >
+        <div v-if="reportTarget" class="comment-report-modal">
+          <div class="comment-report-preview">
+            <strong>{{ reportTarget.nick }}</strong>：{{ String(reportTarget.body || '').slice(0, 80) }}
+          </div>
+          <div class="comment-report-label">请选择举报原因</div>
+          <div class="comment-report-reasons" role="radiogroup" aria-label="举报原因">
+            <button
+              v-for="reason in REPORT_REASONS"
+              :key="reason"
+              type="button"
+              class="comment-report-chip"
+              :class="{ 'is-active': reportReason === reason }"
+              :aria-pressed="reportReason === reason"
+              @click="reportReason = reason"
+            >
+              {{ reason }}
+            </button>
+          </div>
+          <label class="comment-report-label" for="comment-report-detail">补充说明（选填，最多 100 字）</label>
+          <textarea
+            id="comment-report-detail"
+            v-model="reportDetail"
+            class="comment-report-textarea"
+            maxlength="100"
+            rows="3"
+            placeholder="可简述违规情况，便于管理员快速核实…"
+          ></textarea>
+          <p v-if="reportError" class="comment-submit-error" role="alert">{{ reportError }}</p>
+        </div>
+        <template #footer>
+          <UiButton variant="secondary" size="sm" :disabled="reportSubmitting" @click="closeReportModal">取消</UiButton>
+          <UiButton variant="primary" size="sm" :disabled="reportSubmitting || !reportReason" @click="submitReport">
+            {{ reportSubmitting ? '提交中...' : '提交举报' }}
+          </UiButton>
+        </template>
+      </UiModal>
 
       <!-- 发表区：只读形态不显示（右栏预览）。
            抽成 CommentComposer 是为了让讨论区页面能把它放到**滚动容器之外**
@@ -363,15 +436,23 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { UiButton, UiEmptyState, UiSection } from './ui/index.js'
+import { UiButton, UiEmptyState, UiModal, UiSection } from './ui/index.js'
 import CommentComposer from './CommentComposer.vue'
 import EmoticonText from './EmoticonText.vue'
 import { getImageUrl } from '../utils/env.js'
-import { deleteOwnComment, fetchCommentContext, fetchCommentReplies, fetchComments } from '../utils/commentApi.js'
+import {
+  REPORT_REASONS,
+  deleteOwnComment,
+  fetchCommentContext,
+  fetchCommentReplies,
+  fetchComments,
+  reportComment
+} from '../utils/commentApi.js'
 import { consumePendingCommentLocate, hasPendingCommentLocate, setPendingCommentLocate } from '../utils/commentRoute.js'
 import { commentDeletedAt, commentDeletedId, notifyCommentDeleted } from '../utils/commentEvents.js'
 import { avatarCatalogState, avatarPath, loadAvatarCatalog } from '../utils/avatarCatalog.js'
-import { currentUser } from '../utils/authSession.js'
+import { currentUser, isLoggedIn } from '../utils/authSession.js'
+import { openAccountModal } from '../utils/accountModal.js'
 import { mergeIncomingComments } from '../utils/commentMerge.js'
 
 const props = defineProps({
@@ -671,10 +752,76 @@ const errorDisplayText = computed(() => {
 })
 /** 删除等操作的失败提示（与"加载失败"分开：列表仍可见，只提示这次操作失败） */
 const actionError = ref('')
+const actionNotice = ref('')
+let actionNoticeTimer = 0
 const cursor = ref(null)
 const hasMore = ref(false)
 const deletingId = ref(null)
 const deletingConfirmId = ref(null)
+
+/** 评论举报弹窗状态 */
+const reportTarget = ref(null)
+const reportReason = ref(REPORT_REASONS[0])
+const reportDetail = ref('')
+const reportSubmitting = ref(false)
+const reportError = ref('')
+const reportedIds = ref(new Set())
+
+function showActionNotice(text) {
+  clearTimeout(actionNoticeTimer)
+  actionNotice.value = text
+  actionNoticeTimer = setTimeout(() => {
+    actionNotice.value = ''
+    actionNoticeTimer = 0
+  }, 3500)
+}
+
+function openReportModal(comment) {
+  reportTarget.value = comment
+  reportReason.value = REPORT_REASONS[0]
+  reportDetail.value = ''
+  reportError.value = ''
+}
+
+function requestReport(comment) {
+  if (!comment?.id || reportedIds.value.has(comment.id)) return
+  if (!isLoggedIn.value) {
+    openAccountModal({
+      closeOnAuth: true,
+      onAuthSuccess: () => openReportModal(comment)
+    })
+    return
+  }
+  openReportModal(comment)
+}
+
+function closeReportModal() {
+  if (reportSubmitting.value) return
+  reportTarget.value = null
+  reportError.value = ''
+}
+
+async function submitReport() {
+  if (!reportTarget.value?.id || !reportReason.value || reportSubmitting.value) return
+  reportSubmitting.value = true
+  reportError.value = ''
+  try {
+    const res = await reportComment({
+      commentId: reportTarget.value.id,
+      reason: reportReason.value,
+      detail: reportDetail.value
+    })
+    const next = new Set(reportedIds.value)
+    next.add(reportTarget.value.id)
+    reportedIds.value = next
+    reportTarget.value = null
+    showActionNotice(res?.notice || '已收到举报，管理员将尽快处理')
+  } catch (err) {
+    reportError.value = err?.message || '举报提交失败，请稍后重试'
+  } finally {
+    reportSubmitting.value = false
+  }
+}
 
 /** 本机发表过的评论 id，用于显示"删除"按钮 */
 const ownedIds = ref(new Set())
@@ -1588,6 +1735,93 @@ watch(
 .comment-reply:focus-visible {
   color: var(--accent-ink);
   background: var(--hover-bg, rgba(85, 117, 116, 0.14));
+}
+
+.comment-report {
+  padding: 1px 6px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-family: inherit;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.comment-report:hover:not(:disabled),
+.comment-report:focus-visible:not(:disabled) {
+  color: var(--danger, #8b0000);
+  background: rgba(166, 44, 30, 0.1);
+}
+
+.comment-report:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.comment-report-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.comment-report-preview {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--paper-soft);
+  border: 1px solid var(--border-soft);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.comment-report-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.comment-report-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.comment-report-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: var(--paper-soft);
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.comment-report-chip.is-active {
+  border-color: var(--accent-gold, #b88b4a);
+  background: rgba(184, 139, 74, 0.18);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.comment-report-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: var(--paper-soft);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
 }
 
 .comment-item.is-chat .comment-main {

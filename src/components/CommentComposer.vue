@@ -896,9 +896,17 @@ watch(() => props.variant, () => {
   nextTick(() => renderInput(form.body))
 })
 
+function handlePageExit() {
+  flushDraftSave()
+}
+
 // DOM 是视图：挂载后恢复对应页面的本地草稿，并把本机记住的发送方式读回来
 onMounted(() => {
   hydrateDraft(props.pageKey)
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', handlePageExit)
+    window.addEventListener('beforeunload', handlePageExit)
+  }
   try {
     const saved = localStorage.getItem(SEND_MODE_KEY)
     if (saved === 'enter' || saved === 'ctrlEnter') sendMode.value = saved
@@ -914,6 +922,10 @@ watch(isLoggedIn, (logged) => {
 })
 
 onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pagehide', handlePageExit)
+    window.removeEventListener('beforeunload', handlePageExit)
+  }
   clearPostedNotice()
   flushDraftSave()
 })

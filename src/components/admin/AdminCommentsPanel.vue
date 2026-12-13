@@ -25,14 +25,22 @@
           :key="f.value"
           type="button"
           class="admin-chip"
-          :class="{ 'is-on': statusFilter === f.value }"
+          :class="{ 'is-on': !reportsMode && statusFilter === f.value }"
           @click="setFilter(f.value)"
         >
           {{ f.label }}
         </button>
+        <button
+          type="button"
+          class="admin-chip"
+          :class="{ 'is-on': reportsMode }"
+          @click="openReportsMode"
+        >
+          用户举报
+        </button>
       </div>
 
-      <div class="search-input-group">
+      <div v-if="!reportsMode" class="search-input-group">
         <input
           :value="searchInput"
           class="admin-input admin-search"
@@ -53,7 +61,22 @@
       后台是电脑端专用，横排能一眼看全、一次点击到位；下拉要多两次交互。
       移动端才需要下拉（窄屏横排会换行挤成一团），这里不必迁就。
     -->
-    <div class="admin-toolbar admin-toolbar--kinds">
+    <div v-if="reportsMode" class="admin-toolbar admin-toolbar--kinds">
+      <div class="admin-filters">
+        <button
+          v-for="rf in REPORT_STATUS_FILTERS"
+          :key="rf.value"
+          type="button"
+          class="admin-chip admin-chip--sm"
+          :class="{ 'is-on': reportStatusFilter === rf.value }"
+          @click="setReportStatusFilter(rf.value)"
+        >
+          {{ rf.label }}
+        </button>
+      </div>
+    </div>
+
+    <div v-if="!reportsMode" class="admin-toolbar admin-toolbar--kinds">
       <div class="admin-filters">
         <button
           v-for="k in PAGE_KINDS"
@@ -72,7 +95,7 @@
       批量操作栏：**选中有东西时才出现**，不占常驻空间。
       放在工具栏下方而不是表格里，是为了让它不会随横向滚动跑掉。
     -->
-    <div v-if="selectedIds.length" class="admin-batch-bar">
+    <div v-if="!reportsMode && selectedIds.length" class="admin-batch-bar">
       <span class="admin-batch-count">已选 {{ selectedIds.length }} 条</span>
       <button type="button" class="admin-btn admin-btn--sm" @click="batchChangeStatus(1)">批量放行</button>
       <button type="button" class="admin-btn admin-btn--ghost admin-btn--sm" @click="batchChangeStatus(2)">批量隐藏</button>
@@ -94,7 +117,7 @@
       命中原因筛选：**词表误伤时的批量处理入口**。
       某个词收得太宽时，靠翻列表一条条找不现实，这里一次捞出那批。
     -->
-    <div class="admin-toolbar admin-toolbar--kinds">
+    <div v-if="!reportsMode" class="admin-toolbar admin-toolbar--kinds">
       <div class="admin-filters">
         <button
           v-for="f in REASON_FILTERS"
@@ -126,13 +149,90 @@
       只看某人的评论（从用户列表点评论数进来）。
       用**内部 id** 筛，不是昵称 —— 昵称是发表时的快照，改名后就搜不到了。
     -->
-    <div v-if="userFilter" class="admin-user-filter">
+    <div v-if="!reportsMode && userFilter" class="admin-user-filter">
       <span>只看 <strong>{{ userFilter.nick || `#${userFilter.id}` }}</strong> 的评论</span>
       <button type="button" class="admin-btn admin-btn--ghost admin-btn--sm" @click="clearUserFilter">
         取消
       </button>
     </div>
 
+    <template v-if="reportsMode">
+      <p v-if="reportsError" class="admin-error">{{ reportsError }}</p>
+      <p v-if="reportsLoading && !reports.length" class="admin-hint">正在加载举报列表…</p>
+      <p v-else-if="!reports.length && !reportsError" class="admin-hint">这一档没有举报记录。</p>
+      <div v-else class="table-container">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th class="col-hide-mobile" style="width: 72px">举报 ID</th>
+              <th style="width: 110px">原因</th>
+              <th>被举报评论</th>
+              <th class="col-hide-mobile" style="width: 110px">举报人</th>
+              <th style="width: 82px; text-align: center;">状态</th>
+              <th style="width: 210px">处置</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="rep in reports" :key="rep.id">
+              <td class="admin-num col-hide-mobile">{{ rep.id }}</td>
+              <td class="admin-cell-wrap">
+                <strong>{{ rep.reason }}</strong>
+                <div v-if="rep.detail" class="admin-sub-note">{{ rep.detail }}</div>
+              </td>
+              <td class="admin-cell-wrap">
+                <template v-if="rep.comment">
+                  <div class="admin-comment-body">
+                    <strong>{{ rep.comment.nick }}</strong>：
+                    <EmoticonText :text="rep.comment.body" />
+                  </div>
+                  <div class="admin-sub-note">
+                    #{{ rep.commentId }} · {{ rep.comment.pageLabel || rep.comment.pageKey }}
+                  </div>
+                </template>
+                <span v-else class="admin-sub-note">评论 #{{ rep.commentId }} 已被删除</span>
+              </td>
+              <td class="col-hide-mobile">{{ rep.reporterNick }}</td>
+              <td style="text-align: center;">
+                <span class="admin-status" :class="rep.status === 0 ? 'is-pending' : rep.status === 1 ? 'is-ok' : 'is-hidden'">
+                  {{ rep.status === 0 ? '待处理' : rep.status === 1 ? '已处理' : '已忽略' }}
+                </span>
+              </td>
+              <td>
+                <div v-if="rep.status === 0" class="admin-row-actions">
+                  <button
+                    type="button"
+                    class="admin-btn admin-btn--sm"
+                    :disabled="resolvingReportId === rep.id"
+                    @click="handleResolveReport(rep, 'hide')"
+                  >
+                    隐藏评论
+                  </button>
+                  <button
+                    type="button"
+                    class="admin-btn admin-btn--ghost admin-btn--sm"
+                    :disabled="resolvingReportId === rep.id"
+                    @click="handleResolveReport(rep, 'pending')"
+                  >
+                    转待审
+                  </button>
+                  <button
+                    type="button"
+                    class="admin-btn admin-btn--ghost admin-btn--sm"
+                    :disabled="resolvingReportId === rep.id"
+                    @click="handleResolveReport(rep, 'dismiss')"
+                  >
+                    忽略
+                  </button>
+                </div>
+                <span v-else class="admin-sub-note">已完结</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+
+    <template v-else>
     <p v-if="errorMessage" class="admin-error">{{ errorMessage }}</p>
     <p v-if="loading && !comments.length" class="admin-hint">正在加载…</p>
     <p v-else-if="!comments.length && !errorMessage" class="admin-hint">
@@ -309,6 +409,7 @@
         </button>
       </div>
     </div>
+    </template>
 
     <!--
       「转待审」原因输入。
@@ -420,7 +521,9 @@ import {
   AdminApiError,
   deleteCommentPermanently,
   fetchAdminComments,
+  fetchAdminReports,
   fetchReviewPresets,
+  resolveAdminReport,
   setCommentStatus
 } from '../../utils/adminApi.js'
 
@@ -438,6 +541,58 @@ const FILTERS = [
 const comments = ref([])
 const loading = ref(false)
 const errorMessage = ref('')
+
+// 用户举报处理视图
+const reportsMode = ref(false)
+const REPORT_STATUS_FILTERS = [
+  { value: '0', label: '待处理' },
+  { value: '1', label: '已处理' },
+  { value: '2', label: '已忽略' },
+  { value: '', label: '全部' }
+]
+const reportStatusFilter = ref('0')
+const reports = ref([])
+const reportsLoading = ref(false)
+const reportsError = ref('')
+const resolvingReportId = ref(null)
+
+async function loadReports() {
+  reportsLoading.value = true
+  reportsError.value = ''
+  try {
+    const data = await fetchAdminReports({ status: reportStatusFilter.value, page: 1, limit: 50 })
+    reports.value = Array.isArray(data?.reports) ? data.reports : []
+  } catch (err) {
+    reportsError.value = err?.message || '举报列表加载失败'
+  } finally {
+    reportsLoading.value = false
+  }
+}
+
+function openReportsMode() {
+  reportsMode.value = true
+  loadReports()
+}
+
+function setReportStatusFilter(value) {
+  if (reportStatusFilter.value === value) return
+  reportStatusFilter.value = value
+  loadReports()
+}
+
+async function handleResolveReport(rep, action) {
+  if (!rep?.id || resolvingReportId.value) return
+  resolvingReportId.value = rep.id
+  reportsError.value = ''
+  try {
+    await resolveAdminReport(rep.id, action)
+    await loadReports()
+  } catch (err) {
+    reportsError.value = err?.message || '举报处理失败，请重试'
+  } finally {
+    resolvingReportId.value = null
+  }
+}
 const route = useRoute()
 const router = useRouter()
 
@@ -708,7 +863,9 @@ function clearSearch() {
 }
 
 function setFilter(value) {
-  if (statusFilter.value === value) return
+  const switchingBack = reportsMode.value
+  reportsMode.value = false
+  if (!switchingBack && statusFilter.value === value) return
   statusFilter.value = value
   resetAndLoad()
 }

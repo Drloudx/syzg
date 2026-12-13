@@ -999,6 +999,8 @@ import {
   resetPasswordWithCode,
   sessionState,
   signOut,
+  unreadModerationCount as moderatedUnread,
+  unreadRepliesCount as repliesUnread,
   updateProfile
 } from '../utils/authSession.js'
 import { deleteOwnComment } from '../utils/commentApi.js'
@@ -1322,7 +1324,7 @@ const deletingConfirmId = ref(null)
  * 服务端用 `users.moderation_read_at` 当基准算出来 —— 与「谁回复了我」
  * **同一套机制**，不建通知表。点进「我的评论」即视为已读。
  */
-const moderatedUnread = ref(0)
+/** 个人中心「我的评论」行上的红点数字（与顶栏全局未读共享 authSession 状态） */
 
 async function openMyComments() {
   go('comments')
@@ -1474,8 +1476,7 @@ const replyList = ref([])
 const replyState = ref('idle')
 const replyError = ref('')
 const replyCursor = ref(null)
-/** 个人中心那行上的红点数字 */
-const repliesUnread = ref(0)
+/** 个人中心「谁回复了我」行上的红点数字（与顶栏全局未读共享 authSession 状态） */
 
 function replyAvatar(r) {
   const p = avatarPath(r.avatar || '')

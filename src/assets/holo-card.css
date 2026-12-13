@@ -3,13 +3,13 @@
    覆盖页面：角色图鉴（HeroesView）、皮肤图鉴（SkinsView）、魔物图鉴（PetsView）
 
    【A / B 方案一键统一切换说明】
-   当前默认启用「方案 A（框内前探光栅版）」。
-   若需全站同步切换为「方案 B（1:1 纯净整卡锐度版）」，只需把下方「方案 A」
-   变量段注释掉，取消「方案 B」变量段的注释即可，无需修改任何页面组件。
+   当前默认启用「方案 B（1:1 纯净整卡锐度版）」。
+   若需全站同步切回「方案 A（框内前探光栅版）」，只需把下方「方案 B」
+   变量段注释掉，取消「方案 A」变量段的注释即可，无需修改任何页面组件。
    ========================================================================== */
 
 :root {
-  /* --- 方案 A：框内立绘前探呼吸感（当前生效） --- */
+  /* --- 方案 A：框内立绘前探呼吸感（取消注释即可一键全局切回） ---
   --holo-stage-lift: -7px;
   --holo-stage-scale: 1.065;
   --holo-art-scale: 1.06;
@@ -18,8 +18,9 @@
   --holo-sibling-filter: brightness(0.86) saturate(0.88);
   --holo-foil-opacity-high: 0.46;
   --holo-foil-opacity-mid: 0.36;
+  */
 
-  /* --- 方案 B：1:1 纯净整卡锐度版（取消注释即可一键全局切换） ---
+  /* --- 方案 B：1:1 纯净整卡锐度版（当前生效） --- */
   --holo-stage-lift: -6px;
   --holo-stage-scale: 1.045;
   --holo-art-scale: 1;
@@ -28,7 +29,6 @@
   --holo-sibling-filter: brightness(0.88) saturate(0.90);
   --holo-foil-opacity-high: 0.44;
   --holo-foil-opacity-mid: 0.34;
-  */
 
   /* 通用透视与扫光强度（A / B 共用） */
   --holo-perspective: 720px;

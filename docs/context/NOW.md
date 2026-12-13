@@ -18,9 +18,9 @@
 | 线上域名 | `https://syzgwiki.top`（**已上线 2026-10-21**；经 EdgeOne → Cloudflare 双层，详见 [DOMAIN_MIGRATION](DOMAIN_MIGRATION.md) §九） |
 | 仓库 | `Drloudx/syzg`（`main`） |
 | 部署 | Cloudflare Pages 项目 `syzg`，推送即上线 |
-| 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `myrzg-comments` |
+| 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `syzg-comments`（2026-12-13 由 `myrzg-comments` 迁移，旧库暂留作退路） |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
-| 单测 | `npm run test:unit` 586 项全绿；`dark-mode-layout.spec.js` 28/28 全绿；`npx vite build` 通过 |
+| 单测 | `npm run test:unit` 596 项全绿；`npm run test:migration` 118/118 全绿；`npx vite build` 通过 |
 | 最近重点修复 | 桌面/双端典籍羊皮纸 UI 视觉升级（P0 全局材质与顶栏搜索、左栏书脊耳标与全部浮层、右栏流式讨论/伴读区与回到顶部统一去双层叠放、角色/皮肤/魔物 3D 炫彩光栅卡与魔物原框纯 CSS 去底影、高稀有槽位扫光与筛选/分段控件统一、角色立绘展板精修与字体子集 4539 字同步） |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-12-10-核对)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
@@ -316,10 +316,10 @@
 | 优先级 | 事项 | 前置 / 原因 |
 | --- | --- | --- |
 | ~~**P0**~~ | ~~生产 D1 执行第 10 步迁移（`users.replies_read_id`）~~ | **2026-10-11 已完成**（先执行迁移、后推送，红线第 6 条）。核对：列已存在、2 个用户 `replies_read_at` 为空保持 NULL、0 条凭空多出未读 |
-| **P1** | 发 Android 热更包 | 旧 APK 的 `CLOUD_URL` 写死旧域名 → 这是下掉旧域名的唯一前置。**备包可做，签名与真机安装需用户执行** |
-| **P2** | 账号体系 M8 真机复测 | M7 已覆盖；`/#/privacy` 与兜底路由**没有真机用例**（只有桌面 Playwright） |
-| **P2** | 收尾旧域名 | 新域名已上线并验证通过（18/0）。可择机移除 `syzg.yxzmy.top` / `myrzg.yxzmy.top` 的 Pages 自定义域名 + EdgeOne 加速域名。建议先保留 301 一段时间。**`mail.yxzmy.top` 的 DNS 永久保留** |
-| **P2** | D1 库名统一为 `syzg-comments` | 纯装饰（绑定走 `database_id`）。当前令牌**没有 D1 Edit 权限**，需用户在控制台改或换令牌 |
+| **P1** | 发 Android 热更包 | 暂缓（Android 端后续再处理） |
+| ~~**P2**~~ | ~~账号体系 M8 真机复测~~ | **2026-12-13 已完成**（华为 nova 7 SE 5G 活力版 / Android 10 / `1080×2400` 实测 `/#/privacy` 与 `/#/m8-unknown-fallback-test` 404 兜底路由及 `syzg.yxzmy.top` 301 跳转，顺手修复 404 卡片短屏顶部徽章裁切） |
+| ~~**P2**~~ | ~~收尾旧域名~~ | **2026-12-13 已完成**：`syzg.yxzmy.top` 已在 EdgeOne 配置 301 跳转至 `https://syzgwiki.top`（实测 301 保留路径与参数）；`myrzg.yxzmy.top` 保留「已迁移」引导页；**`mail.yxzmy.top` 的 DNS 永久保留** |
+| ~~**P2**~~ | ~~D1 库名统一为 `syzg-comments`~~ | **2026-12-13 已完成**（导出 `myrzg-comments` → 新建 `syzg-comments` 并导入校验 16 表 0 差异 → 执行第 14 步迁移 → 切换 Pages 生产 D1 绑定与 `wrangler.toml`，旧库暂留作退路） |
 | **P3** | 首页 HTML 边缘缓存 | 配 EdgeOne 节点缓存 TTL（如 10 分钟）可把大陆首页从 ~1.9s 压到 ~0.5s，代价是发版后手刷缓存 |
 | **P3** | 探索区域卡片观感 | 风景图（440×280）塞进正方形 slot 只占中间 68%，四周露出品质框。**已定位，未改** |
 | **P3** | 深色模式下**其余页面**的观感复核 | 只验过"切换不产生位移"与盒模型不变（`dark-mode-layout.spec.js` 覆盖物品页/角色页/符石页/怪物收益）。**各页面深色下的配色对比度没有系统复核过** —— 深色适配是外部工具做的，只做了抽查 |
@@ -336,10 +336,10 @@
 
 | 优先级 | 事项 | 前置 / 原因 |
 | --- | --- | --- |
-| P1 | 草稿保留 + 失败重试 | 刷新/切页会丢掉打的字；失败后无重试入口（**已核实：`DiscussionsView` 里没有草稿逻辑**） |
-| P2 | 回复提醒全局化 | 需按 `parent_id` 反查，**没索引 → 全表扫**，先决定要不要加索引 |
-| P2 | 链接自动识别 | 需 `rel="noopener"` |
-| P2 | 举报入口 | 用户侧没有，只能等管理员看到 |
+| ~~P1~~ | ~~草稿保留 + 失败重试~~ | **已完成并加固（2026-12-13）**：`commentDrafts.js` + `CommentComposer.vue` 已在讨论区与详情页生效，补充 `pagehide`/`beforeunload` 落盘与单测 `comment-drafts.test.mjs` |
+| ~~P2~~ | ~~回复提醒全局化~~ | **已完成（2026-12-13）**：`idx_comments_parent` 已建；`/api/auth/me` 与登录返回 `unread`，顶栏账号按钮展示未读红点并节流刷新 |
+| ~~P2~~ | ~~链接自动识别~~ | **已完成（2026-12-13）**：`commentLinks.js` + `EmoticonText.vue` 仅识别 `http/https` 并带 `rel="noopener noreferrer nofollow"`，引用按钮内关闭防嵌套 |
+| ~~P2~~ | ~~举报入口~~ | **已完成（2026-12-13）**：第 14 步迁移 `comment_reports` + `POST /api/comments/report` + 后台「用户举报」处置队列 |
 | P3 | 连续同一人消息合并、未读分隔线 | 纯观感 |
 | P3 | 楼中楼长列表虚拟化、消息搜索 | 现在 20 条/页 + 自动加载，几百条以内没问题 |
 
@@ -356,7 +356,7 @@
 
 | 优先级 | 事项 | 触发条件 |
 | --- | --- | --- |
-| P2 | 后台接口限流 | 防滥用（会话泄露后可无限次打管理接口）。**不是**防额度。⚠️ 已做的只是 `rate_limits` **过期桶清理**（`44cadcff`），**限流本身未做** |
+| ~~P2~~ | ~~后台接口限流~~ | **已完成（2026-12-13）**：`checkAdminRateLimit` 按管理员账号读写分离（默认读 600 / 写 120 次/小时，可环境变量覆盖）并纳入 `pruneExpiredRateLimits` 清理 |
 | P3 | 会话管理面板（列出/踢下线） | 有第二个用户后才有意义；成本很低（走 `idx_sessions_user`） |
 | P3 | 评论按页面类型筛选的**二级筛选** | 现在有 `pageKind` 横排按钮；页面多起来后可加二级 |
 
