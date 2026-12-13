@@ -70,78 +70,86 @@
             </button>
           </nav>
 
-          <!-- 桌面端「全部」网格总览浮层（精准对齐左侧红框区域，复用 3 列卡片总览规范） -->
-          <Transition name="fade">
+          <!-- 桌面端「全部」网格总览浮层（Teleport 至 body 脱离左栏 z-index:1 层叠上下文，窄/宽桌面均完整浮于主区之上） -->
+          <Teleport to="body">
             <div
-              v-if="isDesktop && isAllDrawerOpen"
-              class="desktop-all-mask"
-              @click="closeAllDrawer"
-            ></div>
-          </Transition>
-          <Transition name="all-drawer-pop">
-            <div
-              v-if="isDesktop && isAllDrawerOpen"
-              class="desktop-all-drawer paper-panel"
-              :style="allDrawerStyle"
-              role="dialog"
-              aria-label="全部功能导航"
-              @click.stop
+              v-if="isDesktop"
+              class="desktop-all-portal"
+              :class="{ 'dark-mode': isDark, 'dark-theme': isDark }"
             >
-              <div class="sheet-header desktop-all-header">
-                <h3>功能导航</h3>
-                <div class="sheet-header-actions">
-                  <div
-                    class="header-home-btn"
-                    :class="{ active: currentRoute === '/' }"
-                    @click="handleNavigate('/')"
-                    title="返回首页"
-                  >
-                    <img :src="getImageUrl('/ui/item_00004.webp')" class="home-btn-icon" alt="" />
-                    <span class="home-btn-text">首页</span>
-                  </div>
-                  <button type="button" class="close-btn" aria-label="关闭全部导航" @click="closeAllDrawer">✕</button>
-                </div>
-              </div>
-              <div class="sheet-content desktop-all-content">
-                <div class="grid-section">
-                  <div class="grid-category-title">导航目录</div>
-                  <div v-for="cat in navCategories" :key="cat.key" class="nav-category-group">
-                    <div
-                      class="nav-category-header is-sheet"
-                      :class="{ 'is-collapsed': isCategoryCollapsed(cat.key) }"
-                      @click="toggleCategory(cat.key)"
-                    >
-                      <span class="nav-category-name">{{ cat.title }}</span>
-                      <span class="nav-category-line"></span>
-                      <span class="nav-category-count">{{ cat.items.length }}</span>
-                      <svg class="nav-category-arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                        <path d="M2.5 4.5L6 8L9.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                      </svg>
+              <Transition name="fade">
+                <div
+                  v-if="isAllDrawerOpen"
+                  class="desktop-all-mask"
+                  @click="closeAllDrawer"
+                ></div>
+              </Transition>
+              <Transition name="all-drawer-pop">
+                <div
+                  v-if="isAllDrawerOpen"
+                  class="desktop-all-drawer paper-panel"
+                  :style="allDrawerStyle"
+                  role="dialog"
+                  aria-label="全部功能导航"
+                  @click.stop
+                >
+                  <div class="sheet-header desktop-all-header">
+                    <h3>功能导航</h3>
+                    <div class="sheet-header-actions">
+                      <div
+                        class="header-home-btn"
+                        :class="{ active: currentRoute === '/' }"
+                        @click="handleNavigate('/')"
+                        title="返回首页"
+                      >
+                        <img :src="getImageUrl('/ui/item_00004.webp')" class="home-btn-icon" alt="" />
+                        <span class="home-btn-text">首页</span>
+                      </div>
+                      <button type="button" class="close-btn" aria-label="关闭全部导航" @click="closeAllDrawer">✕</button>
                     </div>
-                    <div
-                      class="nav-category-collapse"
-                      :class="{ 'is-collapsed': isCategoryCollapsed(cat.key) }"
-                    >
-                      <div class="nav-category-collapse__clip">
-                        <div class="tools-grid desktop-all-grid">
-                          <div
-                            v-for="item in cat.items"
-                            :key="item.path"
-                            class="grid-item"
-                            :class="{ active: currentRoute === item.path }"
-                            @click="handleNavigate(item.path)"
-                          >
-                            <img :src="getImageUrl(item.icon)" class="icon-img game-sprite" />
-                            <span class="grid-item-name">{{ item.name }}</span>
+                  </div>
+                  <div class="sheet-content desktop-all-content">
+                    <div class="grid-section">
+                      <div class="grid-category-title">导航目录</div>
+                      <div v-for="cat in navCategories" :key="cat.key" class="nav-category-group">
+                        <div
+                          class="nav-category-header is-sheet"
+                          :class="{ 'is-collapsed': isCategoryCollapsed(cat.key) }"
+                          @click="toggleCategory(cat.key)"
+                        >
+                          <span class="nav-category-name">{{ cat.title }}</span>
+                          <span class="nav-category-line"></span>
+                          <span class="nav-category-count">{{ cat.items.length }}</span>
+                          <svg class="nav-category-arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                            <path d="M2.5 4.5L6 8L9.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                          </svg>
+                        </div>
+                        <div
+                          class="nav-category-collapse"
+                          :class="{ 'is-collapsed': isCategoryCollapsed(cat.key) }"
+                        >
+                          <div class="nav-category-collapse__clip">
+                            <div class="tools-grid desktop-all-grid">
+                              <div
+                                v-for="item in cat.items"
+                                :key="item.path"
+                                class="grid-item"
+                                :class="{ active: currentRoute === item.path }"
+                                @click="handleNavigate(item.path)"
+                              >
+                                <img :src="getImageUrl(item.icon)" class="icon-img game-sprite" />
+                                <span class="grid-item-name">{{ item.name }}</span>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </Transition>
             </div>
-          </Transition>
+          </Teleport>
 
           <div v-if="!isDesktop" class="side-header">
             <div class="side-header-title">
@@ -383,6 +391,10 @@ const props = defineProps({
   isDesktop: {
     type: Boolean,
     default: false
+  },
+  isDark: {
+    type: Boolean,
+    default: false
   }
 })
 const emit = defineEmits(['close'])
@@ -532,13 +544,16 @@ const updateAllDrawerRect = () => {
   if (typeof window === 'undefined' || !sidePanelRef.value) return
   const rect = sidePanelRef.value.getBoundingClientRect()
   const desiredWidth = Math.min(468, Math.max(320, window.innerWidth - 32))
-  // 宽屏时面板右缘严格对齐左栏右缘，完整落入左侧红框区域而不遮挡中栏
-  const left = Math.max(16, Math.round(rect.right - desiredWidth))
+  // 宽屏时面板右缘对齐左栏右缘（落入左留白不遮挡中栏）；较窄桌面则贴齐左栏左缘浮于主区之上
+  const rightAlignedLeft = Math.round(rect.right - desiredWidth)
+  const left = rightAlignedLeft >= 16 ? rightAlignedLeft : Math.max(12, Math.round(rect.left))
+  const top = Math.max(12, Math.round(rect.top))
+  const height = Math.min(Math.round(rect.height), Math.max(320, window.innerHeight - top - 12))
   allDrawerRect.value = {
-    top: Math.round(rect.top),
+    top,
     left,
     width: Math.round(desiredWidth),
-    height: Math.round(rect.height)
+    height
   }
 }
 
@@ -1236,11 +1251,19 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--paper-solid, #ede2cc);
   box-shadow:
     0 18px 42px rgba(24, 14, 6, 0.38),
     0 4px 12px rgba(24, 14, 6, 0.22),
     inset 0 1px 0 rgba(255, 248, 232, 0.52);
   transform-origin: left center;
+}
+
+.dark-mode .desktop-all-drawer,
+.dark-theme .desktop-all-drawer {
+  background: #251b13;
+  border-color: rgba(168, 132, 82, 0.45);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72);
 }
 
 .desktop-all-header {

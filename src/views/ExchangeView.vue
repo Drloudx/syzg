@@ -131,6 +131,7 @@ import { fetchWithFallback } from '../utils/request.js'
 import { getImageUrl } from '../utils/env'
 import { useLazyList } from '../composables/useLazyList'
 import { isBlacklisted } from '../config/blacklist.js'
+import { resolveExchangeDisplayName } from '../utils/exchangeData.js'
 import {
   UiBackToTop,
   UiCardGrid,
@@ -176,14 +177,7 @@ const handleImgError = (e) => {
   e.target.style.opacity = '0.25'
 }
 
-const exchangeTitle = (exchange) => {
-  // 游戏商城直接使用配置名称，包含“银币×2000”“体力×60”等实际名称。
-  if (selectedCat.value === 'shop' && !exchange?.skin && exchange?.name?.trim()) return exchange.name.trim()
-  if (exchange?.displayName) return exchange.displayName
-  const firstReward = exchange?.rewardItems?.[0]
-  const baseName = firstReward?.name || exchange?.name?.trim() || exchange?.des || exchange?.id || '兑换物品'
-  return baseName
-}
+const exchangeTitle = (exchange) => resolveExchangeDisplayName(selectedCat.value, exchange)
 
 const packImage = (exchange) => {
   if (!isPackView.value || !exchange?.packImage) return ''

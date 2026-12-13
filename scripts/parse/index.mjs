@@ -203,7 +203,8 @@ const searchOut = search.build({
   hiddenList: hiddenOut.deps.hiddenList,
   dungeonSources: dungeonOut.deps.dungeonSources,
   adventureDiaryJson: adventureDiaryData,
-  activitiesJson: activitiesData
+  activitiesJson: activitiesData,
+  parsedExchangeJson: exchangeOut.files?.[0]?.data
 })
 searchOut.files.forEach(writeOutput)
 console.log(`                              (${Date.now() - searchStartedAt}ms)`)

@@ -13,7 +13,13 @@ import {
   ITEM_CATEGORY_NAMES,
   resolveItemCategoryTags
 } from './gameMappings.js'
-import { buildOfficialExchangeIndex, getExchangeSourceMeta, isVisibleExchange } from './exchangeData.js'
+import {
+  buildExchangeData,
+  buildOfficialExchangeIndex,
+  getExchangeSourceMeta,
+  isVisibleExchange,
+  resolveExchangeDisplayName
+} from './exchangeData.js'
 import { isFurnitureCatalogEntry } from './furnitureData.js'
 import { buildSupplementalItemSources } from './supplementalItemSources.js'
 import { buildRemainingItemSources } from './remainingItemSources.js'
@@ -109,25 +115,116 @@ function buildEventSearchList(maps) {
 }
 
 // ---------- 兑换搜索条目 ----------
-function buildExchangeSearchList(maps, officialExchangeIndex) {
-  const exchangeMap = (maps.itemExchangeJson && maps.itemExchangeJson.itemExchange) || {}
+function buildExchangeSearchList(maps) {
+  const categories = Array.isArray(maps.parsedExchangeJson)
+    ? maps.parsedExchangeJson
+    : buildExchangeData({
+        exchangeRes: maps.itemExchangeJson,
+        rewardRes: maps.rewardJson,
+        consumeRes: maps.consumeJson,
+        itemRes: maps.itemJson,
+        equipGroupRes: maps.equipGroupJson,
+        shopRes: maps.shopJson,
+        generalRes: maps.generalJson,
+        packDisplayRes: maps.packDisplayJson,
+        packInfoRes: maps.packInfoJson,
+        packChargeRes: maps.packChargeJson,
+        activityListRes: maps.activityListJson,
+        relicDungeonInfoRes: maps.relicDungeonInfoJson,
+        conditionRes: maps.conditionJson,
+        taskRes: maps.taskJson,
+        skinRes: maps.skinJson,
+        heroRes: maps.heroJson
+      })
+
   const list = []
-  for (const [id, e] of Object.entries(exchangeMap)) {
-    if (!isVisibleExchange(e, officialExchangeIndex)) continue
-    const name = e.name || id
-    const meta = getExchangeSourceMeta(e, officialExchangeIndex)
-    list.push({
-      id,
-      type: 'exchange',
-      name,
-      quality: 3,
-      category: '兑换',
-      subTag: meta.categoryLabel,
-      categoryTags: ['兑换', meta.categoryLabel, meta.subLabel],
-      exchangeCat: meta.category,
-      exchangeSub: meta.sub,
-      keywords: `${name} 兑换 ${e.des || ''} ${meta.categoryLabel} ${meta.subLabel}`.toLowerCase()
-    })
+  for (const cat of categories || []) {
+    // 符石合成已迁移至符石图鉴，兑换页已过滤 gem 分类，全局搜索同步跳过以免出现死链与原始 ID
+    if (!cat || cat.key === 'gem') continue
+    const visibleSubs = (cat.subs || []).filter(sub =>
+      sub
+      && !(cat.key === 'seed' && sub.key === 'all')
+      && !isBlacklisted(sub.label)
+      && !isBlacklisted(sub.key)
+    )
+
+    for (const sub of visibleSubs) {
+      const seenSignatures = new Set()
+      const candidates = []
+
+      for (const ex of sub.list || []) {
+        if (!ex || !ex.id) continue
+        if (isBlacklisted({ id: ex.id, name: ex.name, desc: ex.des })) continue
+        const hitReward = (ex.rewardItems || []).some(it => isBlacklisted({ id: it.typeId, name: it.name }))
+        const hitConsume = (ex.consumeItems || []).some(it => isBlacklisted({ id: it.typeId, name: it.name }))
+        if (hitReward || hitConsume) continue
+
+        const name = resolveExchangeDisplayName(cat.key, ex)
+        const rewardSig = (ex.rewardItems || []).map(it => `${it.typeId}:${it.num}`).join(',')
+        const costSig = (ex.consumeItems || []).map(it => `${it.typeId}:${it.num}`).join(',')
+        const sig = `${name}|${ex.limitText || ''}|${ex.priceText || ''}|${rewardSig}|${costSig}`
+        if (seenSignatures.has(sig)) continue
+        seenSignatures.add(sig)
+        candidates.push({ ex, name })
+      }
+
+      const nameCount = new Map()
+      for (const entry of candidates) {
+        nameCount.set(entry.name, (nameCount.get(entry.name) || 0) + 1)
+      }
+
+      const hideSubTag = visibleSubs.length === 1 && (
+        ['tower', 'pvp', 'huoyue', 'tuzi', 'pack'].includes(cat.key)
+        || sub.label === cat.label
+        || /^(?:s\d+|塔\d+|all)$/i.test(String(sub.label || ''))
+      )
+
+      for (const { ex, name } of candidates) {
+        const hasDupName = (nameCount.get(name) || 0) > 1
+        const tags = ['兑换']
+        if (ex.skin?.heroName) {
+          tags.push(sub.label || cat.label, ex.skin.heroName)
+        } else {
+          tags.push(cat.label)
+          if (!hideSubTag && sub.label && sub.label !== cat.label) {
+            tags.push(sub.label)
+          }
+        }
+        if (hasDupName) {
+          tags.push(ex.limitText || '不限购')
+        }
+
+        const rewardNames = (ex.rewardItems || []).map(it => it.name).filter(Boolean)
+        const consumeNames = (ex.consumeItems || []).map(it => it.name).filter(Boolean)
+        const quality = Number(ex.skin?.quality || ex.rewardItems?.[0]?.quality) || 3
+        const keywordParts = [
+          name,
+          '兑换',
+          cat.label,
+          hideSubTag ? '' : sub.label,
+          sub.moduleLabel || '',
+          ex.skin?.heroName || '',
+          ex.des || '',
+          ex.limitText || '',
+          ...rewardNames,
+          ...consumeNames
+        ].filter(Boolean)
+
+        list.push({
+          id: ex.id,
+          type: 'exchange',
+          name,
+          quality,
+          category: '兑换',
+          subTag: hideSubTag ? cat.label : (sub.label || cat.label),
+          categoryTags: [...new Set(tags.filter(Boolean))],
+          exchangeCat: cat.key,
+          exchangeSub: sub.key,
+          ...(sub.module ? { exchangeMod: sub.module } : {}),
+          keywords: [...new Set(keywordParts)].join(' ').toLowerCase()
+        })
+      }
+    }
   }
   return list
 }
@@ -999,7 +1096,7 @@ export function buildSearchData(maps) {
     ...monList,
     ...buildTaskSearchList(maps),
     ...buildEventSearchList(maps),
-    ...buildExchangeSearchList(maps, officialExchangeIndex),
+    ...buildExchangeSearchList(maps),
     ...buildHiddenSearchList(hiddenList),
     ...buildFurnitureSearchList(maps),
     ...buildCampResearchSearchList(maps),

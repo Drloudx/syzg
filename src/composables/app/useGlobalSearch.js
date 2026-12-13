@@ -244,6 +244,7 @@ export function useGlobalSearch(route, router) {
         path: '/exchange',
         query: {
           ...(item.exchangeCat ? { cat: item.exchangeCat } : {}),
+          ...(item.exchangeMod ? { mod: item.exchangeMod } : {}),
           ...(item.exchangeSub ? { sub: item.exchangeSub } : {}),
           ...(item.name ? { q: item.name } : {})
         }

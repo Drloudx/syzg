@@ -369,7 +369,54 @@
 
       <!-- 删除等操作的失败提示：列表仍然可见，只提示这一次操作失败 -->
       <p v-if="actionError" class="comment-submit-error" role="alert">{{ actionError }}</p>
-      <p v-else-if="actionNotice" class="comment-submit-notice" role="status">{{ actionNotice }}</p>
+
+      <!-- 顶部居中轻提示（Teleport 到 body，避免文档流抖动，桌面/手机/弹窗内均清晰可见） -->
+      <Teleport to="body">
+        <Transition name="comment-toast-fade">
+          <div
+            v-if="actionNotice"
+            class="comment-action-toast"
+            :class="`comment-action-toast--${actionNoticeTone}`"
+            role="status"
+            aria-live="polite"
+          >
+            <svg
+              v-if="actionNoticeTone === 'info'"
+              class="comment-action-toast__icon"
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9.5"></circle>
+              <line x1="12" y1="8.5" x2="12" y2="12.5"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <svg
+              v-else
+              class="comment-action-toast__icon"
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9.5"></circle>
+              <polyline points="8.5 12.2 10.9 14.6 15.8 9.6"></polyline>
+            </svg>
+            <span class="comment-action-toast__text">{{ actionNotice }}</span>
+          </div>
+        </Transition>
+      </Teleport>
 
       <!-- 评论举报弹窗 -->
       <UiModal
@@ -753,6 +800,7 @@ const errorDisplayText = computed(() => {
 /** 删除等操作的失败提示（与"加载失败"分开：列表仍可见，只提示这次操作失败） */
 const actionError = ref('')
 const actionNotice = ref('')
+const actionNoticeTone = ref('success')
 let actionNoticeTimer = 0
 const cursor = ref(null)
 const hasMore = ref(false)
@@ -767,8 +815,9 @@ const reportSubmitting = ref(false)
 const reportError = ref('')
 const reportedIds = ref(new Set())
 
-function showActionNotice(text) {
+function showActionNotice(text, tone = 'success') {
   clearTimeout(actionNoticeTimer)
+  actionNoticeTone.value = tone
   actionNotice.value = text
   actionNoticeTimer = setTimeout(() => {
     actionNotice.value = ''
@@ -815,7 +864,10 @@ async function submitReport() {
     next.add(reportTarget.value.id)
     reportedIds.value = next
     reportTarget.value = null
-    showActionNotice(res?.notice || '已收到举报，管理员将尽快处理')
+    showActionNotice(
+      res?.notice || '已收到举报，管理员将尽快处理',
+      res?.alreadyReported ? 'info' : 'success'
+    )
   } catch (err) {
     reportError.value = err?.message || '举报提交失败，请稍后重试'
   } finally {
@@ -1361,6 +1413,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearTimeout(actionNoticeTimer)
+  actionNoticeTimer = 0
   if (typeof window !== 'undefined') {
     window.removeEventListener('locate-comment', onLocateEvent)
   }
@@ -2280,5 +2334,67 @@ watch(
   color: var(--accent-ink);
   font-size: 13px;
   line-height: 1.6;
+}
+</style>
+
+<style>
+/* Teleport 到 body 的评论轻提示条（独立非 scoped 块，避免 scoped + :global 污染根元素） */
+.comment-action-toast {
+  position: fixed;
+  top: clamp(156px, 22vh, 230px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12000;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92vw, 440px);
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(64, 45, 29, 0.96) 0%, rgba(43, 31, 21, 0.98) 100%);
+  border: 1px solid rgba(202, 160, 92, 0.72);
+  color: #f7ecd6;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 198, 0.18),
+    0 10px 28px rgba(24, 15, 7, 0.34);
+  pointer-events: none;
+}
+
+.comment-action-toast__icon {
+  flex: 0 0 auto;
+  color: #6ee7b7;
+}
+
+.comment-action-toast--info .comment-action-toast__icon {
+  color: #e7be6a;
+}
+
+.comment-action-toast__text {
+  word-break: break-word;
+}
+
+@media (max-width: 768px) {
+  .comment-action-toast {
+    top: clamp(118px, 20vh, 180px);
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    padding: 8px 14px;
+    font-size: 12.5px;
+  }
+}
+
+.comment-toast-fade-enter-active,
+.comment-toast-fade-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.comment-toast-fade-enter-from,
+.comment-toast-fade-leave-to {
+  opacity: 0;
+  transform: translate(-50%, -8px);
 }
 </style>

@@ -69,9 +69,9 @@
         未找到“{{ query }}”的相关结果
       </div>
 
-      <div v-else class="search-result-list spotlight-results">
+      <div v-else class="search-result-list spotlight-results" @scroll.passive="onResultsScroll">
         <div
-          v-for="item in results.slice(0, 20)"
+          v-for="item in displayedResults"
           :key="`${item.type}-${item.id}`"
           class="search-result-item"
           @click="handleSelect(item)"
@@ -85,6 +85,13 @@
           </div>
           <span v-else class="item-tag">{{ subTagLabel(item) }}</span>
         </div>
+        <button
+          v-if="hasMoreResults"
+          type="button"
+          class="search-load-more"
+          @click.stop="loadMoreResults"
+        >已显示 {{ displayedResults.length }} / {{ results.length }} 条 · 点击或下滑加载更多</button>
+        <div v-else class="search-result-footer">共 {{ results.length }} 条结果</div>
       </div>
     </div>
   </div>
@@ -110,13 +117,21 @@
 
     <!-- 快捷搜索结果下拉 -->
     <Transition name="search-drop">
-      <div v-if="isSearchOpen && query.trim()" class="global-search-dropdown paper-panel">
-        <div v-if="results.length === 0" class="search-empty">
+      <div
+        v-if="isSearchOpen && query.trim()"
+        ref="dropdownRef"
+        class="global-search-dropdown paper-panel"
+        @scroll.passive="onResultsScroll"
+      >
+        <div v-if="loading && results.length === 0" class="search-empty">
+          正在加载搜索索引...
+        </div>
+        <div v-else-if="results.length === 0" class="search-empty">
           未找到“{{ query }}”的相关结果
         </div>
         <div v-else class="search-result-list">
           <div
-            v-for="item in results.slice(0, 15)"
+            v-for="item in displayedResults"
             :key="`${item.type}-${item.id}`"
             class="search-result-item"
             @click="handleSelect(item)"
@@ -130,6 +145,13 @@
             </div>
             <span v-else class="item-tag">{{ subTagLabel(item) }}</span>
           </div>
+          <button
+            v-if="hasMoreResults"
+            type="button"
+            class="search-load-more"
+            @click.stop="loadMoreResults"
+          >已显示 {{ displayedResults.length }} / {{ results.length }} 条 · 点击或下滑加载更多</button>
+          <div v-else class="search-result-footer">共 {{ results.length }} 条结果</div>
         </div>
       </div>
     </Transition>
@@ -172,7 +194,34 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'focus', 'select', 'remove-history', 'clear-history', 'close'])
 
+const INITIAL_VISIBLE_RESULTS = 30
+const LOAD_MORE_STEP = 30
+
 const searchInputRef = ref(null)
+const dropdownRef = ref(null)
+const visibleCount = ref(INITIAL_VISIBLE_RESULTS)
+
+const displayedResults = computed(() => props.results.slice(0, visibleCount.value))
+const hasMoreResults = computed(() => props.results.length > visibleCount.value)
+
+const loadMoreResults = () => {
+  visibleCount.value = Math.min(props.results.length, visibleCount.value + LOAD_MORE_STEP)
+}
+
+const onResultsScroll = (e) => {
+  if (!hasMoreResults.value) return
+  const el = e?.target
+  if (!el) return
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
+    loadMoreResults()
+  }
+}
+
+watch(() => [props.modelValue, props.results], () => {
+  visibleCount.value = INITIAL_VISIBLE_RESULTS
+  if (dropdownRef.value) dropdownRef.value.scrollTop = 0
+})
+
 defineExpose({
   focusInput: () => searchInputRef.value?.focus({ preventScroll: true })
 })
@@ -389,13 +438,15 @@ const subTagLabel = (item) => {
 .global-search-dropdown {
   position: absolute;
   top: calc(100% + 8px);
+  left: 0;
   right: 0;
-  width: max(100%, 380px);
-  max-width: min(460px, 92vw);
+  width: 100%;
+  box-sizing: border-box;
   padding: 6px;
   z-index: 9000;
-  max-height: 360px;
+  max-height: min(420px, calc(100vh - 90px));
   overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: 0 14px 32px rgba(18, 10, 4, 0.42);
   border-radius: 6px;
   /*
@@ -434,6 +485,32 @@ const subTagLabel = (item) => {
 .search-result-list {
   display: flex;
   flex-direction: column;
+}
+
+.search-load-more {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 10px;
+  border: 1px dashed var(--border-soft, rgba(143, 115, 81, 0.45));
+  border-radius: 4px;
+  background: rgba(143, 115, 81, 0.08);
+  color: var(--accent-ink, #557574);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.search-load-more:hover {
+  background: rgba(85, 117, 116, 0.14);
+  border-color: var(--accent-ink, #557574);
+}
+
+.search-result-footer {
+  padding: 6px 10px 4px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-faint, #8a6d4d);
 }
 
 .search-result-item {
@@ -502,8 +579,8 @@ const subTagLabel = (item) => {
 .item-name {
   font-size: 14px;
   font-weight: 700;
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 140px;
+  min-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -515,18 +592,24 @@ const subTagLabel = (item) => {
   background: rgba(122, 154, 153, 0.16);
   border: 1px solid rgba(122, 154, 153, 0.4);
   border-radius: 3px;
-  padding: 2px 9px;
+  padding: 2px 8px;
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .item-tags-flex {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 58%;
+  overflow: hidden;
 }
 
 /* 暗色模式下拉弹层与徽章高对比度适配 */
@@ -632,6 +715,13 @@ const subTagLabel = (item) => {
 .dark-mode .item-tag {
   color: var(--accent-bright);
   background: rgba(127, 174, 169, 0.15);
+  border-color: rgba(127, 174, 169, 0.35);
+}
+
+:deep(.dark-mode) .search-load-more,
+.dark-mode .search-load-more {
+  color: var(--accent-bright);
+  background: rgba(127, 174, 169, 0.1);
   border-color: rgba(127, 174, 169, 0.35);
 }
 

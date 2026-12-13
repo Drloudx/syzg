@@ -280,6 +280,14 @@ const getSubSortKey = (key) => {
   return index >= 0 ? index : 100
 }
 
+export function resolveExchangeDisplayName(categoryKey, exchange) {
+  if (exchange?.skin?.name) return String(exchange.skin.name).trim()
+  if (categoryKey === 'shop' && !exchange?.skin && exchange?.name?.trim()) return exchange.name.trim()
+  if (exchange?.displayName) return String(exchange.displayName).trim()
+  const firstReward = exchange?.rewardItems?.[0]
+  return firstReward?.name || exchange?.name?.trim() || exchange?.des || exchange?.id || '兑换物品'
+}
+
 export function buildExchangeData(maps) {
   const { exchangeRes, rewardRes, consumeRes, itemRes, equipGroupRes } = maps
   const rawExchange = exchangeRes?.itemExchange || {}

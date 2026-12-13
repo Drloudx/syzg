@@ -30,6 +30,7 @@
             container-class="desktop-search"
             v-model="globalQuery"
             :is-search-open="isSearchOpen"
+            :loading="isIndexLoading"
             :results="filteredSearchIndex"
             @focus="handleSearchFocus"
             @select="handleSelectSearchResult"
@@ -162,7 +163,7 @@
 
     <div class="main-layout-row">
       <div v-if="!isNative" class="desktop-sidebar-container desktop-only">
-        <NavigationMenu :is-desktop="true" menu-mode="side" />
+        <NavigationMenu :is-desktop="true" :is-dark="isDarkMode" menu-mode="side" />
       </div>
 
       <main class="app-main" @click="isSearchOpen = false" @animationend="scheduleStickyClipping">
@@ -1513,8 +1514,8 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
 
 .desktop-search {
   display: flex;
-  width: clamp(220px, 22vw, 310px);
-  max-width: 310px;
+  width: clamp(320px, 44vw, 540px);
+  max-width: 540px;
   margin: 0 0 0 auto;
   flex-shrink: 1;
 }

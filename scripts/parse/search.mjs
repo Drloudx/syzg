@@ -42,7 +42,8 @@ export function build(deps = {}) {
     freightJson = (deps.freightJson || readOptionalParsed('freight.json')),
     dailyJson = (deps.dailyJson || readOptionalParsed('daily.json')),
     adventureDiaryJson = (deps.adventureDiaryJson || readOptionalParsed('adventure-diary.json')),
-    activitiesJson = (deps.activitiesJson || readOptionalParsed('activities.json'))
+    activitiesJson = (deps.activitiesJson || readOptionalParsed('activities.json')),
+    parsedExchangeJson = (deps.parsedExchangeJson || readOptionalParsed('parsed-exchange.json'))
   } = deps
   const result = buildSearchData({
     runeSources: buildRunesFile().data.sources,
@@ -105,6 +106,7 @@ export function build(deps = {}) {
     dailyJson,
     adventureDiaryJson,
     activitiesJson,
+    parsedExchangeJson,
     pvpSources,
     hiddenSources,
     hiddenList,
