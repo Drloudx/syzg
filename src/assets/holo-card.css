@@ -2,14 +2,14 @@
    全站收藏卡 3D 倾斜 + 炫彩光栅统一控制中心
    覆盖页面：角色图鉴（HeroesView）、皮肤图鉴（SkinsView）、魔物图鉴（PetsView）
 
-   【A / B 方案一键统一切换说明】
-   当前默认启用「方案 B（1:1 纯净整卡锐度版）」。
-   若需全站同步切回「方案 A（框内前探光栅版）」，只需把下方「方案 B」
-   变量段注释掉，取消「方案 A」变量段的注释即可，无需修改任何页面组件。
+   通过 <html data-holo-mode="depth | flat | off"> 实时切换（见 PageSettingsModal / pagePreferences.js）：
+   - depth（默认 · 立体景深）：框内立绘随倾角微浮，层次与光栅感更突出
+   - flat（锐利整卡）：整卡 1:1 联动倾斜，立绘不缩放更清晰
+   - off（关闭）：纯静态展示，零 3D 倾斜、光栅与邻卡压暗
    ========================================================================== */
 
 :root {
-  /* --- 方案 A：框内立绘前探呼吸感（取消注释即可一键全局切回） ---
+  /* 默认：立体景深 */
   --holo-stage-lift: -7px;
   --holo-stage-scale: 1.065;
   --holo-art-scale: 1.06;
@@ -18,9 +18,16 @@
   --holo-sibling-filter: brightness(0.86) saturate(0.88);
   --holo-foil-opacity-high: 0.46;
   --holo-foil-opacity-mid: 0.36;
-  */
 
-  /* --- 方案 B：1:1 纯净整卡锐度版（当前生效） --- */
+  /* 通用透视与扫光强度 */
+  --holo-perspective: 720px;
+  --holo-glare-opacity-high: 0.85;
+  --holo-glare-opacity-mid: 0.75;
+  --holo-glare-opacity-low: 0.65;
+}
+
+/* 锐利整卡（1:1 整卡随动，立绘无缩放） */
+:root[data-holo-mode="flat"] {
   --holo-stage-lift: -6px;
   --holo-stage-scale: 1.045;
   --holo-art-scale: 1;
@@ -29,12 +36,6 @@
   --holo-sibling-filter: brightness(0.88) saturate(0.90);
   --holo-foil-opacity-high: 0.44;
   --holo-foil-opacity-mid: 0.34;
-
-  /* 通用透视与扫光强度（A / B 共用） */
-  --holo-perspective: 720px;
-  --holo-glare-opacity-high: 0.85;
-  --holo-glare-opacity-mid: 0.75;
-  --holo-glare-opacity-low: 0.65;
 }
 
 /* ====== 外层卡槽（稳定承接指针，杜绝边缘抖动） ====== */
@@ -259,6 +260,49 @@
 
 .holo-card.is-holo-low.is-holo-active .holo-layer__glare {
   opacity: var(--holo-glare-opacity-low, 0.65);
+}
+
+/* 手动关闭：关闭 3D 倾斜、光栅扫光与邻卡压暗，保留经典轻量悬停抬升与轮廓投影 */
+:root[data-holo-mode="off"] .holo-card {
+  perspective: none;
+}
+:root[data-holo-mode="off"] .holo-card__stage {
+  will-change: auto;
+  transform: translateY(0);
+  transition:
+    transform 0.2s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter 0.2s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-holo-mode="off"] .holo-card:hover .holo-card__stage,
+  :root[data-holo-mode="off"] .holo-card:focus-visible .holo-card__stage {
+    transform: translateY(-4px) scale(1.02);
+    filter: drop-shadow(0 10px 14px rgba(34, 21, 9, 0.36));
+  }
+  :root[data-holo-mode="off"] .holo-card.is-holo-high:hover .holo-card__stage {
+    filter:
+      drop-shadow(0 10px 14px rgba(34, 21, 9, 0.36))
+      drop-shadow(0 0 8px rgba(236, 186, 92, 0.28));
+  }
+  :root[data-holo-mode="off"] .holo-card.is-holo-mid:hover .holo-card__stage {
+    filter:
+      drop-shadow(0 10px 14px rgba(34, 21, 9, 0.36))
+      drop-shadow(0 0 7px rgba(176, 128, 232, 0.26));
+  }
+}
+:root[data-holo-mode="off"] .holo-card:active .holo-card__stage {
+  transform: translateY(-1px) scale(0.99);
+  filter: drop-shadow(0 5px 8px rgba(34, 21, 9, 0.3));
+}
+:root[data-holo-mode="off"] .holo-card.is-holo-active .holo-card__art {
+  transform: none;
+  filter: none;
+}
+:root[data-holo-mode="off"] .holo-layer {
+  display: none;
+}
+:root[data-holo-mode="off"] .holo-grid.has-hovered-card .holo-card:not(.is-holo-active) {
+  filter: none;
 }
 
 /* 触屏端与减弱动态模式：静默降级为无 3D 静态轻抬起 */

@@ -104,6 +104,17 @@
                     <img :src="getImageUrl('/ui/announcement.svg')" class="item-icon" />
                     <span>公告</span>
                   </div>
+                  <div class="dropdown-item" @click="showPageSettingsModal = true; isSettingsOpen = false">
+                    <svg class="item-icon item-icon--svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="4" y1="6" x2="20" y2="6"></line>
+                      <line x1="4" y1="12" x2="20" y2="12"></line>
+                      <line x1="4" y1="18" x2="20" y2="18"></line>
+                      <circle cx="9" cy="6" r="2" fill="currentColor"></circle>
+                      <circle cx="15" cy="12" r="2" fill="currentColor"></circle>
+                      <circle cx="10" cy="18" r="2" fill="currentColor"></circle>
+                    </svg>
+                    <span>页面设置</span>
+                  </div>
                   <div class="dropdown-item" @click="showVersionCheckModal = true; isSettingsOpen = false">
                     <img :src="getImageUrl('/ui/update.svg')" class="item-icon" />
                     <span>版本检查</span>
@@ -354,6 +365,7 @@
       
     <UpdateModal v-if="updateModalMounted" ref="updateModalRef" />
     <MenuModeModal v-if="menuModeMounted" v-model="showMenuModeModal" v-model:mode="menuMode" v-model:trigger-mode="navTriggerMode" />
+    <PageSettingsModal v-if="pageSettingsMounted" v-model="showPageSettingsModal" v-model:holo-mode="holoCardMode" />
     <NoticeModal v-model="showNoticeModal" />
     <VersionCheckModal v-if="versionCheckMounted" v-model="showVersionCheckModal" @request-update="handleRequestUpdate" />
     <AboutModal v-if="aboutMounted" v-model="showAboutModal" />
@@ -457,10 +469,12 @@ import { fetchItemListData } from './utils/itemParser'
 import { formatResourceLoadError } from './utils/resourceClient.js'
 import { resetModalScrollCoordinator } from './utils/modalScrollCoordinator.js'
 import { loadNavPreferences } from './utils/navPreferences.js'
+import { applyHoloModeToDocument, loadPagePreferences, savePagePreferences } from './utils/pagePreferences.js'
 import { prefetchRouteChunks, routeLoading, routeLoadingText, routeLoadingTitle, routeNavigating } from './router/index.js'
 
 const UpdateModal = defineAsyncComponent(() => import('./components/UpdateModal.vue'))
 const MenuModeModal = defineAsyncComponent(() => import('./components/MenuModeModal.vue'))
+const PageSettingsModal = defineAsyncComponent(() => import('./components/PageSettingsModal.vue'))
 const NoticeModal = defineAsyncComponent(() => import('./components/NoticeModal.vue'))
 const VersionCheckModal = defineAsyncComponent(() => import('./components/VersionCheckModal.vue'))
 const AboutModal = defineAsyncComponent(() => import('./components/AboutModal.vue'))
@@ -857,6 +871,7 @@ useOverlay(() => !isMobileSearchExpanded.value && isSearchOpen.value && !!global
 })
 useOverlay(isSettingsOpen, { priority: 11001, close: () => { isSettingsOpen.value = false } })
 const showMenuModeModal = ref(false)
+const showPageSettingsModal = ref(false)
 const showNoticeModal = ref(false)
 const showVersionCheckModal = ref(false)
 const showAboutModal = ref(false)
@@ -871,6 +886,7 @@ const monsterModalMounted = ref(false)
 const accountModalMounted = ref(false)
 const rewardModalMounted = ref(false)
 const menuModeMounted = ref(false)
+const pageSettingsMounted = ref(false)
 const versionCheckMounted = ref(false)
 const aboutMounted = ref(false)
 const updateModalMounted = ref(isNative)
@@ -892,6 +908,7 @@ watch(isAccountOpen, (v) => {
 }, { immediate: true })
 watch(() => rewardModalState.visible, (v) => { if (v) rewardModalMounted.value = true }, { immediate: true })
 watch(showMenuModeModal, (v) => { if (v) menuModeMounted.value = true }, { immediate: true })
+watch(showPageSettingsModal, (v) => { if (v) pageSettingsMounted.value = true }, { immediate: true })
 watch(showVersionCheckModal, (v) => { if (v) versionCheckMounted.value = true }, { immediate: true })
 watch(showAboutModal, (v) => { if (v) aboutMounted.value = true }, { immediate: true })
 
@@ -905,6 +922,13 @@ watch(showAboutModal, (v) => { if (v) aboutMounted.value = true }, { immediate: 
 const initialNavPrefs = loadNavPreferences()
 const menuMode = ref(initialNavPrefs.menuMode)
 const navTriggerMode = ref(initialNavPrefs.navTriggerMode)
+const initialPagePrefs = loadPagePreferences()
+const holoCardMode = ref(initialPagePrefs.holoMode)
+applyHoloModeToDocument(holoCardMode.value)
+watch(holoCardMode, (mode) => {
+  applyHoloModeToDocument(mode)
+  savePagePreferences({ holoMode: mode })
+})
 const appScrollRoot = ref(null)
 let stickyClipFrame = 0
 let pendingClearRaf = 0
@@ -1761,6 +1785,10 @@ onBeforeUnmount(() => { itemLoadOperation += 1 })
   height: 17px;
   flex-shrink: 0;
   filter: var(--icon-filter, invert(1));
+}
+.dropdown-item .item-icon--svg {
+  filter: none;
+  color: currentColor;
 }
 
 /* ====== 移动端悬浮导航按钮（木质） ====== */

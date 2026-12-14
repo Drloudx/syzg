@@ -14,6 +14,7 @@ export function useHoloCard(options = {}) {
   let pendingTask = null
 
   const canAnimate = () => {
+    if (typeof document !== 'undefined' && document.documentElement?.dataset?.holoMode === 'off') return false
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
     return window.matchMedia('(hover: hover) and (pointer: fine)').matches
