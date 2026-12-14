@@ -1,8 +1,8 @@
 """
 批量为角色立绘、皮肤立绘、Q 版模型图与皮肤模型图添加「深渊之歌」水印（方案二）。
 
-定位规则（按非透明像素边界框 alpha bbox 自动贴合，避免写死画布比例压在人物胸口/面部）：
-  - 立绘（chara-l）：取主体底部 30% 切片右缘，水平 0° 轻压底座/裙摆右下边缘（width<=22%画布，opacity=0.36）
+定位规则（按非透明像素边界框与实体覆盖率自动贴合，避免写死画布比例压在人物胸口/面部，同时避免落进透明空白区）：
+  - 立绘（chara-l）：在主体下半身安全带（y∈[56%,100%]，避开脸与胸口）用 2D 前缀和滑动扫描，硬性要求与实体像素咬合≥75%（主干极细时取最高值 92%），再优先靠下与居中偏右落点（opacity=0.38）
   - 模型（chara-q / skin-models）：取主体底部 25% 脚底切片中心（避开侧伸长尾巴/武器），水平 0° 轻压脚底阴影边缘（width<=27%画布，opacity=0.34）
 
 干净无水印原图来源：
@@ -40,9 +40,9 @@ PORTRAIT_PRESET = dict(
     width_ratio=0.26,
     max_canvas_ratio=0.22,
     min_px=96,
-    opacity=0.36,
+    opacity=0.38,
     rotate=0.0,
-    anchor="portrait-bottom-right",
+    anchor="portrait-smart-lower",
 )
 
 MODEL_PRESET = dict(
@@ -64,6 +64,86 @@ def load_trimmed_logo() -> tuple[Image.Image, Path]:
     raise FileNotFoundError(f"Logo 不存在，已检查: {[str(p) for p in LOGO_CANDIDATES]}")
 
 
+def _build_integral(mask_bin: Image.Image) -> tuple[list[int], int]:
+    w, h = mask_bin.size
+    raw = mask_bin.tobytes()
+    stride = w + 1
+    integ = [0] * ((h + 1) * stride)
+    for y in range(h):
+        row_off = y * w
+        cur_off = (y + 1) * stride
+        prev_off = y * stride
+        row_sum = 0
+        for x in range(w):
+            if raw[row_off + x] > 0:
+                row_sum += 1
+            integ[cur_off + x + 1] = integ[prev_off + x + 1] + row_sum
+    return integ, stride
+
+
+def _rect_sum(integ: list[int], stride: int, x1: int, y1: int, x2: int, y2: int) -> int:
+    return (
+        integ[y2 * stride + x2]
+        - integ[y1 * stride + x2]
+        - integ[y2 * stride + x1]
+        + integ[y1 * stride + x1]
+    )
+
+
+def _find_smart_lower_anchor(
+    alpha: Image.Image,
+    target_w: int,
+    target_h: int,
+) -> tuple[int, int]:
+    w, h = alpha.size
+    # alpha > 28 过滤极淡孤立杂线（如原图边缘残留 8~25 的半透明像素）
+    mask_bin = alpha.point(lambda v: 255 if v > 28 else 0)
+    bbox = mask_bin.getbbox() or (0, 0, w, h)
+    bx1, by1, bx2, by2 = bbox
+    bw, bh = max(1, bx2 - bx1), max(1, by2 - by1)
+
+    integ, stride = _build_integral(mask_bin)
+    area = max(1, target_w * target_h)
+
+    # 下半身安全带：从主体高度 56% 到底边，硬性避开脸部与胸口
+    y_min = max(8, int(by1 + bh * 0.56))
+    y_max = min(h - target_h - 8, by2 - int(target_h * 0.5))
+    if y_max < y_min:
+        y_min = max(8, h - target_h - 8)
+        y_max = y_min
+    x_min = max(8, bx1)
+    x_max = min(w - target_w - 8, bx2 - target_w)
+    if x_max < x_min:
+        x_min = max(8, (w - target_w) // 2)
+        x_max = x_min
+
+    cx_pref = (bx1 + bx2) / 2.0 + bw * 0.04
+    step = max(6, min(14, target_w // 18))
+
+    candidates: list[tuple[int, int, float]] = []
+    max_cov = 0.0
+    for y in range(y_min, y_max + 1, step):
+        for x in range(x_min, x_max + 1, step):
+            cov = _rect_sum(integ, stride, x, y, x + target_w, y + target_h) / area
+            if cov > max_cov:
+                max_cov = cov
+            candidates.append((x, y, cov))
+
+    threshold = min(0.75, max_cov * 0.92) if max_cov > 0 else 0.0
+    best_pos = (x_min, y_max)
+    best_score = -1e9
+    for x, y, cov in candidates:
+        if cov < threshold:
+            continue
+        y_norm = (y - y_min) / max(1, y_max - y_min)
+        cx_dist = abs((x + target_w / 2.0) - cx_pref) / max(1.0, bw)
+        score = cov * 1.4 + y_norm * 0.85 - cx_dist * 0.35
+        if score > best_score:
+            best_score = score
+            best_pos = (x, y)
+    return best_pos
+
+
 def apply_watermark(
     bg: Image.Image,
     logo_img: Image.Image,
@@ -71,9 +151,9 @@ def apply_watermark(
     width_ratio: float = 0.26,
     max_canvas_ratio: float = 0.22,
     min_px: int = 96,
-    opacity: float = 0.36,
+    opacity: float = 0.38,
     rotate: float = 0.0,
-    anchor: str = "portrait-bottom-right",
+    anchor: str = "portrait-smart-lower",
 ) -> Image.Image:
     w, h = bg.size
     alpha = bg.getchannel("A")
@@ -103,12 +183,7 @@ def apply_watermark(
         paste_x = int(foot_cx - logo.width * 0.5)
         paste_y = int(by2 - logo.height * 0.88)
     else:
-        slice_top = int(by1 + bh * 0.70)
-        base_mask = mask_bin.crop((0, slice_top, w, by2))
-        bb = base_mask.getbbox()
-        rx = bb[2] if bb else bx2
-        paste_x = int(rx - logo.width * 1.05)
-        paste_y = int(by2 - logo.height * 1.12)
+        paste_x, paste_y = _find_smart_lower_anchor(alpha, logo.width, logo.height)
 
     paste_x = max(8, min(paste_x, w - logo.width - 8))
     paste_y = max(8, min(paste_y, h - logo.height - 8))
