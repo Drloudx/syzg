@@ -48,7 +48,7 @@ export const NAV_CATEGORY_DEFINITIONS = [
     adminTitle: '核心图鉴',
     paths: [
       '/items', '/heroes', '/pets', '/equip', '/monsters',
-      '/tasks', '/dungeons', '/chapters', '/skins', '/relics', '/runes', '/furniture', '/facilities',
+      '/tasks', '/dungeons', '/chapters', '/skins', '/runes', '/relics', '/furniture', '/facilities',
       '/events', '/recipes', '/achievement', '/diary',
       /* 日常计划放图鉴资料末尾：它读的是关卡与掉落，性质接近图鉴 */
       '/daily',

@@ -14,7 +14,7 @@
 
     <template v-else>
       <div v-if="errorMessage" class="comments-error" role="alert">
-        <UiEmptyState :text="errorDisplayText">
+        <UiEmptyState :card="false" :text="errorDisplayText">
           <template #action>
             <UiButton variant="secondary" size="sm" @click="load()">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -357,7 +357,7 @@
             </li>
           </template>
         </ul>
-        <UiEmptyState v-else class="comments-empty" :text="readOnly ? '还没有讨论' : '还没有人讨论，来说两句吧'" />
+        <UiEmptyState v-else class="comments-empty" :card="false" :text="readOnly ? '还没有讨论' : '还没有人讨论，来说两句吧'" />
 
         <!--
           分页入口：**没有按钮**。往上/往下翻到边界就自动加载（见 listRoot 上的滚动监听）——
@@ -475,7 +475,6 @@
         :page-label="props.pageLabel"
         :variant="props.variant"
         @posted="onPosted"
-        @locate-posted="onLocatePosted"
       />
     </template>
   </UiSection>
@@ -896,11 +895,6 @@ async function onPosted(data) {
     return
   }
   await addPostedComment(comment)
-}
-
-function onLocatePosted(id) {
-  if (!id) return
-  scrollToComment(id)
 }
 
 /**

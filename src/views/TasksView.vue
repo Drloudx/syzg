@@ -17,6 +17,12 @@
         >
           {{ o.label }}
         </UiFilterPill>
+
+        <template v-if="!currentSubOptions.length" #right>
+          <div class="tasks-counter">
+            共 <span class="count-num">{{ filteredTasks.length }}</span> / {{ tasks.length }} 项
+          </div>
+        </template>
       </UiFilterRow>
 
       <!-- 子分类筛选行（二级） -->
@@ -32,7 +38,7 @@
 
         <template #right>
           <div class="tasks-counter">
-            数量：<span class="count-num">{{ filteredTasks.length }}</span> / {{ tasks.length }}
+            共 <span class="count-num">{{ filteredTasks.length }}</span> / {{ tasks.length }} 项
           </div>
         </template>
       </UiFilterRow>
@@ -60,24 +66,19 @@
         :key="item.id"
         :data-task-id="item.id"
         class="task-list-row"
+        :class="`is-type-${item.type}`"
         clickable
         @click="openDetail(item)"
       >
         <div class="task-card-main">
-          <div class="task-card-icon">
-            <img
-              :src="getImageUrl(`/images/TaskPanel/task_tag${item.type}.webp`)"
-              :alt="item.typeLabel"
-              class="task-card-icon-img"
-              loading="lazy"
-              @error="handleImgError"
-            />
-          </div>
           <div class="task-card-info">
             <div class="task-card-name-row">
+              <span class="task-type-badge" :class="`is-type-${item.type}`">
+                <span class="task-type-gem" aria-hidden="true"></span>
+                <span class="task-type-label">{{ item.typeLabel }}</span>
+              </span>
               <span class="task-card-name">{{ item.name }}</span>
-              <UiTag tone="wood">{{ item.typeLabel }}</UiTag>
-              <UiTag tone="wood">{{ item.subLabel }}</UiTag>
+              <span v-if="item.subLabel && item.subLabel !== item.typeLabel" class="task-sub-pill">{{ item.subLabel }}</span>
               <UiTag v-if="item.close" tone="danger">已下架</UiTag>
             </div>
             <div class="task-card-des">{{ item.des || '（无描述）' }}</div>
@@ -87,7 +88,7 @@
               不在模板里重复调用 —— 虚拟网格会反复渲染可见行。
             -->
             <div v-if="dialogHits[item.id]" class="task-card-dialog-hit">
-              <span class="task-card-dialog-hit-label">剧情</span>
+              <span class="task-card-dialog-hit-label">剧情命中</span>
               <span class="task-card-dialog-hit-text">{{ dialogHits[item.id].snippet }}</span>
             </div>
           </div>
@@ -104,12 +105,28 @@
               <img :src="getImageUrl(rw.icon)" :alt="rw.name" class="task-card-reward-icon" loading="lazy" @error="handleImgError" />
               <span class="task-card-reward-count">{{ countText(rw) }}</span>
             </div>
+            <span v-if="item.reward.entries.length > 4" class="task-card-reward-more" :title="`共 ${item.reward.entries.length} 项奖励`">
+              +{{ item.reward.entries.length - 4 }}
+            </span>
           </div>
-          <span class="task-card-arrow">›</span>
+          <span class="task-card-arrow" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 3.5 10.5 8 6 12.5" />
+            </svg>
+          </span>
         </template>
       </UiListRow>
       </template>
-      <template #empty><UiEmptyState text="未找到符合条件的任务" /></template>
+      <template #empty>
+        <UiEmptyState
+          text="未找到符合条件的任务"
+          :hint="hasActiveTaskFilter ? '可尝试更换关键词，或清空当前筛选条件' : ''"
+        >
+          <template v-if="hasActiveTaskFilter" #action>
+            <UiButton variant="secondary" size="sm" @click="resetTaskFilters">清空筛选</UiButton>
+          </template>
+        </UiEmptyState>
+      </template>
     </UiVirtualGrid>
 
     <UiBackToTop scroll-container="#tasksGridScroll" />
@@ -124,108 +141,141 @@
       @close="closeDetail"
     >
       <template v-if="selectedTask">
-        <!-- 徽标行 -->
-        <div class="detail-badges">
-          <UiTag tone="wood">{{ selectedTask.typeLabel }}</UiTag>
-          <UiTag tone="wood">{{ selectedTask.subLabel }}</UiTag>
-        </div>
-
         <UiEmptyState v-if="detailLoading && !Array.isArray(selectedTask.steps)" type="loading" text="正在加载任务详情..." />
         <UiEmptyState v-else-if="detailError && !Array.isArray(selectedTask.steps)" type="error" :text="detailError">
           <template #action><UiButton @click="openDetail(selectedTask)">重试</UiButton></template>
         </UiEmptyState>
         <template v-else-if="Array.isArray(selectedTask.steps)">
-        <!-- 接取信息与背景 -->
-        <UiSection title="接取信息与背景">
-          <!--
-            NPC 行只在**解析出名字**时渲染。
-            查不到名字的 uid（实测 25 个）不再显示「未知（内部 id）」—— 游戏任务界面
-            （`TaskPanel.cs:385-386`）只显示步骤名与描述，步骤级本就没有 NPC 行。
-          -->
-          <UiInfoRow v-if="npcText(selectedTask.getTask.npc)" label="接取 NPC" :value="npcText(selectedTask.getTask.npc)" />
-          <UiInfoRow v-else-if="npcText(selectedTask.startNpc)" label="起始 NPC" :value="npcText(selectedTask.startNpc)" />
-          <!--
-            🔴 标签是「任务地点」而不是「起始地点」。
-            该值取自**第 1 步的 stepPosition**（执行地点），不是接取点 ——
-            如 `wt_yz_02` 接取 NPC 在驿站、首步是狩猎，值是「碎石小径」。
-            叫「起始地点」会让人误以为要去那里接任务。
-          -->
-          <UiInfoRow v-if="selectedTask.startLocation" label="任务地点" :value="selectedTask.startLocation" />
-          <UiInfoRow label="接取条件" :value="selectedTask.getTask.condition" />
-          <!-- 交互对话：场景 NPC 搭话时的那句话（小车 NPC 的 title 已是名字，不重复显示） -->
-          <UiInfoRow v-if="selectedTask.getTask.npc?.line" label="交互对话" :value="selectedTask.getTask.npc.line" />
-          <div v-if="selectedTask.getTask.dialog" class="get-task-dialog-row">
-            <div class="step-dialog-header">
-              <span class="step-dialog-label">任务目标</span>
-              <!-- 剧情未收录：不渲染展开按钮，也不显示内部 id -->
-              <span v-if="selectedTask.getTask.dialog.missing" class="dialog-missing">（该剧情未收录）</span>
-              <div v-else-if="!selectedTask.getTask.dialog.isText" class="dialog-actions">
-                <UiButton variant="secondary" size="sm" @click="toggleDialog('getTask', selectedTask.getTask.dialog.raw)">
-                  {{ dialogOpen['getTask'] ? '▲ 收起剧情文本' : '▼ 展开剧情文本' }}
-                </UiButton>
-                <span v-if="selectedTask.getTask.dialog.name" class="dialog-name-label">{{ selectedTask.getTask.dialog.name }}</span>
-                <span v-if="dialogLoading['getTask']" class="dialog-loading">剧情读取中...</span>
+        <!-- 顶部任务概览头卡（整合分类徽标、接取信息与简介背景） -->
+        <div class="task-hero-card" :class="`is-type-${selectedTask.type}`">
+          <div class="task-hero-head">
+            <div class="task-hero-meta">
+              <div class="detail-badges">
+                <span class="task-type-badge" :class="`is-type-${selectedTask.type}`">
+                  <span class="task-type-gem" aria-hidden="true"></span>
+                  <span class="task-type-label">{{ selectedTask.typeLabel }}</span>
+                </span>
+                <span v-if="selectedTask.subLabel && selectedTask.subLabel !== selectedTask.typeLabel" class="task-sub-pill">{{ selectedTask.subLabel }}</span>
+                <span v-if="selectedTask.steps.length" class="task-step-count-pill">共 {{ selectedTask.steps.length }} 步</span>
               </div>
-              <span v-else class="dialog-raw">{{ selectedTask.getTask.dialog.raw }}</span>
+              <p class="task-des">{{ selectedTask.des || '（无描述）' }}</p>
             </div>
-            <DialogLines v-if="dialogOpen['getTask'] && dialogContent['getTask']" :lines="dialogContent['getTask']" />
           </div>
-          <p class="task-des">{{ selectedTask.des || '（无描述）' }}</p>
+
           <blockquote v-if="selectedTask.des2" class="des2-quote">
-            📜 委托契约书：{{ selectedTask.des2 }}
+            <span class="des2-quote-title">委托契约书</span>
+            <span class="des2-quote-body">{{ selectedTask.des2 }}</span>
           </blockquote>
-        </UiSection>
 
-        <!-- 前置任务：包含解锁本任务或推进自动添加本任务的上游任务 -->
-        <UiSection v-if="selectedTask.predecessorTasks && selectedTask.predecessorTasks.length" title="前置任务" class="task-predecessor-section">
-          <div class="task-follow-up-list chip-group">
-            <button
-              v-for="task in selectedTask.predecessorTasks"
-              :key="task.id"
-              type="button"
-              class="task-link-chip"
-              :title="`查看前置任务《${task.name}》`"
-              @click="openTaskById(task.id)"
-            >{{ task.name }}</button>
+          <div class="task-hero-rows">
+            <!--
+              NPC 行只在**解析出名字**时渲染。
+              查不到名字的 uid（实测 25 个）不再显示「未知（内部 id）」—— 游戏任务界面
+              （`TaskPanel.cs:385-386`）只显示步骤名与描述，步骤级本就没有 NPC 行。
+            -->
+            <UiInfoRow v-if="npcText(selectedTask.getTask.npc)" label="接取 NPC" :value="npcText(selectedTask.getTask.npc)" />
+            <UiInfoRow v-else-if="npcText(selectedTask.startNpc)" label="起始 NPC" :value="npcText(selectedTask.startNpc)" />
+            <!--
+              🔴 标签是「任务地点」而不是「起始地点」。
+              该值取自**第 1 步的 stepPosition**（执行地点），不是接取点 ——
+              如 `wt_yz_02` 接取 NPC 在驿站、首步是狩猎，值是「碎石小径」。
+              叫「起始地点」会让人误以为要去那里接任务。
+            -->
+            <UiInfoRow v-if="selectedTask.startLocation" label="任务地点" :value="selectedTask.startLocation" />
+            <UiInfoRow label="接取条件" :value="selectedTask.getTask.condition" />
+            <!-- 交互对话：场景 NPC 搭话时的那句话（小车 NPC 的 title 已是名字，不重复显示） -->
+            <UiInfoRow v-if="selectedTask.getTask.npc?.line" label="交互对话" :value="selectedTask.getTask.npc.line" />
+            <div v-if="selectedTask.getTask.dialog" class="get-task-dialog-row">
+              <div class="step-dialog-header">
+                <span class="step-dialog-label">任务目标</span>
+                <!-- 剧情未收录：不渲染展开按钮，也不显示内部 id -->
+                <span v-if="selectedTask.getTask.dialog.missing" class="dialog-missing">（该剧情未收录）</span>
+                <div v-else-if="!selectedTask.getTask.dialog.isText" class="dialog-actions">
+                  <UiButton variant="secondary" size="sm" @click="toggleDialog('getTask', selectedTask.getTask.dialog.raw)">
+                    {{ dialogOpen['getTask'] ? '▲ 收起剧情文本' : '▼ 展开剧情文本' }}
+                  </UiButton>
+                  <span v-if="selectedTask.getTask.dialog.name" class="dialog-name-label">{{ selectedTask.getTask.dialog.name }}</span>
+                  <span v-if="dialogLoading['getTask']" class="dialog-loading">剧情读取中...</span>
+                </div>
+                <span v-else class="dialog-raw">{{ selectedTask.getTask.dialog.raw }}</span>
+              </div>
+              <DialogLines v-if="dialogOpen['getTask'] && dialogContent['getTask']" :lines="dialogContent['getTask']" />
+            </div>
           </div>
-        </UiSection>
+        </div>
 
-        <!-- 完成后直接加入当前任务列表，与仅开放接取资格的 unlockTask 分开。 -->
-        <UiSection v-if="selectedTask.addTasks.length" title="后续任务" class="task-follow-up-section">
-          <div class="task-follow-up-list chip-group">
-            <!-- 可点击：任务链导航是 Wiki 查任务的核心路径，原先只能复制名字去搜索 -->
-            <button
-              v-for="task in selectedTask.addTasks"
-              :key="task.id"
-              type="button"
-              class="task-link-chip"
-              :title="`查看《${task.name}》`"
-              @click="openTaskById(task.id)"
-            >{{ task.name }}</button>
+        <!-- 任务关联（收拢前置、后续与解锁，保留语义钩子 class） -->
+        <UiSection
+          v-if="(selectedTask.predecessorTasks && selectedTask.predecessorTasks.length) || selectedTask.addTasks.length || selectedTask.unlockTasks.length || selectedTask.unlockStages.length"
+          title="任务链与解锁"
+          class="task-relations-section"
+        >
+          <div class="task-relations-box">
+            <UiInfoRow
+              v-if="selectedTask.predecessorTasks && selectedTask.predecessorTasks.length"
+              label="前置任务"
+              class="task-predecessor-section"
+            >
+              <div class="task-follow-up-list chip-group">
+                <button
+                  v-for="task in selectedTask.predecessorTasks"
+                  :key="task.id"
+                  type="button"
+                  class="task-link-chip is-prev"
+                  :title="`查看前置任务《${task.name}》`"
+                  @click="openTaskById(task.id)"
+                ><span class="task-link-dir" aria-hidden="true">‹</span>{{ task.name }}</button>
+              </div>
+            </UiInfoRow>
+
+            <!-- 完成后直接加入当前任务列表，与仅开放接取资格的 unlockTask 分开。 -->
+            <UiInfoRow
+              v-if="selectedTask.addTasks.length"
+              label="后续任务"
+              class="task-follow-up-section"
+            >
+              <div class="task-follow-up-list chip-group">
+                <!-- 可点击：任务链导航是 Wiki 查任务的核心路径，原先只能复制名字去搜索 -->
+                <button
+                  v-for="task in selectedTask.addTasks"
+                  :key="task.id"
+                  type="button"
+                  class="task-link-chip is-next"
+                  :title="`查看《${task.name}》`"
+                  @click="openTaskById(task.id)"
+                >{{ task.name }}<span class="task-link-dir" aria-hidden="true">›</span></button>
+              </div>
+            </UiInfoRow>
+
+            <UiInfoRow
+              v-if="selectedTask.unlockTasks.length"
+              label="解锁任务"
+              class="task-unlock-section"
+            >
+              <span class="chip-group">
+                <button
+                  v-for="ut in selectedTask.unlockTasks"
+                  :key="ut.id"
+                  type="button"
+                  class="task-link-chip is-unlock"
+                  :title="`查看《${ut.name}》`"
+                  @click="openTaskById(ut.id)"
+                >{{ ut.name === ut.id ? ut.id : ut.name }}<span class="task-link-dir" aria-hidden="true">›</span></button>
+              </span>
+            </UiInfoRow>
+
+            <UiInfoRow
+              v-if="selectedTask.unlockStages.length"
+              label="解锁关卡"
+              class="task-unlock-section"
+            >
+              <span class="chip-group">
+                <span v-for="us in selectedTask.unlockStages" :key="us.id" class="task-stage-chip">
+                  {{ us.label }}<template v-if="us.sub">（{{ us.sub }}）</template>
+                </span>
+              </span>
+            </UiInfoRow>
           </div>
-        </UiSection>
-
-        <!-- 解锁信息 -->
-        <UiSection v-if="selectedTask.unlockTasks.length || selectedTask.unlockStages.length" title="解锁信息" class="task-unlock-section">
-          <UiInfoRow v-if="selectedTask.unlockTasks.length" label="解锁任务">
-            <span class="chip-group">
-              <button
-                v-for="ut in selectedTask.unlockTasks"
-                :key="ut.id"
-                type="button"
-                class="task-link-chip"
-                :title="`查看《${ut.name}》`"
-                @click="openTaskById(ut.id)"
-              >{{ ut.name === ut.id ? ut.id : ut.name }}</button>
-            </span>
-          </UiInfoRow>
-          <UiInfoRow v-if="selectedTask.unlockStages.length" label="解锁关卡">
-            <span class="chip-group">
-              <UiTag v-for="us in selectedTask.unlockStages" :key="us.id">
-                {{ us.label }}<template v-if="us.sub">（{{ us.sub }}）</template>
-              </UiTag>
-            </span>
-          </UiInfoRow>
         </UiSection>
 
         <!-- 任务奖励 -->
@@ -244,6 +294,11 @@
 
         <!-- 任务步骤 -->
         <UiSection :title="`任务步骤（${selectedTask.steps.length}）`">
+          <template v-if="selectedTask.steps.length > 1" #title-end>
+            <button type="button" class="steps-toggle-all-btn" @click="toggleAllSteps">
+              {{ allStepsExpanded ? '收起全部步骤' : '展开全部步骤' }}
+            </button>
+          </template>
           <div class="step-list">
             <UiAccordion
               v-for="(step, sIdx) in selectedTask.steps"
@@ -255,7 +310,7 @@
               <template #title>
                 <span class="step-no">步骤 {{ step.index }}</span>
                 <span class="step-title">{{ step.name || '（无名步骤）' }}</span>
-                <UiTag tone="accent" class="step-type-tag">{{ step.typeName }}</UiTag>
+                <span class="step-type-tag">{{ step.typeName }}</span>
               </template>
 
               <div class="step-body">
@@ -879,6 +934,34 @@ const toggleStep = (idx) => {
   openSteps.value[idx] = !openSteps.value[idx]
 }
 
+const hasActiveTaskFilter = computed(() => (
+  Boolean(searchQuery.value.trim()) || filterType.value !== 'all' || filterSub.value !== 'all'
+))
+
+const resetTaskFilters = () => {
+  searchQuery.value = ''
+  filterType.value = 'all'
+  filterSub.value = 'all'
+}
+
+const allStepsExpanded = computed(() => {
+  const steps = selectedTask.value?.steps
+  if (!Array.isArray(steps) || !steps.length) return false
+  return steps.every((_, i) => !!openSteps.value[i])
+})
+
+const toggleAllSteps = () => {
+  const steps = selectedTask.value?.steps
+  if (!Array.isArray(steps) || !steps.length) return
+  if (allStepsExpanded.value) {
+    openSteps.value = {}
+  } else {
+    const next = {}
+    steps.forEach((_, i) => { next[i] = true })
+    openSteps.value = next
+  }
+}
+
 const toggleDialog = async (key, dialogId) => {
   if (dialogOpen.value[key]) {
     dialogOpen.value[key] = false
@@ -1041,55 +1124,125 @@ watch(
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
-  padding: 0 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(143, 115, 81, 0.12);
+  border: 1px solid rgba(143, 115, 81, 0.22);
+}
+.tasks-counter .count-num {
+  color: var(--text-main);
+  font-weight: 800;
+}
+.dark-mode .tasks-counter,
+.dark-theme .tasks-counter {
+  background: rgba(212, 174, 108, 0.12);
+  border-color: rgba(212, 174, 108, 0.24);
 }
 
-/* ---------- 任务列表（UiCardGrid 内通栏行布局） ---------- */
+/* ---------- 任务列表（UiCardGrid 内通栏卡片流） ---------- */
 .tasks-card-grid :deep(.ui-card-grid) {
   grid-template-columns: minmax(0, 1fr);
   align-content: flex-start;
-  gap: 6px;
+  gap: 8px;
 }
-/* 任务行：使用兑换卡片同款不透明暖纸底，隔绝背后地图线条透字（保持 1px 边框与原内边距） */
+/* 暖羊皮纸实体卡片：隔绝地图底纹透字，干净四边描边 */
 .tasks-card-grid :deep(.ui-list-row) {
-  background-color: #e8dac1;
-  border-color: var(--border-soft, rgba(143, 115, 81, 0.34));
-  border-bottom-color: var(--border-color, #8f7351);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #efe3ca 0%, #e7d8b9 100%);
+  border: 1px solid rgba(143, 115, 81, 0.36);
+  border-bottom-color: rgba(119, 91, 58, 0.5);
+  border-radius: 9px;
+  padding: 12px 15px;
+  box-shadow: 0 2px 6px rgba(62, 42, 20, 0.08);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+.tasks-card-grid :deep(.ui-list-row:hover) {
+  transform: translateY(-1px);
+  border-color: rgba(168, 125, 52, 0.78);
+  box-shadow: 0 5px 14px rgba(62, 42, 20, 0.14);
 }
 .dark-mode .tasks-card-grid :deep(.ui-list-row),
 .dark-theme .tasks-card-grid :deep(.ui-list-row) {
-  background-color: #34271b;
-  border-color: rgba(143, 115, 81, 0.38);
-  border-bottom-color: rgba(143, 115, 81, 0.55);
+  background: linear-gradient(180deg, #3a2c1e 0%, #312418 100%);
+  border-color: rgba(164, 130, 86, 0.32);
+  border-bottom-color: rgba(164, 130, 86, 0.48);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
 }
+.dark-mode .tasks-card-grid :deep(.ui-list-row:hover),
+.dark-theme .tasks-card-grid :deep(.ui-list-row:hover) {
+  border-color: rgba(218, 178, 106, 0.72);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36);
+}
+
 .task-list-row {
   grid-column: 1 / -1;
 }
 .task-card-main {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
-.task-card-icon {
-  width: 52px;
-  height: 52px;
-  flex-shrink: 0;
-  display: flex;
+
+/* 高清还原游戏原版「深木菱钻徽牌」（主线橘金 / 支线碧青 / 委托草绿 / 伙伴香槟金 / 活动绯紫） */
+.task-type-badge {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 6px;
+  padding: 2px 9px 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #423326 0%, #2d2219 100%);
+  border: 1px solid rgba(196, 160, 102, 0.34);
+  box-shadow: 0 1px 3px rgba(38, 24, 12, 0.24), inset 0 1px 0 rgba(255, 240, 212, 0.12);
+  color: #efe0bf;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
-.task-card-icon-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+.dark-mode .task-type-badge,
+.dark-theme .task-type-badge {
+  background: linear-gradient(180deg, #2b2017 0%, #1e150e 100%);
+  border-color: rgba(214, 178, 114, 0.36);
+  color: #f3e4c3;
+}
+.task-type-gem {
+  width: 7.5px;
+  height: 7.5px;
+  border-radius: 1.5px;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #ffc45e 0%, #e57f1f 100%);
+  box-shadow: 0 0 4px rgba(243, 161, 59, 0.55);
+}
+.task-type-badge.is-type-2 .task-type-gem {
+  background: linear-gradient(135deg, #6ef0e8 0%, #24a9a8 100%);
+  box-shadow: 0 0 4px rgba(53, 199, 196, 0.55);
+}
+.task-type-badge.is-type-3 .task-type-gem {
+  background: linear-gradient(135deg, #c6eb5a 0%, #7fb223 100%);
+  box-shadow: 0 0 4px rgba(152, 196, 55, 0.55);
+}
+.task-type-badge.is-type-4 .task-type-gem {
+  background: linear-gradient(135deg, #f3d7ad 0%, #c19563 100%);
+  box-shadow: 0 0 4px rgba(213, 178, 130, 0.5);
+}
+.task-type-badge.is-type-5 .task-type-gem {
+  background: linear-gradient(135deg, #f885ff 0%, #c139ca 100%);
+  box-shadow: 0 0 4px rgba(217, 85, 223, 0.55);
+}
+.task-type-label {
+  line-height: 1.35;
 }
 .task-card-info {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
 }
 .task-card-name-row {
   display: flex;
@@ -1098,13 +1251,47 @@ watch(
   flex-wrap: wrap;
 }
 .task-card-name {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text-main);
+  letter-spacing: 0.2px;
 }
+
+/* 轻质章节与步数胶囊 */
+.task-sub-pill,
+.task-step-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+.task-sub-pill {
+  color: var(--text-muted);
+  background: rgba(114, 86, 52, 0.1);
+  border: 1px solid rgba(143, 115, 81, 0.28);
+  font-weight: 600;
+}
+.dark-mode .task-sub-pill,
+.dark-theme .task-sub-pill {
+  color: #d9c5a5;
+  background: rgba(255, 240, 212, 0.08);
+  border-color: rgba(182, 146, 98, 0.26);
+}
+.task-step-count-pill {
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px dashed rgba(143, 115, 81, 0.36);
+  font-weight: 600;
+}
+
 .task-card-des {
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.58;
   color: var(--text-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1113,28 +1300,40 @@ watch(
   word-break: break-word;
 }
 /*
- * 剧情命中行：用强调色与前面加标签，与「任务描述」区分开 ——
- * 否则用户会以为那句话是任务描述的一部分。
+ * 剧情命中行：用暖金便签底与标签，与「任务描述」清晰区分。
  */
 .task-card-dialog-hit {
   display: flex;
   gap: 6px;
   align-items: baseline;
-  margin-top: 4px;
+  margin-top: 2px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(168, 125, 52, 0.1);
+  border: 1px solid rgba(168, 125, 52, 0.22);
   font-size: 12px;
-  line-height: 1.6;
-  color: var(--accent-ink);
+  line-height: 1.55;
+  color: var(--text-main);
   word-break: break-word;
+}
+.dark-mode .task-card-dialog-hit,
+.dark-theme .task-card-dialog-hit {
+  background: rgba(212, 168, 86, 0.12);
+  border-color: rgba(212, 168, 86, 0.26);
 }
 .task-card-dialog-hit-label {
   flex: 0 0 auto;
-  padding: 0 4px;
-  border: 1px solid var(--border-soft);
-  border-radius: 3px;
+  padding: 0 5px;
+  border-radius: 4px;
   font-size: 11px;
   font-weight: 700;
-  color: var(--accent-ink);
-  background: var(--paper-solid);
+  color: #6b4310;
+  background: rgba(185, 122, 38, 0.18);
+}
+.dark-mode .task-card-dialog-hit-label,
+.dark-theme .task-card-dialog-hit-label {
+  color: #f3ce8d;
+  background: rgba(212, 160, 74, 0.22);
 }
 .task-card-dialog-hit-text {
   display: -webkit-box;
@@ -1148,17 +1347,28 @@ watch(
   line-height: 1.6;
   color: var(--text-muted);
 }
+
+/* 右侧奖励胶囊组 + 箭头 */
 .task-card-rewards {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 5px;
 }
 .task-card-reward {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
+  padding: 3px 7px 3px 5px;
+  border-radius: 999px;
+  background: rgba(250, 243, 228, 0.72);
+  border: 1px solid rgba(143, 115, 81, 0.26);
+}
+.dark-mode .task-card-reward,
+.dark-theme .task-card-reward {
+  background: rgba(26, 18, 12, 0.5);
+  border-color: rgba(164, 130, 86, 0.26);
 }
 .task-card-reward-icon {
   width: 18px;
@@ -1167,26 +1377,82 @@ watch(
 }
 .task-card-reward-count {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+.task-card-reward-more {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: rgba(114, 86, 52, 0.12);
+  border: 1px solid rgba(143, 115, 81, 0.24);
 }
 .task-card-arrow {
-  color: var(--text-faint);
-  font-size: 20px;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+.task-card-arrow svg {
+  display: block;
+}
+.tasks-card-grid :deep(.ui-list-row:hover) .task-card-arrow {
+  transform: translateX(2px);
+  color: #7c4f13;
+  background: rgba(185, 122, 38, 0.14);
+}
+.dark-mode .tasks-card-grid :deep(.ui-list-row:hover) .task-card-arrow,
+.dark-theme .tasks-card-grid :deep(.ui-list-row:hover) .task-card-arrow {
+  color: #f2cb86;
+  background: rgba(218, 178, 106, 0.16);
 }
 
-/* ---------- 详情 ---------- */
+/* ---------- 详情弹窗 ---------- */
+.task-hero-card {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(247, 238, 220, 0.85) 0%, rgba(235, 221, 194, 0.88) 100%);
+  border: 1px solid rgba(143, 115, 81, 0.36);
+  box-shadow: 0 2px 8px rgba(62, 42, 20, 0.06);
+}
+.dark-mode .task-hero-card,
+.dark-theme .task-hero-card {
+  background: linear-gradient(180deg, rgba(58, 44, 30, 0.92) 0%, rgba(46, 35, 24, 0.94) 100%);
+  border-color: rgba(164, 130, 86, 0.32);
+}
+.task-hero-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.task-hero-meta {
+  flex: 1;
+  min-width: 0;
+}
 .detail-badges {
   display: flex;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 .task-des {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: 14px;
-  line-height: 1.75;
+  line-height: 1.72;
   color: var(--text-main);
   white-space: pre-wrap;
   word-break: break-word;
@@ -1194,16 +1460,63 @@ watch(
   -webkit-font-smoothing: antialiased;
 }
 .des2-quote {
-  margin: 8px 0 0;
-  padding: 10px 12px;
-  background: rgba(138, 106, 31, 0.10);
-  border-left: 3px solid var(--gold);
-  border-radius: 4px;
+  margin: 12px 0 0;
+  padding: 10px 13px;
+  background: rgba(168, 125, 52, 0.1);
+  border: 1px solid rgba(168, 125, 52, 0.28);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dark-mode .des2-quote,
+.dark-theme .des2-quote {
+  background: rgba(212, 168, 86, 0.11);
+  border-color: rgba(212, 168, 86, 0.26);
+}
+.des2-quote-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  color: #7c5216;
+}
+.dark-mode .des2-quote-title,
+.dark-theme .des2-quote-title {
+  color: #e9c47f;
+}
+.des2-quote-body {
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.68;
   color: var(--text-main);
   white-space: pre-wrap;
   word-break: break-word;
+}
+.task-hero-rows {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(143, 115, 81, 0.34);
+}
+.task-hero-rows :deep(.ui-info-row__value),
+.task-relations-box :deep(.ui-info-row__value),
+.step-body :deep(.ui-info-row__value) {
+  text-align: left;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+/* 任务链与解锁收拢盒 */
+.task-relations-box {
+  padding: 6px 14px;
+  border-radius: 9px;
+  background: rgba(246, 237, 219, 0.68);
+  border: 1px solid rgba(143, 115, 81, 0.3);
+}
+.dark-mode .task-relations-box,
+.dark-theme .task-relations-box {
+  background: rgba(54, 41, 28, 0.72);
+  border-color: rgba(164, 130, 86, 0.28);
 }
 
 /* 剧情对话独立行（满宽，消除左侧空隙） */
@@ -1212,12 +1525,13 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 7px 2px;
+  padding: 8px 2px;
   border-bottom: 1px dashed var(--border-soft, rgba(143, 115, 81, 0.45));
   width: 100%;
   box-sizing: border-box;
 }
-.step-dialog-row:last-child {
+.step-dialog-row:last-child,
+.get-task-dialog-row:last-child {
   border-bottom: none;
 }
 .step-dialog-header {
@@ -1229,20 +1543,44 @@ watch(
   width: 100%;
 }
 .step-dialog-label {
-  flex: 0 0 75px;
-  width: 75px;
+  flex: 0 0 76px;
+  width: 76px;
   flex-shrink: 0;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-muted, #6b5134);
   white-space: nowrap;
 }
 
-/* 详情弹窗与步骤内所有 label 固定宽度（75px），确保右侧内容垂直基准线绝对对齐 */
-:deep(.ui-info-row__label) {
-  flex: 0 0 75px;
-  width: 75px;
+/* 横向信息行固定 label 宽度（76px）确保右侧基准线对齐；纵向 stacked 行不限制高度避免产生空白断层 */
+:deep(.ui-info-row:not(.is-stacked) .ui-info-row__label) {
+  flex: 0 0 76px;
+  width: 76px;
   flex-shrink: 0;
+  font-size: 13px;
+}
+:deep(.ui-info-row.is-stacked) {
+  gap: 6px;
+}
+:deep(.ui-info-row.is-stacked .ui-info-row__label) {
+  flex: 0 0 auto;
+  width: auto;
+  font-size: 13px;
+}
+:deep(.ui-info-row.is-stacked .ui-info-row__value) {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 7px;
+  background: rgba(143, 115, 81, 0.08);
+  border: 1px solid rgba(143, 115, 81, 0.2);
+  font-size: 13px;
+  line-height: 1.68;
+  box-sizing: border-box;
+}
+.dark-mode :deep(.ui-info-row.is-stacked .ui-info-row__value),
+.dark-theme :deep(.ui-info-row.is-stacked .ui-info-row__value) {
+  background: rgba(255, 240, 212, 0.05);
+  border-color: rgba(182, 146, 98, 0.18);
 }
 
 /* UiInfoRow 值插槽内布局：全左对齐 */
@@ -1251,46 +1589,74 @@ watch(
   flex-wrap: wrap;
   justify-content: flex-start;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   text-align: left;
 }
 .task-follow-up-list {
-  min-height: 30px;
-  padding: 1px 2px 7px;
+  padding: 2px 0;
   box-sizing: border-box;
 }
-/* 任务链里的任务名（后续任务 / 解锁任务）：可点击跳转到该任务详情 */
+/* 任务链跳转按钮（前置 / 后续 / 解锁任务） */
 .task-link-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border: 1px solid var(--line, #c9b894);
-  border-radius: 10px;
-  background: var(--paper-soft, #e9dcc3);
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid rgba(143, 115, 81, 0.42);
+  border-radius: 999px;
+  background: rgba(250, 243, 228, 0.85);
   color: var(--text-main, #3e2a14);
   font: inherit;
   font-size: 12px;
+  font-weight: 600;
   line-height: 1.5;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 .task-link-chip:hover {
-  background: var(--paper-hover, #dfd0b2);
-  text-decoration: underline;
+  background: #f5e6c8;
+  border-color: #a6782e;
+  color: #5b380b;
+  transform: translateY(-1px);
+}
+.dark-mode .task-link-chip,
+.dark-theme .task-link-chip {
+  background: rgba(68, 52, 35, 0.9);
+  border-color: rgba(186, 149, 96, 0.36);
+  color: #f3e6cc;
+}
+.dark-mode .task-link-chip:hover,
+.dark-theme .task-link-chip:hover {
+  background: rgba(88, 66, 42, 0.96);
+  border-color: #dab36b;
+  color: #fde8be;
 }
 .task-link-chip:focus-visible {
   outline: 2px solid var(--gold, #8a6a1f);
   outline-offset: 2px;
 }
-.info-slot {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
-  min-width: 0;
-  width: 100%;
-  text-align: left;
+.task-link-dir {
+  font-size: 14px;
+  line-height: 1;
+  color: #9b6c24;
+  font-weight: 800;
 }
+.dark-mode .task-link-dir,
+.dark-theme .task-link-dir {
+  color: #e4bc72;
+}
+.task-stage-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  background: rgba(143, 115, 81, 0.13);
+  border: 1px solid rgba(143, 115, 81, 0.28);
+}
+
 .dialog-actions {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1300,42 +1666,26 @@ watch(
 }
 .dialog-raw {
   display: block;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   text-align: left;
+  font-size: 13px;
+  color: var(--text-main);
 }
 .dialog-name-label {
   font-size: 12px;
   color: var(--text-muted);
   word-break: break-word;
 }
-.dialog-loading {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-/* 原表引用了但剧情未收录（实测 25 条）：不显示内部 id，也不给展开按钮 */
+.dialog-loading,
 .dialog-missing {
   font-size: 12px;
-  color: var(--text-muted);
-}
-.muted-text {
   color: var(--text-muted);
 }
 .empty-value-text {
   margin: 0;
   font-size: 14px;
   color: var(--text-muted);
-}
-
-/* 步骤内部全部左对齐 */
-.step-body :deep(.ui-info-row) {
-  justify-content: flex-start;
-}
-.step-body :deep(.ui-info-row__value) {
-  text-align: left;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
 }
 
 /* 奖励网格 */
@@ -1348,6 +1698,36 @@ watch(
   justify-self: start;
 }
 
+/* 展开/收起全部步骤按钮 */
+.steps-toggle-all-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(143, 115, 81, 0.4);
+  background: rgba(246, 236, 215, 0.82);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.steps-toggle-all-btn:hover {
+  background: #ebd8b4;
+  border-color: #a6782e;
+}
+.dark-mode .steps-toggle-all-btn,
+.dark-theme .steps-toggle-all-btn {
+  background: rgba(62, 47, 32, 0.9);
+  border-color: rgba(182, 146, 98, 0.35);
+  color: #f0e2c6;
+}
+.dark-mode .steps-toggle-all-btn:hover,
+.dark-theme .steps-toggle-all-btn:hover {
+  background: rgba(82, 62, 41, 0.95);
+  border-color: #dab36b;
+}
+
 /* 步骤折叠块 */
 .step-list {
   display: flex;
@@ -1356,7 +1736,7 @@ watch(
 }
 .step-accordion :deep(.ui-accordion__title) {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   flex: 1;
   min-width: 0;
@@ -1364,15 +1744,23 @@ watch(
 }
 .step-no {
   flex-shrink: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent-ink);
-  margin-top: 1px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #f6e7c8;
+  background: #4d3621;
+  letter-spacing: 0.3px;
+}
+.dark-mode .step-no,
+.dark-theme .step-no {
+  color: #2b1d10;
+  background: #d8ae66;
 }
 .step-title {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text-main);
   text-align: left;
@@ -1382,97 +1770,140 @@ watch(
 }
 .step-type-tag {
   flex-shrink: 0;
-  margin-top: 1px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b4310;
+  background: rgba(185, 122, 38, 0.14);
+  border: 1px solid rgba(185, 122, 38, 0.32);
+}
+.dark-mode .step-type-tag,
+.dark-theme .step-type-tag {
+  color: #efc986;
+  background: rgba(212, 160, 74, 0.16);
+  border-color: rgba(212, 160, 74, 0.34);
 }
 .step-body {
   display: flex;
   flex-direction: column;
 }
-.step-reward-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin: 2px 6px 2px 0;
-}
-.step-reward-chip.clickable {
-  cursor: pointer;
-}
-.step-reward-chip.clickable:hover {
-  color: var(--accent-ink);
-}
-.step-reward-icon {
-  width: 20px;
-  height: 20px;
-  object-fit: contain;
+.step-body :deep(.ui-info-row) {
+  justify-content: flex-start;
 }
 
-/* 狩猎目标：怪物小图标 */
-.monster-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin: 2px 10px 2px 0;
-}
-.monster-chip.clickable {
-  cursor: pointer;
-}
-.monster-chip.clickable:hover .monster-name {
-  color: var(--accent-ink);
-}
-.monster-icon {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-.monster-name {
-  font-size: 13px;
-  color: var(--text-main);
-}
-
-/* 提交/获取道具：图标 + 名称 + 数量 */
+/* 步骤内可点击实体胶囊（步骤奖励 / 怪物目标 / 提交道具） */
+.step-reward-chip,
+.monster-chip,
 .submit-item-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin: 2px 10px 2px 0;
+  gap: 5px;
+  padding: 3px 9px 3px 6px;
+  border-radius: 999px;
+  background: rgba(250, 243, 228, 0.78);
+  border: 1px solid rgba(143, 115, 81, 0.3);
+  font-size: 12.5px;
+  color: var(--text-main);
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
 }
+.dark-mode .step-reward-chip,
+.dark-theme .step-reward-chip,
+.dark-mode .monster-chip,
+.dark-theme .monster-chip,
+.dark-mode .submit-item-chip,
+.dark-theme .submit-item-chip {
+  background: rgba(46, 35, 24, 0.85);
+  border-color: rgba(164, 130, 86, 0.3);
+}
+.step-reward-chip.clickable,
+.monster-chip.clickable,
 .submit-item-chip.clickable {
   cursor: pointer;
 }
-.submit-item-chip.clickable:hover .submit-item-name {
-  color: var(--accent-ink);
+.step-reward-chip.clickable:hover,
+.monster-chip.clickable:hover,
+.submit-item-chip.clickable:hover {
+  border-color: #a6782e;
+  background: #f5e6c8;
+  transform: translateY(-1px);
 }
-.submit-item-icon {
+.dark-mode .step-reward-chip.clickable:hover,
+.dark-theme .step-reward-chip.clickable:hover,
+.dark-mode .monster-chip.clickable:hover,
+.dark-theme .monster-chip.clickable:hover,
+.dark-mode .submit-item-chip.clickable:hover,
+.dark-theme .submit-item-chip.clickable:hover {
+  border-color: #dab36b;
+  background: rgba(74, 56, 36, 0.95);
+}
+.step-reward-icon {
+  width: 19px;
+  height: 19px;
+  object-fit: contain;
+}
+.monster-icon {
   width: 22px;
   height: 22px;
   object-fit: contain;
   flex-shrink: 0;
 }
+.monster-name,
 .submit-item-name {
-  font-size: 13px;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--text-main);
+}
+.submit-item-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 .submit-item-count {
   font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
+  font-weight: 700;
+  color: #7c5216;
+}
+.dark-mode .submit-item-count,
+.dark-theme .submit-item-count {
+  color: #e6be74;
 }
 
 /* 手机端适配 */
 @media (max-width: 640px) {
+  .tasks-card-grid :deep(.ui-list-row) {
+    padding: 11px 12px 10px;
+  }
   .task-list-row {
     flex-wrap: wrap;
+    gap: 8px;
+  }
+  .task-list-row :deep(.ui-list-row__main) {
+    width: 100%;
   }
   .task-list-row :deep(.ui-list-row__right) {
     width: 100%;
     justify-content: space-between;
-    border-top: 1px dashed var(--border-soft);
-    padding-top: 6px;
+    border-top: 1px dashed rgba(143, 115, 81, 0.34);
+    padding-top: 8px;
+  }
+  .task-card-rewards {
+    justify-content: flex-start;
+  }
+  .task-hero-card {
+    padding: 13px 13px;
+  }
+  .task-hero-head {
+    gap: 10px;
   }
   .step-accordion :deep(.ui-accordion__head) {
     align-items: flex-start;
-    padding: 8px 10px;
+    padding: 9px 10px;
+  }
+  .step-accordion :deep(.ui-accordion__title) {
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
 }
 </style>

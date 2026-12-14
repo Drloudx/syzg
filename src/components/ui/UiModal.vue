@@ -553,6 +553,13 @@ onBeforeUnmount(() => {
   pointer-events: none !important;
 }
 
+/* 底层列表/内嵌弹窗被更高层弹窗覆盖时，立即终止后代元素（如 transition: all 的按钮）
+   对继承 visibility: hidden 的延迟过渡，避免出现 140ms 延迟消失残影。 */
+:global(.page-view-container:has(> .ui-modal-host.ui-modal-open) > :not(.ui-modal-host) *),
+:global(.app-main:has(> .ui-modal-host.ui-modal-open) > :not(.ui-modal-host) *) {
+  transition-duration: 0s !important;
+}
+
 /* 全局物品详情（app-main 内）：打开时隐藏其同层的 router-view（页面列表），使详情真正覆盖中间区、
    列表不再从详情下方露出；关闭时 overlay 与 ui-modal-open 同步移除，直接恢复列表。
    用 visibility（而非 display:none）：列表保持渲染与布局高度，关闭后 app-main 高度不变、滚动恢复正确，

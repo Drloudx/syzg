@@ -5,6 +5,16 @@
  * 作用范围涵盖：全局搜索下拉、角色图鉴、装备图鉴、成就查询、食谱配方、魔物收益及构建索引等。
  */
 
+// 0. 精确豁免名单（优先于模糊黑名单放行，防止正常条目被区域关键词误杀）
+// 10803「黑森林毁灭者」：生活类伐木 4 阶段链第 3 档（累计伐木 120 次，10801→10802→10803→10804），
+// 与未开放的第 4 章「黑森林」无关，仅因名称含“黑森林”被 FUZZY_BLACKLIST 误杀。
+export const BLACKLIST_EXEMPT_IDS = Object.freeze([
+    '10803',
+])
+
+const BLACKLIST_EXEMPT_ID_SET = new Set(BLACKLIST_EXEMPT_IDS.map(s => String(s).trim().toLowerCase()))
+const BLACKLIST_EXEMPT_NAMES = new Set(['黑森林毁灭者'])
+
 // 1. 模糊匹配名单 (只要名称中包含该关键字即隐藏)
 export const FUZZY_BLACKLIST = [
     //成就相关
@@ -324,6 +334,14 @@ export const isBlacklisted = (item) => {
     const s = String(item).trim()
     idStr = s
     nameStr = s
+  }
+
+  // 0. 优先检查精确豁免（避免被后续模糊关键字误杀）
+  if (idStr && BLACKLIST_EXEMPT_ID_SET.has(idStr.toLowerCase())) return false
+  if (typeof item === 'object') {
+    if (item.name && BLACKLIST_EXEMPT_NAMES.has(String(item.name).trim())) return false
+  } else if (nameStr && BLACKLIST_EXEMPT_NAMES.has(nameStr)) {
+    return false
   }
 
   // 1. 优先检查精确匹配

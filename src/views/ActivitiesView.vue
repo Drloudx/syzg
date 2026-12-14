@@ -53,18 +53,28 @@
               decoding="async"
               @error="handleImgError"
             />
-            <span class="activity-card__cat-pill" :class="`is-${act.category}`">
-              {{ act.categoryLabel }}
-            </span>
           </div>
 
           <div class="activity-card__content">
             <div class="activity-card__head">
               <div class="activity-card__title-group">
+                <span class="activity-card__cat-pill" :class="`is-${act.category}`">
+                  <span class="activity-card__cat-gem" aria-hidden="true"></span>
+                  <span>{{ act.categoryLabel }}</span>
+                </span>
                 <strong class="activity-card__name">{{ act.name }}</strong>
-                <UiTag v-if="act.timeText" tone="muted" size="sm">{{ act.timeText }}</UiTag>
               </div>
               <span class="activity-card__enter" aria-hidden="true">详情 ›</span>
+            </div>
+
+            <div v-if="act.timeText" class="activity-card__meta">
+              <span class="activity-time-chip" :class="{ 'is-permanent': isPermanentTime(act.timeText) }">
+                <svg class="activity-time-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5" />
+                  <path d="M8 4.8V8.2L10.3 9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="activity-time-text">{{ formatActivityTime(act.timeText) }}</span>
+              </span>
             </div>
 
             <p class="activity-card__summary">{{ act.summary }}</p>
@@ -131,19 +141,30 @@
 
           <div class="activity-hero__info">
             <div class="activity-modal-badges">
-              <UiTag :tone="categoryTone(selectedActivity.category)">{{ selectedActivity.categoryLabel }}</UiTag>
-              <UiTag tone="muted">{{ selectedActivity.timeText }}</UiTag>
+              <span class="activity-card__cat-pill" :class="`is-${selectedActivity.category}`">
+                <span class="activity-card__cat-gem" aria-hidden="true"></span>
+                <span>{{ selectedActivity.categoryLabel }}</span>
+              </span>
               <UiTag v-if="selectedActivity.purchaseInfo" tone="gold">
                 售价 {{ selectedActivity.purchaseInfo.priceText }}
               </UiTag>
               <UiTag v-for="stat in heroStats" :key="stat" tone="default">{{ stat }}</UiTag>
             </div>
+            <div v-if="selectedActivity.timeText" class="activity-modal-time-row">
+              <span class="activity-time-chip is-hero" :class="{ 'is-permanent': isPermanentTime(selectedActivity.timeText) }">
+                <svg class="activity-time-icon" viewBox="0 0 16 16" width="13.5" height="13.5" fill="none" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5" />
+                  <path d="M8 4.8V8.2L10.3 9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="activity-time-text">{{ formatActivityTime(selectedActivity.timeText) }}</span>
+              </span>
+            </div>
             <p v-if="selectedActivity.detailText || selectedActivity.summary" class="activity-modal-desc">
               {{ selectedActivity.detailText || selectedActivity.summary }}
             </p>
-            <div v-if="selectedActivity.links?.length" class="activity-modal-links">
+            <div v-if="heroLinks.length" class="activity-modal-links">
               <UiButton
-                v-for="link in selectedActivity.links"
+                v-for="link in heroLinks"
                 :key="`${selectedActivity.id}-${link.path}`"
                 size="sm"
                 variant="secondary"
@@ -172,6 +193,51 @@
               查看皮肤详情 →
             </UiButton>
           </div>
+
+          <UiSection v-if="selectedActivity.battlePass.tiers?.length" title="付费档位与升级规则">
+            <div class="bp-rule-strip paper-panel-solid">
+              <span>每 <strong>{{ selectedActivity.battlePass.upExp }}</strong> 经验升 1 级</span>
+              <span class="bp-rule-dot" aria-hidden="true">·</span>
+              <span>满级 <strong>{{ selectedActivity.battlePass.maxLevel }}</strong> 级</span>
+              <template v-if="selectedActivity.battlePass.buyLevelCost">
+                <span class="bp-rule-dot" aria-hidden="true">·</span>
+                <span>购级消耗 <strong>{{ selectedActivity.battlePass.buyLevelCost }} / 级</strong></span>
+              </template>
+            </div>
+            <div class="bp-tier-grid">
+              <div
+                v-for="tier in selectedActivity.battlePass.tiers"
+                :key="tier.id"
+                class="bp-tier-card paper-panel-solid"
+                :class="{ 'is-featured': tier.id === '98battlePass' }"
+              >
+                <div class="bp-tier-card__head">
+                  <div class="bp-tier-card__title-wrap">
+                    <strong class="bp-tier-card__name">{{ tier.name }}</strong>
+                    <span class="bp-tier-card__badge">{{ tier.badge }}</span>
+                  </div>
+                  <span class="bp-tier-card__price">{{ tier.priceText }}</span>
+                </div>
+                <p class="bp-tier-card__desc">{{ tier.summary }}</p>
+                <div v-if="tier.bonusRewards?.length" class="bp-tier-card__bonus">
+                  <span class="bp-tier-card__bonus-label">立得附赠</span>
+                  <div class="bp-tier-card__pills">
+                    <button
+                      v-for="r in tier.bonusRewards"
+                      :key="`${tier.id}-${r.typeId}`"
+                      type="button"
+                      class="mini-reward-pill"
+                      :class="`quality-border-${r.quality || 1}`"
+                      @click="openItem(r.typeId)"
+                    >
+                      <img :src="getImageUrl(r.icon)" :alt="r.name" loading="lazy" @error="handleImgError" />
+                      <span>{{ r.name }} ×{{ formatQty(r) }}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </UiSection>
 
           <UiSection title="满级累计总奖励">
             <template #title-end>
@@ -204,6 +270,13 @@
           </UiSection>
 
           <UiSection :title="`等级奖励明细（1 ~ ${selectedActivity.battlePass.maxLevel} 级）`">
+            <template v-if="bpHighValueCount > 0" #title-end>
+              <UiSegmentedToggle
+                v-model="bpLevelMode"
+                :options="bpLevelFilterOptions"
+                aria-label="筛选通行证等级奖励"
+              />
+            </template>
             <div class="bp-table-wrap paper-panel-solid">
               <div class="bp-row bp-row--head">
                 <span class="bp-col-lv">等级</span>
@@ -211,16 +284,19 @@
                 <span class="bp-col-track">付费档</span>
               </div>
               <div
-                v-for="lv in selectedActivity.battlePass.levels"
-                :key="lv.level"
+                v-for="lv in visibleBpLevels"
+                :key="lv.key"
                 class="bp-row"
-                :class="{ 'is-highlight': lv.isHighValue }"
+                :class="{ 'is-highlight': lv.isHighValue, 'is-repeat': lv.repeatCount > 1 }"
               >
-                <span class="bp-col-lv">Lv.{{ lv.level }}</span>
+                <span class="bp-col-lv">
+                  <span>{{ lv.levelLabel }}</span>
+                  <small v-if="lv.repeatCount > 1" class="bp-col-lv-sub">每级 ×{{ lv.repeatCount }}</small>
+                </span>
                 <div class="bp-col-track">
                   <button
                     v-for="r in lv.freeRewards"
-                    :key="`lv-${lv.level}-f-${r.typeId}`"
+                    :key="`lv-${lv.key}-f-${r.typeId}`"
                     type="button"
                     class="mini-reward-pill"
                     :class="`quality-border-${r.quality || 1}`"
@@ -233,7 +309,7 @@
                 <div class="bp-col-track">
                   <button
                     v-for="r in lv.payRewards"
-                    :key="`lv-${lv.level}-p-${r.typeId}`"
+                    :key="`lv-${lv.key}-p-${r.typeId}`"
                     type="button"
                     class="mini-reward-pill"
                     :class="`quality-border-${r.quality || 1}`"
@@ -242,6 +318,98 @@
                     <img :src="getImageUrl(r.icon)" :alt="r.name" loading="lazy" @error="handleImgError" />
                     <span>{{ r.name }} ×{{ formatQty(r) }}</span>
                   </button>
+                </div>
+              </div>
+            </div>
+          </UiSection>
+        </template>
+
+        <!-- 1.5 伙伴试用专属配置（固定阵容 + 敌方波次） -->
+        <template v-if="selectedActivity.trialHero">
+          <UiSection v-if="selectedActivity.trialHero.fixedTeam?.length" title="系统固定试用阵容">
+            <div class="trial-team-grid">
+              <button
+                v-for="member in selectedActivity.trialHero.fixedTeam"
+                :key="member.heroId"
+                type="button"
+                class="trial-member-card paper-panel-solid"
+                @click="navigateTo({ path: '/heroes', query: { id: member.heroId } })"
+              >
+                <span class="trial-member-card__avatar">
+                  <img
+                    v-if="member.icon"
+                    :src="getImageUrl(member.icon)"
+                    :alt="member.name"
+                    loading="lazy"
+                    @error="handleImgError"
+                  />
+                </span>
+                <span class="trial-member-card__info">
+                  <strong class="trial-member-card__name">
+                    {{ member.name }}
+                    <span v-if="member.heroId === selectedActivity.trialHero.heroId" class="trial-member-tag">主试用</span>
+                    <span v-else class="trial-member-tag is-partner">搭档</span>
+                  </strong>
+                  <span class="trial-member-card__meta">
+                    Lv.{{ member.level }} · {{ member.star }}★ · 技能 Lv.{{ member.skillLevel }}
+                  </span>
+                </span>
+                <span class="trial-member-card__arrow" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 3.5L10.5 8L6 12.5" />
+                  </svg>
+                </span>
+              </button>
+            </div>
+          </UiSection>
+
+          <UiSection v-if="selectedActivity.trialHero.waves?.length" title="试用关卡与敌方波次">
+            <div class="trial-battle-card paper-panel-solid">
+              <div class="trial-battle-meta">
+                <span v-if="selectedActivity.trialHero.roomName" class="trial-battle-chip">
+                  场地：{{ selectedActivity.trialHero.roomName }}
+                </span>
+                <span class="trial-battle-chip">
+                  关卡等级 Lv.{{ selectedActivity.trialHero.battleLevel || 40 }}
+                </span>
+                <span class="trial-battle-chip">
+                  共 {{ selectedActivity.trialHero.waves.length }} 波敌军
+                </span>
+                <button
+                  v-if="selectedActivity.trialHero.gachaPool"
+                  type="button"
+                  class="trial-battle-chip is-link"
+                  :title="`前往「${selectedActivity.trialHero.gachaPool.poolName}」卡池`"
+                  @click="navigateTo({ path: '/gacha', query: { kind: 'hero', pool: selectedActivity.trialHero.gachaPool.poolId } })"
+                >
+                  <span>关联卡池：{{ selectedActivity.trialHero.gachaPool.poolName }}</span>
+                  <span class="trial-battle-chip__go">
+                    前往
+                    <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M6 3.5L10.5 8L6 12.5" />
+                    </svg>
+                  </span>
+                </button>
+              </div>
+              <div class="trial-wave-list">
+                <div v-for="w in selectedActivity.trialHero.waves" :key="w.wave" class="trial-wave-row">
+                  <span class="trial-wave-label">第 {{ w.wave }} 波</span>
+                  <div class="trial-wave-enemies">
+                    <button
+                      v-for="en in w.enemies"
+                      :key="`${w.wave}-${en.monId}-${en.name}`"
+                      type="button"
+                      class="trial-enemy-pill"
+                      :title="`点击查看 ${en.name} 详情`"
+                      @click="openMonsterDetail(en.monId, null, selectedActivity.trialHero.battleLevel || 40)"
+                    >
+                      <span v-if="en.icon" class="trial-enemy-pill__avatar">
+                        <img :src="getImageUrl(en.icon)" :alt="en.name" loading="lazy" @error="handleImgError" />
+                      </span>
+                      <span class="trial-enemy-pill__name">{{ en.name }}</span>
+                      <em>×{{ en.count }}</em>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -389,7 +557,11 @@
                     </button>
                   </div>
                 </div>
-                <span class="order-arrow" aria-hidden="true">→</span>
+                <span class="order-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" />
+                  </svg>
+                </span>
                 <div class="order-side">
                   <span class="order-side__label">获得奖励</span>
                   <div class="act-item-grid is-compact">
@@ -423,7 +595,20 @@
           <!-- 4a. 世界探险等高频小条目：2列紧凑关卡行 -->
           <div v-if="stepLayoutMode === 'compact'" class="compact-step-grid">
             <div v-for="step in selectedActivity.steps" :key="step.index" class="compact-step-row paper-panel-solid">
-              <span class="compact-step-row__label">{{ step.label }}</span>
+              <button
+                v-if="step.stageId && step.chapterId"
+                type="button"
+                class="compact-step-row__link"
+                :title="`前往关卡图鉴查看 ${step.label}${step.stageName ? ` · ${step.stageName}` : ''}`"
+                @click="navigateTo({ path: '/chapters', query: { chapter: step.chapterId, stage: step.stageId } })"
+              >
+                <span class="compact-step-row__code">{{ step.label }}</span>
+                <span v-if="step.stageName" class="compact-step-row__stage">{{ step.stageName }}</span>
+                <svg class="compact-step-row__icon" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 3.5L10.5 8L6 12.5" />
+                </svg>
+              </button>
+              <span v-else class="compact-step-row__label">{{ step.label }}</span>
               <div class="compact-step-row__rewards">
                 <button
                   v-for="(r, idx) in step.rewards"
@@ -516,6 +701,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getImageUrl, handleImageFallback } from '../utils/env.js'
+import { openMonsterDetail } from '../utils/monsterModalState.js'
 import { fetchWithFallback } from '../utils/request.js'
 import UiBackToTop from '../components/ui/UiBackToTop.vue'
 import UiButton from '../components/ui/UiButton.vue'
@@ -544,6 +730,7 @@ const selectedCategory = ref(typeof route.query.cat === 'string' && route.query.
 const detailVisible = ref(false)
 const selectedActivity = ref(null)
 const bpSummaryTrack = ref('free')
+const bpLevelMode = ref('all')
 
 const lightboxVisible = ref(false)
 const lightboxSrc = ref('')
@@ -605,6 +792,87 @@ const activeBpSummary = computed(() => {
   return bpSummaryTrack.value === 'pay' ? (bp.paySummary || []) : (bp.freeSummary || [])
 })
 
+function bpLevelSignature(lv) {
+  const sig = list => (list || []).map(r => `${r.typeId}:${r.min}-${r.max}`).join(',')
+  return `${sig(lv.freeRewards)}|${sig(lv.payRewards)}`
+}
+
+// 归并通行证末尾连续完全相同的循环等级（例如 S0 的 Lv.51~78）
+const groupedBpLevels = computed(() => {
+  const levels = selectedActivity.value?.battlePass?.levels || []
+  if (!levels.length) return []
+  const lastSig = bpLevelSignature(levels[levels.length - 1])
+  let repeatStart = levels.length - 1
+  while (repeatStart > 0 && bpLevelSignature(levels[repeatStart - 1]) === lastSig) {
+    repeatStart -= 1
+  }
+  const hasTailRepeat = levels.length - repeatStart >= 3
+  const head = hasTailRepeat ? levels.slice(0, repeatStart) : levels
+  const rows = head.map(lv => ({
+    key: `lv-${lv.level}`,
+    level: lv.level,
+    levelLabel: `Lv.${lv.level}`,
+    repeatCount: 1,
+    isHighValue: Boolean(lv.isHighValue),
+    freeRewards: lv.freeRewards,
+    payRewards: lv.payRewards
+  }))
+  if (hasTailRepeat) {
+    const first = levels[repeatStart]
+    const last = levels[levels.length - 1]
+    rows.push({
+      key: `lv-${first.level}-${last.level}`,
+      level: first.level,
+      levelLabel: `Lv.${first.level}~${last.level}`,
+      repeatCount: levels.length - repeatStart,
+      isHighValue: true,
+      freeRewards: first.freeRewards,
+      payRewards: first.payRewards
+    })
+  }
+  return rows
+})
+
+const bpHighValueCount = computed(() => groupedBpLevels.value.filter(lv => lv.isHighValue).length)
+
+const bpLevelFilterOptions = computed(() => {
+  const total = groupedBpLevels.value.length
+  return [
+    { value: 'all', label: `全部 (${total})` },
+    { value: 'highlight', label: `仅看重点 (${bpHighValueCount.value})` }
+  ]
+})
+
+const visibleBpLevels = computed(() => {
+  if (bpLevelMode.value === 'highlight') {
+    return groupedBpLevels.value.filter(lv => lv.isHighValue)
+  }
+  return groupedBpLevels.value
+})
+
+// 若通行手册已配有专属皮肤横幅，则顶部 Hero 不再重复展示同一条 /skins 入口按钮
+const heroLinks = computed(() => {
+  const act = selectedActivity.value
+  const links = act?.links || []
+  if (act?.battlePass?.skin) {
+    return links.filter(link => link.path !== '/skins')
+  }
+  return links
+})
+
+function isPermanentTime(raw) {
+  return /常驻/.test(String(raw || ''))
+}
+
+function formatActivityTime(raw) {
+  const text = String(raw || '').trim()
+  if (!text) return ''
+  return text
+    .replace(/^开放(?:日期|时间)\s*[：:]\s*/, '')
+    .replace(/\s*到\s*/g, ' ~ ')
+    .replace(/(\d+月\d+日)\s*-\s*(\d+月\d+日)/g, '$1 ~ $2')
+}
+
 const totalRewardsTitle = computed(() => {
   const act = selectedActivity.value
   if (!act) return '全部累计可获奖励'
@@ -634,19 +902,15 @@ const heroStats = computed(() => {
   if (!act) return []
   const stats = []
   if (act.battlePass?.maxLevel) stats.push(`满级 ${act.battlePass.maxLevel} 级`)
+  if (act.battlePass?.buyLevelCost) stats.push(`购级 ${act.battlePass.buyLevelCost}/级`)
+  if (act.trialHero?.fixedTeam?.length) stats.push(`固定阵容 ${act.trialHero.fixedTeam.length} 人`)
+  if (act.trialHero?.waves?.length) stats.push(`Lv.${act.trialHero.battleLevel || 40} · ${act.trialHero.waves.length} 波`)
   if (act.orders?.length) stats.push(`共 ${act.orders.length} 笔订单`)
   if (act.id === 'battleRewardList' && act.steps?.length) stats.push(`共 ${act.steps.length} 关`)
   else if (act.steps?.length > 1) stats.push(`共 ${act.steps.length} 档`)
   if (act.exchangeHighlights?.length) stats.push(`限时兑换 ${act.exchangeHighlights.length} 项`)
   return stats
 })
-
-function categoryTone(category) {
-  if (category === 'limited') return 'gold'
-  if (category === 'pass') return 'accent'
-  if (category === 'journey') return 'default'
-  return 'muted'
-}
 
 function formatQty(r) {
   return r.min === r.max ? r.min : `${r.min}~${r.max}`
@@ -681,6 +945,7 @@ function openDetail(act, syncQuery = true) {
   if (!act) return
   selectedActivity.value = act
   bpSummaryTrack.value = 'free'
+  bpLevelMode.value = 'all'
   detailVisible.value = true
   if (syncQuery && route.query.id !== act.id) {
     router.push({ query: { ...route.query, id: act.id } })
@@ -802,12 +1067,12 @@ onMounted(loadData)
   display: flex;
   align-items: stretch;
   gap: 14px;
-  padding: 10px 12px 10px 10px;
+  padding: 11px 13px;
   border-radius: 10px;
-  border: 1px solid var(--border-soft);
-  border-left: 4px solid var(--border-color);
-  background: var(--paper-soft, #e9dcc3);
-  box-shadow: 0 2px 6px rgba(43, 31, 21, 0.1), inset 0 1px 0 rgba(255, 250, 236, 0.55);
+  border: 1px solid rgba(143, 115, 81, 0.36);
+  border-bottom-color: rgba(119, 91, 58, 0.5);
+  background: linear-gradient(180deg, #efe3ca 0%, #e7d8b9 100%);
+  box-shadow: 0 2px 6px rgba(43, 31, 21, 0.08), inset 0 1px 0 rgba(255, 250, 236, 0.55);
   color: var(--text-main);
   font: inherit;
   text-align: left;
@@ -817,36 +1082,23 @@ onMounted(loadData)
 
 .activity-card:hover {
   transform: translateY(-1px);
-  background: #f2e8d4;
-  border-color: var(--accent-bright, #7a9a99);
-  box-shadow: 0 5px 14px rgba(43, 31, 21, 0.16), inset 0 1px 0 rgba(255, 252, 240, 0.7);
-}
-
-.activity-card.is-cat-limited {
-  border-left-color: #c78a2b;
-}
-
-.activity-card.is-cat-pass {
-  border-left-color: #6b539e;
-}
-
-.activity-card.is-cat-journey {
-  border-left-color: #557574;
-}
-
-.activity-card.is-cat-permanent {
-  border-left-color: #8f7351;
+  background: linear-gradient(180deg, #f4ead4 0%, #ecdcc0 100%);
+  border-color: rgba(168, 125, 52, 0.78);
+  box-shadow: 0 5px 14px rgba(43, 31, 21, 0.14), inset 0 1px 0 rgba(255, 252, 240, 0.7);
 }
 
 .dark-mode .activity-card,
 .dark-theme .activity-card {
-  background: #33261a;
+  background: linear-gradient(180deg, #3a2c1e 0%, #312418 100%);
+  border-color: rgba(164, 130, 86, 0.32);
+  border-bottom-color: rgba(164, 130, 86, 0.48);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 230, 190, 0.08);
 }
 
 .dark-mode .activity-card:hover,
 .dark-theme .activity-card:hover {
-  background: #3d2e20;
+  background: linear-gradient(180deg, #433323 0%, #382a1c 100%);
+  border-color: rgba(218, 178, 106, 0.72);
 }
 
 .activity-card__thumb {
@@ -873,35 +1125,55 @@ onMounted(loadData)
   transform: scale(1.03);
 }
 
+/* 与任务图鉴同源的深胡桃木菱钻类型徽牌：置前左对齐，纵向一列直观辨识活动类型 */
 .activity-card__cat-pill {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  padding: 2px 7px;
-  border-radius: 4px;
-  font-size: 10.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #423326 0%, #2d2219 100%);
+  border: 1px solid rgba(196, 160, 102, 0.34);
+  box-shadow: 0 1px 3px rgba(38, 24, 12, 0.22), inset 0 1px 0 rgba(255, 240, 212, 0.12);
+  color: #efe0bf;
+  font-size: 11.5px;
   font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: 0.02em;
-  color: #fff6e0;
-  background: rgba(34, 24, 15, 0.86);
-  border: 1px solid rgba(223, 195, 134, 0.55);
-  backdrop-filter: blur(2px);
+  line-height: 1.5;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.activity-card__cat-pill.is-limited {
-  background: rgba(143, 86, 18, 0.9);
-  border-color: rgba(255, 210, 118, 0.72);
+.dark-mode .activity-card__cat-pill,
+.dark-theme .activity-card__cat-pill {
+  background: linear-gradient(180deg, #2b2017 0%, #1e150e 100%);
+  border-color: rgba(214, 178, 114, 0.36);
+  color: #f3e4c3;
 }
 
-.activity-card__cat-pill.is-pass {
-  background: rgba(77, 57, 118, 0.9);
-  border-color: rgba(203, 178, 248, 0.68);
+.activity-card__cat-gem {
+  width: 7.5px;
+  height: 7.5px;
+  border-radius: 1.5px;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #f3d7ad 0%, #c19563 100%);
+  box-shadow: 0 0 4px rgba(213, 178, 130, 0.5);
 }
 
-.activity-card__cat-pill.is-journey {
-  background: rgba(45, 92, 91, 0.9);
-  border-color: rgba(154, 212, 208, 0.66);
+.activity-card__cat-pill.is-limited .activity-card__cat-gem {
+  background: linear-gradient(135deg, #ffc45e 0%, #e57f1f 100%);
+  box-shadow: 0 0 4px rgba(243, 161, 59, 0.55);
+}
+
+.activity-card__cat-pill.is-pass .activity-card__cat-gem {
+  background: linear-gradient(135deg, #e599ff 0%, #9b4dca 100%);
+  box-shadow: 0 0 4px rgba(188, 108, 232, 0.55);
+}
+
+.activity-card__cat-pill.is-journey .activity-card__cat-gem {
+  background: linear-gradient(135deg, #6ef0e8 0%, #24a9a8 100%);
+  box-shadow: 0 0 4px rgba(53, 199, 196, 0.55);
 }
 
 .activity-card__content {
@@ -936,28 +1208,92 @@ onMounted(loadData)
   color: var(--text-main);
 }
 
+/* 醒目活动时间行（独立左对齐，限时暖金高亮、常驻素雅温润） */
+.activity-card__meta,
+.activity-modal-time-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.activity-time-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  color: #7c4a0d;
+  background: rgba(214, 152, 52, 0.17);
+  border: 1px solid rgba(190, 128, 34, 0.42);
+}
+
+.activity-time-chip.is-hero {
+  padding: 3px 10px;
+  font-size: 12.5px;
+}
+
+.activity-time-chip.is-permanent {
+  color: #5e472b;
+  background: rgba(143, 115, 81, 0.13);
+  border-color: rgba(143, 115, 81, 0.3);
+  font-weight: 600;
+}
+
+.activity-time-icon {
+  display: block;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.dark-mode .activity-time-chip,
+.dark-theme .activity-time-chip {
+  color: #f4cd84;
+  background: rgba(218, 162, 68, 0.18);
+  border-color: rgba(218, 162, 68, 0.4);
+}
+
+.dark-mode .activity-time-chip.is-permanent,
+.dark-theme .activity-time-chip.is-permanent {
+  color: #d8c29e;
+  background: rgba(196, 162, 112, 0.14);
+  border-color: rgba(196, 162, 112, 0.28);
+}
+
 .activity-card__enter {
   flex-shrink: 0;
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
-  border: 1px solid var(--border-soft);
-  background: var(--paper-solid, #d9c6a6);
+  border: 1px solid rgba(143, 115, 81, 0.38);
+  background: rgba(246, 236, 216, 0.75);
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--accent-ink, #557574);
-  transition: background-color 0.16s ease, color 0.16s ease;
+  color: var(--text-muted, #6b5134);
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .dark-mode .activity-card__enter,
 .dark-theme .activity-card__enter {
-  background: #281d13;
-  color: var(--accent-bright, #93b3b2);
+  background: rgba(44, 33, 22, 0.85);
+  border-color: rgba(182, 146, 98, 0.34);
+  color: #e4cfa9;
 }
 
 .activity-card:hover .activity-card__enter {
-  background: var(--accent-ink, #557574);
-  border-color: var(--accent-ink, #557574);
-  color: #fff8eb;
+  background: #4d3621;
+  border-color: #4d3621;
+  color: #f6e7c8;
+}
+
+.dark-mode .activity-card:hover .activity-card__enter,
+.dark-theme .activity-card:hover .activity-card__enter {
+  background: #d8ae66;
+  border-color: #d8ae66;
+  color: #2a1c0f;
 }
 
 .activity-card__summary {
@@ -1078,7 +1414,7 @@ onMounted(loadData)
 
 .activity-hero__media:hover {
   transform: translateY(-1px);
-  border-color: var(--accent-ink, #557574);
+  border-color: rgba(168, 125, 52, 0.78);
   box-shadow: 0 6px 16px rgba(43, 31, 21, 0.24);
 }
 
@@ -1177,7 +1513,7 @@ onMounted(loadData)
 
 .act-item-tile:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: var(--accent-ink, #557574);
+  border-color: rgba(168, 125, 52, 0.78);
   box-shadow: 0 3px 10px rgba(43, 31, 21, 0.12);
 }
 
@@ -1243,7 +1579,7 @@ onMounted(loadData)
 .act-item-tile__qty {
   font-size: 12px;
   font-weight: 700;
-  color: var(--accent-ink, #557574);
+  color: #7c4f13;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1251,7 +1587,7 @@ onMounted(loadData)
 
 .dark-mode .act-item-tile__qty,
 .dark-theme .act-item-tile__qty {
-  color: var(--accent-bright, #93b3b2);
+  color: #ecc57d;
 }
 
 .act-item-tile__note {
@@ -1278,9 +1614,8 @@ onMounted(loadData)
   gap: 10px 14px;
   padding: 10px 14px;
   border-radius: 9px;
-  border: 1px solid rgba(180, 130, 50, 0.45);
-  border-left: 4px solid var(--q5, #ffb64d);
-  background: linear-gradient(90deg, rgba(255, 182, 77, 0.14), rgba(255, 182, 77, 0.03));
+  border: 1px solid rgba(186, 134, 48, 0.48);
+  background: linear-gradient(90deg, rgba(226, 168, 66, 0.16), rgba(226, 168, 66, 0.04));
 }
 
 .bp-skin-banner__info {
@@ -1296,6 +1631,406 @@ onMounted(loadData)
   color: var(--text-main);
 }
 
+/* 通行证付费档位与升级规则 */
+.bp-rule-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.bp-rule-strip strong {
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+.bp-rule-dot {
+  opacity: 0.45;
+}
+
+.bp-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 10px;
+}
+
+.bp-tier-card {
+  padding: 11px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bp-tier-card.is-featured {
+  border-color: rgba(186, 134, 48, 0.56);
+  background: linear-gradient(180deg, rgba(226, 168, 66, 0.12), rgba(226, 168, 66, 0.03));
+}
+
+.bp-tier-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bp-tier-card__title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bp-tier-card__name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.3;
+}
+
+.bp-tier-card__badge {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(168, 125, 52, 0.36);
+  background: rgba(214, 162, 68, 0.14);
+  font-size: 11px;
+  font-weight: 700;
+  color: #7c4f13;
+}
+
+.dark-mode .bp-tier-card__badge,
+.dark-theme .bp-tier-card__badge {
+  color: #ecc57d;
+  background: rgba(212, 168, 86, 0.14);
+}
+
+.bp-tier-card__price {
+  flex-shrink: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #8c5212;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark-mode .bp-tier-card__price,
+.dark-theme .bp-tier-card__price {
+  color: #f0c97e;
+}
+
+.bp-tier-card__desc {
+  margin: 0;
+  font-size: 12.2px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.bp-tier-card__bonus {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-faint, rgba(143, 115, 81, 0.25));
+}
+
+.bp-tier-card__bonus-label {
+  font-size: 11.2px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.bp-tier-card__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* 伙伴试用专属视图 */
+.trial-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+}
+
+.trial-member-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-soft);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.trial-member-card:hover {
+  border-color: rgba(168, 125, 52, 0.78);
+  transform: translateY(-1px);
+}
+
+.trial-member-card__avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(186, 134, 48, 0.55);
+  background: var(--paper-soft, #efe2c4);
+  flex-shrink: 0;
+}
+
+.trial-member-card__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.trial-member-card__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.trial-member-card__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.trial-member-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(214, 162, 68, 0.2);
+  border: 1px solid rgba(168, 125, 52, 0.42);
+  color: #7c4f13;
+}
+
+.trial-member-tag.is-partner {
+  background: rgba(143, 115, 81, 0.14);
+  border-color: rgba(143, 115, 81, 0.32);
+  color: var(--text-muted);
+}
+
+.dark-mode .trial-member-tag,
+.dark-theme .trial-member-tag {
+  color: #ecc57d;
+}
+
+.dark-mode .trial-member-tag.is-partner,
+.dark-theme .trial-member-tag.is-partner {
+  color: var(--text-muted);
+}
+
+.trial-member-card__meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.trial-member-card__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(168, 125, 52, 0.12);
+  color: #8c5212;
+  flex-shrink: 0;
+}
+
+.dark-mode .trial-member-card__arrow,
+.dark-theme .trial-member-card__arrow {
+  color: #ecc57d;
+}
+
+.trial-battle-card {
+  padding: 11px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trial-battle-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trial-battle-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: var(--paper-soft, #efe2c4);
+  font-size: 11.8px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.trial-battle-chip.is-link {
+  gap: 6px;
+  font: inherit;
+  font-size: 11.8px;
+  font-weight: 700;
+  border-color: rgba(168, 125, 52, 0.52);
+  background: rgba(214, 162, 68, 0.16);
+  color: #7c4f13;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+}
+
+.trial-battle-chip.is-link:hover {
+  background: rgba(214, 162, 68, 0.28);
+  border-color: rgba(168, 125, 52, 0.82);
+  transform: translateY(-1px);
+}
+
+.trial-battle-chip__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 6px;
+  border-left: 1px solid rgba(168, 125, 52, 0.35);
+  font-size: 11.2px;
+  font-weight: 800;
+}
+
+.dark-mode .trial-battle-chip,
+.dark-theme .trial-battle-chip {
+  background: rgba(54, 41, 28, 0.85);
+}
+
+.dark-mode .trial-battle-chip.is-link,
+.dark-theme .trial-battle-chip.is-link {
+  background: rgba(212, 168, 86, 0.16);
+  color: #ecc57d;
+}
+
+.dark-mode .trial-battle-chip.is-link:hover,
+.dark-theme .trial-battle-chip.is-link:hover {
+  background: rgba(212, 168, 86, 0.28);
+}
+
+.trial-wave-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trial-wave-row {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-faint, rgba(143, 115, 81, 0.25));
+}
+
+.trial-wave-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.trial-wave-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.trial-wave-enemies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trial-enemy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: rgba(246, 236, 215, 0.78);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.14s ease;
+}
+
+.trial-enemy-pill:hover {
+  border-color: rgba(168, 125, 52, 0.8);
+  background: rgba(246, 236, 215, 1);
+  transform: translateY(-1px);
+}
+
+.trial-enemy-pill__avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid rgba(168, 125, 52, 0.45);
+  background: rgba(44, 33, 24, 0.14);
+  flex-shrink: 0;
+}
+
+.trial-enemy-pill__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.trial-enemy-pill__name {
+  line-height: 1.2;
+}
+
+.trial-enemy-pill em {
+  font-style: normal;
+  font-weight: 700;
+  color: #8c5212;
+}
+
+.dark-mode .trial-enemy-pill,
+.dark-theme .trial-enemy-pill {
+  background: rgba(54, 41, 28, 0.85);
+}
+
+.dark-mode .trial-enemy-pill:hover,
+.dark-theme .trial-enemy-pill:hover {
+  background: rgba(68, 52, 35, 0.96);
+}
+
+.dark-mode .trial-enemy-pill em,
+.dark-theme .trial-enemy-pill em {
+  color: #ecc57d;
+}
+
 .bp-table-wrap {
   border-radius: 8px;
   border: 1px solid var(--border-soft);
@@ -1304,7 +2039,7 @@ onMounted(loadData)
 
 .bp-row {
   display: grid;
-  grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: 88px minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
   padding: 8px 12px;
   align-items: center;
@@ -1320,15 +2055,32 @@ onMounted(loadData)
 }
 
 .bp-row.is-highlight {
-  background: rgba(180, 130, 50, 0.09);
-  box-shadow: inset 3px 0 0 var(--q5, #ffb64d);
+  background: rgba(180, 130, 50, 0.08);
+}
+
+.bp-row.is-repeat {
+  background: rgba(180, 130, 50, 0.12);
 }
 
 .bp-col-lv {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--text-main);
   font-variant-numeric: tabular-nums;
+}
+
+.bp-col-lv-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #8c5212;
+}
+
+.dark-mode .bp-col-lv-sub,
+.dark-theme .bp-col-lv-sub {
+  color: #ecc57d;
 }
 
 .bp-col-track {
@@ -1340,7 +2092,7 @@ onMounted(loadData)
 
 @container (max-width: 520px) {
   .bp-row {
-    grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 70px minmax(0, 1fr) minmax(0, 1fr);
     gap: 6px;
     padding: 7px 8px;
   }
@@ -1365,7 +2117,7 @@ onMounted(loadData)
 }
 
 .mini-reward-pill:hover:not(:disabled) {
-  border-color: var(--accent-ink, #557574);
+  border-color: rgba(168, 125, 52, 0.78);
   transform: translateY(-1px);
 }
 
@@ -1452,21 +2204,23 @@ onMounted(loadData)
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  align-self: center;
   width: 26px;
   height: 26px;
-  margin-top: 16px;
   border-radius: 999px;
-  border: 1px solid var(--border-soft);
-  background: var(--paper-soft, #efe2c4);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--accent-ink, #557574);
+  border: 1px solid rgba(168, 125, 52, 0.36);
+  background: rgba(246, 236, 215, 0.85);
+  color: #7c4f13;
+}
+.order-arrow svg {
+  display: block;
 }
 
 .dark-mode .order-arrow,
 .dark-theme .order-arrow {
   background: rgba(54, 41, 28, 0.9);
-  color: var(--accent-bright, #93b3b2);
+  border-color: rgba(212, 168, 86, 0.36);
+  color: #ecc57d;
 }
 
 @container (max-width: 540px) {
@@ -1526,26 +2280,26 @@ onMounted(loadData)
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  border: 1px solid var(--border-soft);
+  border: 1px solid rgba(168, 125, 52, 0.36);
   background: var(--paper-soft, #efe2c4);
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--accent-ink, #557574);
+  color: #7c4f13;
   text-decoration: none;
   flex-shrink: 0;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
 .step-ext-link:hover {
-  background: var(--accent-ink, #557574);
-  border-color: var(--accent-ink, #557574);
+  background: #8c5212;
+  border-color: #8c5212;
   color: #fff8eb;
 }
 
 .dark-mode .step-ext-link,
 .dark-theme .step-ext-link {
   background: rgba(54, 41, 28, 0.85);
-  color: var(--accent-bright, #93b3b2);
+  color: #ecc57d;
 }
 
 /* 世界探险 24 关紧凑 2 列列表 */
@@ -1574,6 +2328,53 @@ onMounted(loadData)
   flex-shrink: 0;
 }
 
+.compact-step-row__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px 2px 2px;
+  margin: -2px 0 -2px -2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  color: var(--text-main);
+  cursor: pointer;
+  min-width: 0;
+  text-align: left;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.compact-step-row__link:hover {
+  background: rgba(168, 125, 52, 0.14);
+  color: #7c4f13;
+}
+
+.dark-mode .compact-step-row__link:hover,
+.dark-theme .compact-step-row__link:hover {
+  color: #ecc57d;
+}
+
+.compact-step-row__code {
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.compact-step-row__stage {
+  font-size: 11.8px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact-step-row__icon {
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+
 .compact-step-row__rewards {
   display: flex;
   align-items: center;
@@ -1588,7 +2389,6 @@ onMounted(loadData)
   padding: 12px 14px;
   border-radius: 8px;
   border: 1px solid var(--border-soft);
-  border-left: 3px solid var(--accent-ink, #557574);
 }
 
 .rule-line {
@@ -1603,13 +2403,13 @@ onMounted(loadData)
 }
 
 .rule-line :deep(.rule-em) {
-  color: var(--accent-ink, #446665);
+  color: #8c5212;
   font-weight: 700;
   padding: 0 2px;
 }
 
 .dark-mode .rule-line :deep(.rule-em),
 .dark-theme .rule-line :deep(.rule-em) {
-  color: var(--accent-bright, #93b3b2);
+  color: #ecc57d;
 }
 </style>

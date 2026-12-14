@@ -471,7 +471,7 @@ const DESKTOP_SHELF_DEFS = [
     title: '核心图鉴',
     paths: [
       '/items', '/heroes', '/pets', '/equip', '/monsters',
-      '/skins', '/relics', '/runes', '/furniture', '/facilities',
+      '/skins', '/runes', '/relics', '/furniture', '/facilities',
       '/recipes', '/achievement'
     ]
   },

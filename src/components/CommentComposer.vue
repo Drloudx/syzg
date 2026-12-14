@@ -34,17 +34,7 @@
           {{ submitting ? '重试中...' : '重试' }}
         </button>
       </div>
-      <p v-else-if="notice" class="comment-submit-notice" role="status">
-        <span>{{ notice }}</span>
-        <button
-          v-if="justPostedId"
-          type="button"
-          class="comment-inline-action"
-          @click="locateJustPosted"
-        >
-          查看
-        </button>
-      </p>
+      <p v-else-if="notice" class="comment-submit-notice" role="status">{{ notice }}</p>
       <p v-else-if="draftRestored" class="comment-draft-hint" role="status">
         已恢复上次未发送的草稿
         <button type="button" class="comment-inline-action" @click="discardDraft">清空草稿</button>
@@ -266,17 +256,7 @@
           {{ submitting ? '重试中...' : '重试' }}
         </button>
       </div>
-      <p v-else-if="notice" class="comment-submit-notice" role="status">
-        <span>{{ notice }}</span>
-        <button
-          v-if="justPostedId"
-          type="button"
-          class="comment-inline-action"
-          @click="locateJustPosted"
-        >
-          查看
-        </button>
-      </p>
+      <p v-else-if="notice" class="comment-submit-notice" role="status">{{ notice }}</p>
       <p v-else-if="draftRestored" class="comment-draft-hint" role="status">
         已恢复上次未发送的草稿
         <button type="button" class="comment-inline-action" @click="discardDraft">清空草稿</button>
@@ -370,7 +350,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['posted', 'locate-posted'])
+const emit = defineEmits(['posted'])
 
 /**
  * 正文**显示字数**上限（一个表情算 1 字）。**必须与服务端 `MAX_BODY` 保持一致**
@@ -393,27 +373,12 @@ const error = ref('')
 const notice = ref('')
 const lastFailed = ref(false)
 const draftRestored = ref(false)
-const justPostedId = ref(null)
 /** 表情选择层的开关与锚点（锚点必须是 UiButton 的根 DOM） */
 const pickerVisible = ref(false)
 const emoticonBtn = ref(null)
 const bodyRef = ref(null)
 
 let draftSaveTimer = 0
-let postedNoticeTimer = 0
-
-function clearPostedNotice() {
-  clearTimeout(postedNoticeTimer)
-  postedNoticeTimer = 0
-  justPostedId.value = null
-}
-
-function locateJustPosted() {
-  const id = justPostedId.value
-  clearPostedNotice()
-  notice.value = ''
-  if (id) emit('locate-posted', id)
-}
 
 function openLoginForComment() {
   openAccountModal({
@@ -452,7 +417,6 @@ function scheduleDraftSave() {
 
 function hydrateDraft(targetKey = props.pageKey) {
   cancelDraftSave()
-  clearPostedNotice()
   error.value = ''
   notice.value = ''
   lastFailed.value = false
@@ -525,7 +489,6 @@ const REPLY_EXCERPT_MAX = 42
  */
 function startReply(comment) {
   if (!comment?.id) return
-  clearPostedNotice()
   form.replyTo = { id: comment.id, nick: comment.nick || '', body: comment.body || '' }
   error.value = ''
   notice.value = ''
@@ -702,12 +665,10 @@ function renderInput(text) {
 function syncFromDom() {
   const el = bodyRef.value
   if (!el) return
-  clearPostedNotice()
   // 只剩一个空 <br> 时清掉：否则 `:empty` 不成立，占位符不显示
   if (el.childNodes.length === 1 && el.firstChild?.nodeName === 'BR') el.textContent = ''
   form.body = serializeNode(el)
   lastFailed.value = false
-  if (notice.value === '已发布') notice.value = ''
   if (!form.body.trim() && !form.replyTo) {
     draftRestored.value = false
   }
@@ -827,7 +788,6 @@ async function submit() {
     return
   }
 
-  clearPostedNotice()
   submitting.value = true
   error.value = ''
   notice.value = ''
@@ -849,14 +809,6 @@ async function submit() {
     if (data.pending) {
       // 进待审：不直接插进列表，避免"看得见但别人看不见"的误导
       notice.value = data.notice || '评论已提交，将尽快审核后显示'
-    } else if (props.variant === 'card') {
-      notice.value = '已发布'
-      justPostedId.value = data.comment?.id ?? null
-      postedNoticeTimer = setTimeout(() => {
-        if (notice.value === '已发布') notice.value = ''
-        justPostedId.value = null
-        postedNoticeTimer = 0
-      }, 3000)
     }
     cancelDraftSave()
     clearCommentDraft(props.pageKey)
@@ -926,7 +878,6 @@ onBeforeUnmount(() => {
     window.removeEventListener('pagehide', handlePageExit)
     window.removeEventListener('beforeunload', handlePageExit)
   }
-  clearPostedNotice()
   flushDraftSave()
 })
 </script>

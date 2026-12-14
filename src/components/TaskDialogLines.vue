@@ -4,11 +4,14 @@
       v-for="(line, idx) in lines"
       :key="idx"
       class="dialog-line"
-      :class="{ 'option-row': line.isOption }"
+      :class="{
+        'option-row': line.isOption,
+        'narration-row': !line.isOption && !line.speaker
+      }"
       :data-dialog-line="idx"
     >
       <template v-if="line.isOption">
-        <span class="dialog-name">小工匠：</span>
+        <span class="dialog-name is-player">小工匠</span>
         <div class="options-container">
           <div v-for="(opt, oIdx) in line.options" :key="oIdx" class="option-bubble">
             <span class="option-num">{{ oIdx + 1 }}.</span>
@@ -17,7 +20,7 @@
         </div>
       </template>
       <template v-else>
-        <span v-if="line.speaker" class="dialog-name">{{ line.speaker }}：</span>
+        <span v-if="line.speaker" class="dialog-name">{{ line.speaker }}</span>
         <span class="dialog-text">{{ line.text }}</span>
       </template>
     </div>
@@ -26,7 +29,7 @@
 
 <script setup>
 /**
- * TaskDialogLines —— 任务对话展示（羊皮纸便签风格）
+ * TaskDialogLines —— 任务对话展示（典籍剧本卷轴风格）
  */
 defineProps({
   lines: {
@@ -42,35 +45,74 @@ defineProps({
   max-width: 100%;
   box-sizing: border-box;
   margin: 6px 0 2px;
-  padding: 10px 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(143, 115, 81, 0.32);
+  background: rgba(248, 241, 226, 0.84);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 7px;
   max-height: 60vh;
   overflow-y: auto;
   overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
 }
+.dark-mode .dialog-lines,
+.dark-theme .dialog-lines {
+  background: rgba(36, 27, 19, 0.88);
+  border-color: rgba(164, 130, 86, 0.3);
+}
 .dialog-line {
   display: flex;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: baseline;
+  gap: 8px;
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.72;
   color: var(--text-main, #3e2a14);
   min-width: 0;
   text-align: left;
   text-shadow: none;
   -webkit-font-smoothing: antialiased;
 }
+.dialog-line.narration-row {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(143, 115, 81, 0.08);
+  color: var(--text-muted, #6b5134);
+  font-style: italic;
+}
+.dark-mode .dialog-line.narration-row,
+.dark-theme .dialog-line.narration-row {
+  background: rgba(255, 240, 212, 0.05);
+}
 .dialog-name {
   flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 12px;
   font-weight: 700;
-  color: var(--accent-ink, #557574);
+  line-height: 1.5;
+  color: #6c4514;
+  background: rgba(168, 125, 52, 0.13);
+  border: 1px solid rgba(168, 125, 52, 0.24);
   text-align: left;
 }
-.dark-mode .dialog-name {
-  color: var(--accent-bright, #93b3b2);
+.dialog-name.is-player {
+  color: #f6e7c8;
+  background: #4d3621;
+  border-color: #4d3621;
+}
+.dark-mode .dialog-name,
+.dark-theme .dialog-name {
+  color: #ecc57d;
+  background: rgba(212, 168, 86, 0.14);
+  border-color: rgba(212, 168, 86, 0.28);
+}
+.dark-mode .dialog-name.is-player,
+.dark-theme .dialog-name.is-player {
+  color: #2b1d10;
+  background: #d8ae66;
+  border-color: #d8ae66;
 }
 .dialog-text {
   flex: 1;
@@ -88,46 +130,44 @@ defineProps({
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
-  gap: 5px;
+  gap: 6px;
   text-align: left;
 }
 
 .option-bubble {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   max-width: 100%;
-  background: rgba(233, 220, 195, 0.8);
-  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.25));
-  border-radius: 4px;
-  padding: 5px 10px;
+  background: rgba(242, 229, 202, 0.88);
+  border: 1px solid rgba(168, 125, 52, 0.36);
+  border-radius: 999px;
+  padding: 3px 11px;
   font-size: 12px;
   color: var(--text-main, #3e2a14);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 1px 2px rgba(62, 42, 20, 0.08);
   text-align: left;
 }
 
 .option-num {
-  font-weight: 700;
-  color: var(--accent-ink, #557574);
+  font-weight: 800;
+  color: #8a5a18;
   flex-shrink: 0;
 }
-:deep(.dark-mode) .option-bubble,
-:deep(.dark-theme) .option-bubble,
 .dark-mode .option-bubble,
 .dark-theme .option-bubble {
-  background: rgba(43, 31, 21, 0.85);
-  border-color: rgba(143, 115, 81, 0.35);
+  background: rgba(58, 44, 30, 0.92);
+  border-color: rgba(212, 168, 86, 0.34);
   color: var(--text-main);
 }
 
 .dark-mode .option-num,
-:deep(.dark-mode) .option-num {
-  color: var(--accent-bright, #93b3b2);
+.dark-theme .option-num {
+  color: #e9c279;
 }
 
 .option-text {
-  font-weight: 500;
+  font-weight: 600;
   min-width: 0;
   word-break: break-word;
   overflow-wrap: break-word;

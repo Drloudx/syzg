@@ -7,8 +7,8 @@
         <UiSearchInput v-model="searchQuery" placeholder="搜索成就名称、描述或道具..." />
       </template>
 
-      <!-- 分类筛选行（原 label 是「分类1：」，调试残留，改为正常文案） -->
-      <UiFilterRow label="分类">
+      <!-- 分类筛选行 -->
+      <UiFilterRow label="分类：">
         <UiFilterPill
           v-for="cat in categoryOptions"
           :key="cat.key"
@@ -19,7 +19,7 @@
         </UiFilterPill>
       </UiFilterRow>
 
-      <!-- 状态筛选行（右侧保留已收集计数） -->
+      <!-- 状态筛选行（右侧展示典籍风收集进度条） -->
       <UiFilterRow label="状态：">
         <UiFilterPill
           v-for="st in statusOptions"
@@ -31,8 +31,14 @@
         </UiFilterPill>
 
         <template #right>
-          <div v-if="isDataReady && !errorMessage" class="collection-counter">
-            已收集 <span class="count-num">{{ collectedCount }}</span> / {{ achievements.length }}
+          <div v-if="isDataReady && !errorMessage" class="collection-progress-box">
+            <div class="collection-counter">
+              已收集 <span class="count-num">{{ collectedCount }}</span> / {{ achievements.length }}
+              <span class="count-pct">({{ collectedPercent }}%)</span>
+            </div>
+            <div class="collection-progress-track" aria-hidden="true">
+              <div class="collection-progress-fill" :style="{ width: collectedPercent + '%' }"></div>
+            </div>
           </div>
         </template>
       </UiFilterRow>
@@ -57,7 +63,10 @@
         <UiListRow
           :id="'ach-card-' + item.id"
           class="ach-list-row"
-          :class="{ 'card-highlight-pulse': highlightedAchId === item.id, 'is-collected': isCollected(item.id) }"
+          :class="[
+            `is-cat-${item.category || 'adv'}`,
+            { 'card-highlight-pulse': highlightedAchId === item.id, 'is-collected': isCollected(item.id) }
+          ]"
           clickable
           @click="openDetail(item)"
         >
@@ -75,6 +84,10 @@
             <div class="ach-card-info">
               <div class="ach-card-name-row">
                 <span class="ach-card-name">{{ item.name }}</span>
+                <span class="ach-cat-pill" :class="`is-cat-${item.category || 'adv'}`">
+                  {{ getCategoryName(item.category) }}
+                </span>
+                <span v-if="isCollected(item.id)" class="ach-done-pill">已达成</span>
               </div>
               <div class="ach-card-des">{{ item.requirementText || item.des || '（无达成条件）' }}</div>
             </div>
@@ -82,9 +95,16 @@
 
           <template #right>
             <div class="ach-card-right">
-              <UiCollectionToggle :active="isCollected(item.id)" @toggle="toggleCollected(item.id)" />
+              <div class="ach-card-top-actions">
+                <UiCollectionToggle :active="isCollected(item.id)" @toggle="toggleCollected(item.id)" />
+                <span class="ach-card-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 3.5 10.5 8 6 12.5" />
+                  </svg>
+                </span>
+              </div>
 
-              <!-- 奖励图标列表（横排展示 × 数量） -->
+              <!-- 奖励图标列表（暖纸小胶囊横排展示） -->
               <div v-if="item.rewards && item.rewards.length" class="ach-card-rewards">
                 <div
                   v-for="(rw, rIdx) in item.rewards"
@@ -100,7 +120,7 @@
                     decoding="async"
                     @error="handleImgError"
                   />
-                  <span class="ach-reward-count">× {{ rw.count }}</span>
+                  <span class="ach-reward-count">×{{ rw.count }}</span>
                 </div>
               </div>
             </div>
@@ -109,7 +129,15 @@
       </template>
 
       <template #empty>
-        <UiEmptyState type="empty" text="未找到符合条件的成就数据" />
+        <UiEmptyState
+          type="empty"
+          text="未找到符合条件的成就"
+          :hint="hasActiveAchFilter ? '可尝试更换关键词，或清空当前筛选条件' : ''"
+        >
+          <template v-if="hasActiveAchFilter" #action>
+            <UiButton variant="secondary" size="sm" @click="resetAchFilters">清空筛选</UiButton>
+          </template>
+        </UiEmptyState>
       </template>
     </UiVirtualGrid>
 
@@ -124,64 +152,108 @@
       :z-index="3000"
     >
       <div v-if="detailModal.item" class="ach-modal-body">
-        <UiSection title="基础信息" class="ach-info-section">
-          <UiInfoRow label="分类">
-            <span class="ach-category-badge">{{ getCategoryName(detailModal.item.category) }}</span>
-          </UiInfoRow>
-        </UiSection>
+        <!-- 顶部成就抬头卡：大图标 + 分类/达成状态 + 快捷收集开关 + 达成条件与描述 -->
+        <div
+          class="ach-hero-card"
+          :class="[
+            `is-cat-${detailModal.item.category || 'adv'}`,
+            { 'is-collected': isCollected(detailModal.item.id) }
+          ]"
+        >
+          <div class="ach-hero-head">
+            <div class="ach-hero-icon-wrap">
+              <img
+                :src="getCategoryIcon(detailModal.item.category)"
+                :alt="getCategoryName(detailModal.item.category)"
+                class="ach-hero-icon"
+                @error="handleImgError"
+              />
+            </div>
 
-        <UiSection v-if="detailModal.item.requirementText" title="达成条件">
-          <p class="ach-condition-text">{{ detailModal.item.requirementText }}</p>
-        </UiSection>
+            <div class="ach-hero-meta">
+              <div class="ach-hero-badges">
+                <span class="ach-cat-pill" :class="`is-cat-${detailModal.item.category || 'adv'}`">
+                  {{ getCategoryName(detailModal.item.category) }}成就
+                </span>
+                <span class="ach-status-pill" :class="{ 'is-done': isCollected(detailModal.item.id) }">
+                  {{ isCollected(detailModal.item.id) ? '已收集' : '未收集' }}
+                </span>
+              </div>
+            </div>
 
-        <!--
-          官方 `des`（剧情向文案）。
-          原先只在 requirementText 缺失时才在列表行显示，弹窗里完全没有位置 ——
-          像 20102「向角布林报营地的仇…」这类描述在 requirementText 存在时无处可见。
-          达成条件与官方描述是**两层信息**，都要展示。
-        -->
-        <UiSection v-if="shouldShowDes(detailModal.item)" title="描述">
-          <p class="ach-description-text">{{ detailModal.item.des }}</p>
-        </UiSection>
+            <div class="ach-hero-toggle">
+              <UiCollectionToggle
+                :active="isCollected(detailModal.item.id)"
+                @toggle="toggleCollected(detailModal.item.id)"
+              />
+            </div>
+          </div>
+
+          <div v-if="detailModal.item.requirementText" class="ach-condition-box">
+            <span class="ach-box-label">达成条件</span>
+            <p class="ach-condition-text">{{ detailModal.item.requirementText }}</p>
+          </div>
+
+          <!--
+            官方 `des`（剧情向文案）。
+            原先只在 requirementText 缺失时才在列表行显示，弹窗里完全没有位置 ——
+            像 20102「向角布林报营地的仇…」这类描述在 requirementText 存在时无处可见。
+            达成条件与官方描述是**两层信息**，都要展示。
+          -->
+          <div v-if="shouldShowDes(detailModal.item)" class="ach-desc-box">
+            <span class="ach-box-label">游戏描述</span>
+            <p class="ach-description-text">{{ detailModal.item.des }}</p>
+          </div>
+        </div>
 
         <UiSection
           v-if="detailModal.item.previousAchievements?.length || detailModal.item.nextAchievements?.length"
           title="成就阶段"
           class="ach-info-section"
         >
-          <UiInfoRow
-            v-if="detailModal.item.previousAchievements?.length"
-            label="解锁前置"
-          >
-            <span class="chip-group">
-              <button
-                v-for="ach in detailModal.item.previousAchievements"
-                :key="ach.id"
-                type="button"
-                class="ach-link-chip"
-                :title="`查看《${ach.name}》`"
-                @click="openAchievementById(ach.id)"
-              >{{ ach.name }}</button>
-            </span>
-          </UiInfoRow>
-          <UiInfoRow
-            v-if="detailModal.item.nextAchievements?.length"
-            label="完成后解锁"
-          >
-            <span class="chip-group">
-              <button
-                v-for="ach in detailModal.item.nextAchievements"
-                :key="ach.id"
-                type="button"
-                class="ach-link-chip"
-                :title="`查看《${ach.name}》`"
-                @click="openAchievementById(ach.id)"
-              >{{ ach.name }}</button>
-            </span>
-          </UiInfoRow>
+          <div class="ach-chain-flow">
+            <template v-if="detailModal.item.previousAchievements?.length">
+              <div class="ach-chain-group">
+                <span class="ach-chain-group-label">解锁前置</span>
+                <div class="chip-group">
+                  <button
+                    v-for="ach in detailModal.item.previousAchievements"
+                    :key="ach.id"
+                    type="button"
+                    class="ach-link-chip is-prev"
+                    :title="`查看《${ach.name}》`"
+                    @click="openAchievementById(ach.id)"
+                  ><span class="ach-link-dir" aria-hidden="true">‹</span>{{ ach.name }}</button>
+                </div>
+              </div>
+              <span class="ach-chain-arrow" aria-hidden="true">→</span>
+            </template>
+
+            <div class="ach-chain-group is-current-group">
+              <span class="ach-chain-group-label">当前阶段</span>
+              <span class="ach-chain-current">{{ detailModal.item.name }}</span>
+            </div>
+
+            <template v-if="detailModal.item.nextAchievements?.length">
+              <span class="ach-chain-arrow" aria-hidden="true">→</span>
+              <div class="ach-chain-group">
+                <span class="ach-chain-group-label">完成后解锁</span>
+                <div class="chip-group">
+                  <button
+                    v-for="ach in detailModal.item.nextAchievements"
+                    :key="ach.id"
+                    type="button"
+                    class="ach-link-chip is-next"
+                    :title="`查看《${ach.name}》`"
+                    @click="openAchievementById(ach.id)"
+                  >{{ ach.name }}<span class="ach-link-dir" aria-hidden="true">›</span></button>
+                </div>
+              </div>
+            </template>
+          </div>
         </UiSection>
 
-        <UiSection v-if="detailModal.item.rewards && detailModal.item.rewards.length" title="奖励">
+        <UiSection v-if="detailModal.item.rewards && detailModal.item.rewards.length" title="成就奖励">
           <div class="reward-list">
             <UiRewardCard
               v-for="(rw, rIdx) in detailModal.item.rewards"
@@ -212,11 +284,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAppStateStore } from '../stores/appState'
 import {
   UiBackToTop,
+  UiButton,
   UiCollectionToggle,
   UiEmptyState,
   UiFilterPill,
   UiFilterRow,
-  UiInfoRow,
   UiListRow,
   UiModal,
   UiRewardCard,
@@ -344,6 +416,21 @@ const toggleCollected = (id) => {
 const collectedCount = computed(() => {
   return achievements.value.filter(a => isCollected(a.id)).length
 })
+
+const collectedPercent = computed(() => {
+  if (!achievements.value.length) return 0
+  return Math.round((collectedCount.value / achievements.value.length) * 100)
+})
+
+const hasActiveAchFilter = computed(() => (
+  Boolean(searchQuery.value.trim()) || filterCategory.value !== 'all' || filterStatus.value !== 'all'
+))
+
+const resetAchFilters = () => {
+  searchQuery.value = ''
+  filterCategory.value = 'all'
+  filterStatus.value = 'all'
+}
 
 const handleImgError = (e) => {
   e.target.style.opacity = '0.3'
@@ -494,68 +581,128 @@ const filteredAchievements = computed(() => {
 /* ===== 页面特有布局（筛选面板继承全局 / 单列卡片流） ===== */
 /* .filter-panel 全局定义于 theme.css（padding 12px 14px），页面不重复覆盖 */
 
+.collection-progress-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(143, 115, 81, 0.11);
+  border: 1px solid rgba(143, 115, 81, 0.24);
+}
+.dark-mode .collection-progress-box,
+.dark-theme .collection-progress-box {
+  background: rgba(212, 174, 108, 0.1);
+  border-color: rgba(212, 174, 108, 0.24);
+}
 .collection-counter {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
-  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+.collection-counter .count-num {
+  color: var(--text-main);
+  font-weight: 800;
+}
+.collection-counter .count-pct {
+  margin-left: 2px;
+  font-size: 11.5px;
+  color: #8a5a18;
+  font-weight: 700;
+}
+.dark-mode .collection-counter .count-pct,
+.dark-theme .collection-counter .count-pct {
+  color: #e9c279;
+}
+.collection-progress-track {
+  width: 84px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(114, 86, 52, 0.2);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.dark-mode .collection-progress-track,
+.dark-theme .collection-progress-track {
+  background: rgba(255, 240, 212, 0.12);
+}
+.collection-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b87e28 0%, #dca84e 100%);
+  transition: width 0.25s ease;
 }
 
-/* ===== 成就列表行卡片（参考图与任务图鉴风格） ===== */
+/* ===== 成就列表行卡片（羊皮纸实体卡片 + 暖金达成态） ===== */
 .ach-scroll-container :deep(.ui-card-grid) {
   grid-template-columns: 1fr;
-  gap: 10px;
+  gap: 8px;
 }
 
 .ach-list-row {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  background-color: #e8dac1;
-  border: 1.5px solid var(--border-soft, rgba(143, 115, 81, 0.35));
-  border-radius: 8px;
-  padding: 12px 16px;
-  min-height: 72px;
+  background: linear-gradient(180deg, #efe3ca 0%, #e7d8b9 100%);
+  border: 1px solid rgba(143, 115, 81, 0.36);
+  border-bottom-color: rgba(119, 91, 58, 0.5);
+  border-radius: 9px;
+  padding: 12px 15px;
+  min-height: 76px;
   box-sizing: border-box;
-  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px rgba(62, 42, 20, 0.08);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .dark-mode .ach-list-row,
 .dark-theme .ach-list-row {
-  background-color: #34271b;
-  border-color: rgba(143, 115, 81, 0.38);
+  background: linear-gradient(180deg, #3a2c1e 0%, #312418 100%);
+  border-color: rgba(164, 130, 86, 0.32);
+  border-bottom-color: rgba(164, 130, 86, 0.48);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
+.ach-list-row.is-clickable:hover,
 .ach-list-row:hover {
   transform: translateY(-1px);
-  border-color: var(--accent-bright, #7a9a99);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  border-color: rgba(168, 125, 52, 0.78);
+  box-shadow: 0 5px 14px rgba(62, 42, 20, 0.14);
+}
+.dark-mode .ach-list-row.is-clickable:hover,
+.dark-theme .ach-list-row.is-clickable:hover,
+.dark-mode .ach-list-row:hover,
+.dark-theme .ach-list-row:hover {
+  border-color: rgba(218, 178, 106, 0.72);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36);
 }
 
 .ach-list-row.is-collected {
-  border-color: rgba(122, 154, 153, 0.65);
-  background-color: #efe2c4;
+  border-color: rgba(186, 138, 48, 0.72);
+  background: linear-gradient(180deg, #f6ead0 0%, #eedfb9 100%);
 }
 .dark-mode .ach-list-row.is-collected,
 .dark-theme .ach-list-row.is-collected {
-  background-color: #3e2f21;
-  border-color: rgba(122, 154, 153, 0.5);
+  background: linear-gradient(180deg, #453420 0%, #392a1a 100%);
+  border-color: rgba(218, 175, 92, 0.6);
 }
 
 /* 左侧主体内容 */
 .ach-card-main {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 13px;
   flex: 1;
   min-width: 0;
 }
 
 .ach-card-icon-wrap {
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -563,16 +710,16 @@ const filteredAchievements = computed(() => {
 }
 
 .ach-category-icon {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   object-fit: contain;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+  filter: drop-shadow(0 2px 4px rgba(42, 26, 10, 0.28));
 }
 
 .ach-card-info {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   flex: 1;
   min-width: 0;
   text-align: left;
@@ -581,26 +728,105 @@ const filteredAchievements = computed(() => {
 .ach-card-name-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .ach-card-name {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text-main, #3e2a14);
   font-family: var(--font-ui);
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
   line-height: 1.3;
+}
+
+/* 分类轻胶囊与已达成印记 */
+.ach-cat-pill,
+.ach-done-pill,
+.ach-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.ach-cat-pill.is-cat-adv {
+  color: #773a1f;
+  background: rgba(168, 91, 58, 0.14);
+  border: 1px solid rgba(168, 91, 58, 0.34);
+}
+.ach-cat-pill.is-cat-exp {
+  color: #295955;
+  background: rgba(74, 125, 120, 0.14);
+  border: 1px solid rgba(74, 125, 120, 0.34);
+}
+.ach-cat-pill.is-cat-live {
+  color: #425a21;
+  background: rgba(108, 131, 67, 0.14);
+  border: 1px solid rgba(108, 131, 67, 0.34);
+}
+.ach-cat-pill.is-cat-hide {
+  color: #5b3869;
+  background: rgba(125, 86, 138, 0.14);
+  border: 1px solid rgba(125, 86, 138, 0.34);
+}
+.dark-mode .ach-cat-pill.is-cat-adv,
+.dark-theme .ach-cat-pill.is-cat-adv {
+  color: #efb292;
+  background: rgba(196, 118, 82, 0.16);
+  border-color: rgba(196, 118, 82, 0.36);
+}
+.dark-mode .ach-cat-pill.is-cat-exp,
+.dark-theme .ach-cat-pill.is-cat-exp {
+  color: #a3d7d1;
+  background: rgba(94, 160, 154, 0.16);
+  border-color: rgba(94, 160, 154, 0.36);
+}
+.dark-mode .ach-cat-pill.is-cat-live,
+.dark-theme .ach-cat-pill.is-cat-live {
+  color: #c2da96;
+  background: rgba(132, 162, 82, 0.16);
+  border-color: rgba(132, 162, 82, 0.36);
+}
+.dark-mode .ach-cat-pill.is-cat-hide,
+.dark-theme .ach-cat-pill.is-cat-hide {
+  color: #dab8e6;
+  background: rgba(154, 110, 170, 0.18);
+  border-color: rgba(154, 110, 170, 0.38);
+}
+
+.ach-done-pill,
+.ach-status-pill.is-done {
+  color: #6b4310;
+  background: rgba(197, 143, 50, 0.2);
+  border: 1px solid rgba(186, 132, 38, 0.45);
+}
+.dark-mode .ach-done-pill,
+.dark-theme .ach-done-pill,
+.dark-mode .ach-status-pill.is-done,
+.dark-theme .ach-status-pill.is-done {
+  color: #f4d08c;
+  background: rgba(218, 170, 78, 0.22);
+  border-color: rgba(218, 170, 78, 0.44);
+}
+.ach-status-pill {
+  color: var(--text-muted);
+  background: rgba(114, 86, 52, 0.11);
+  border: 1px solid rgba(143, 115, 81, 0.28);
 }
 
 .ach-card-des {
   font-size: 13px;
   color: var(--text-muted, #6b5134);
-  line-height: 1.5;
+  line-height: 1.52;
   word-break: break-word;
 }
 
-/* 右侧：开关与奖励横排 */
+/* 右侧：开关 + 箭头 与 奖励胶囊流 */
 .ach-card-right {
   display: flex;
   flex-direction: column;
@@ -610,13 +836,41 @@ const filteredAchievements = computed(() => {
   flex-shrink: 0;
   min-height: 52px;
 }
+.ach-card-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ach-card-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+.ach-card-arrow svg {
+  display: block;
+}
+.ach-list-row:hover .ach-card-arrow {
+  transform: translateX(2px);
+  color: #7c4f13;
+  background: rgba(185, 122, 38, 0.14);
+}
+.dark-mode .ach-list-row:hover .ach-card-arrow,
+.dark-theme .ach-list-row:hover .ach-card-arrow {
+  color: #f2cb86;
+  background: rgba(218, 178, 106, 0.16);
+}
 
-/* 收集状态切换胶囊滑块（仿图中的圆润开关） */
-/* 奖励图标流 */
+/* 奖励图标胶囊流 */
 .ach-card-rewards {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
@@ -625,37 +879,47 @@ const filteredAchievements = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 999px;
+  background: rgba(250, 243, 228, 0.74);
+  border: 1px solid rgba(143, 115, 81, 0.26);
+}
+.dark-mode .ach-reward-pill,
+.dark-theme .ach-reward-pill {
+  background: rgba(26, 18, 12, 0.5);
+  border-color: rgba(164, 130, 86, 0.26);
 }
 
 .ach-reward-icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
 }
 
 .ach-reward-count {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--text-main, #3e2a14);
   font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
 }
 
-/* 全局搜索定位高亮脉冲（主题青描边） */
+/* 全局搜索定位高亮脉冲（典籍暖金描边） */
 .card-highlight-pulse {
-  border-color: var(--accent-bright) !important;
-  box-shadow: 0 0 16px rgba(122, 154, 153, 0.45) !important;
+  border-color: #c58f32 !important;
+  box-shadow: 0 0 16px rgba(197, 143, 50, 0.45) !important;
   animation: cardPulse 0.8s ease-in-out 3;
 }
 
 @keyframes cardPulse {
   0%, 100% {
-    border-color: var(--accent-bright);
-    box-shadow: 0 0 14px rgba(122, 154, 153, 0.4);
+    border-color: #c58f32;
+    box-shadow: 0 0 14px rgba(197, 143, 50, 0.38);
   }
   50% {
-    border-color: var(--accent);
-    box-shadow: 0 0 22px rgba(85, 117, 116, 0.7);
+    border-color: #9e6a19;
+    box-shadow: 0 0 22px rgba(197, 143, 50, 0.7);
   }
 }
 
@@ -663,95 +927,230 @@ const filteredAchievements = computed(() => {
 .ach-modal-body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 
+/* 顶部成就抬头卡 */
+.ach-hero-card {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(247, 238, 220, 0.88) 0%, rgba(235, 221, 194, 0.9) 100%);
+  border: 1px solid rgba(143, 115, 81, 0.36);
+  box-shadow: 0 2px 8px rgba(62, 42, 20, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dark-mode .ach-hero-card,
+.dark-theme .ach-hero-card {
+  background: linear-gradient(180deg, rgba(58, 44, 30, 0.92) 0%, rgba(46, 35, 24, 0.94) 100%);
+  border-color: rgba(164, 130, 86, 0.32);
+}
+
+.ach-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ach-hero-icon-wrap {
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ach-hero-icon {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(42, 26, 10, 0.3));
+}
+.ach-hero-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ach-hero-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ach-hero-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.ach-hero-toggle {
+  flex-shrink: 0;
+}
+
+/* 达成条件与游戏描述：干净典籍羊皮纸内卡（无灰绿底、无左竖线） */
+.ach-condition-box,
+.ach-desc-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 13px;
+  border-radius: 8px;
+  background: rgba(251, 245, 232, 0.72);
+  border: 1px solid rgba(143, 115, 81, 0.28);
+}
+.ach-desc-box {
+  background: rgba(143, 115, 81, 0.07);
+  border-style: dashed;
+}
+.dark-mode .ach-condition-box,
+.dark-theme .ach-condition-box {
+  background: rgba(34, 25, 17, 0.72);
+  border-color: rgba(164, 130, 86, 0.26);
+}
+.dark-mode .ach-desc-box,
+.dark-theme .ach-desc-box {
+  background: rgba(255, 240, 212, 0.04);
+  border-color: rgba(164, 130, 86, 0.24);
+}
+.ach-box-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #7c5216;
+}
+.dark-mode .ach-box-label,
+.dark-theme .ach-box-label {
+  color: #e6be74;
+}
 .ach-condition-text {
   margin: 0;
-  padding: 10px 12px;
-  border-left: 3px solid var(--accent-bright, #7a9a99);
-  border-radius: 0 3px 3px 0;
-  background: rgba(122, 154, 153, 0.10);
   font-size: 14px;
-  line-height: 1.75;
+  font-weight: 600;
+  line-height: 1.7;
   color: var(--text-main);
   white-space: pre-wrap;
-}
-
-.ach-info-section :deep(.ui-info-row__label) {
-  width: 96px;
-  box-sizing: border-box;
-}
-
-.ach-info-section :deep(.ui-info-row__value) {
-  text-align: left;
   word-break: break-word;
-  font-family: var(--font-ui);
-  font-weight: 700;
-  color: var(--accent-ink, #2f4a49);
 }
-
-.ach-category-badge,
-.ach-stage-name {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  box-sizing: border-box;
-  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
-  border-radius: 3px;
-  background: rgba(122, 154, 153, 0.10);
-}
-
-.ach-category-badge {
-  padding: 3px 12px;
-  color: var(--accent-ink, #2f4a49);
-}
-
-.ach-stage-name {
-  max-width: 100%;
-  padding: 3px 10px;
-  color: var(--text-main, #3e2a14);
-  line-height: 1.5;
-  white-space: normal;
-}
-
-.dark-mode .ach-condition-text,
-.dark-mode .ach-category-badge,
-.dark-mode .ach-stage-name {
-  background: rgba(122, 154, 153, 0.14);
-}
-
-/* 官方 des（剧情向文案）：与「达成条件」并列展示 */
 .ach-description-text {
   margin: 0;
+  font-size: 13px;
   color: var(--text-muted, #6b5134);
   line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
+/* 横向成就阶段链 */
+.ach-chain-flow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: rgba(246, 237, 219, 0.68);
+  border: 1px solid rgba(143, 115, 81, 0.3);
+}
+.dark-mode .ach-chain-flow,
+.dark-theme .ach-chain-flow {
+  background: rgba(54, 41, 28, 0.72);
+  border-color: rgba(164, 130, 86, 0.28);
+}
+.ach-chain-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.ach-chain-group-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.ach-chain-arrow {
+  font-size: 16px;
+  font-weight: 700;
+  color: #9e7430;
+  margin-top: 14px;
+}
+.dark-mode .ach-chain-arrow,
+.dark-theme .ach-chain-arrow {
+  color: #dab36b;
+}
+.ach-chain-current {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f6e7c8;
+  background: #4d3621;
+  border: 1px solid #4d3621;
+}
+.dark-mode .ach-chain-current,
+.dark-theme .ach-chain-current {
+  color: #2b1d10;
+  background: #d8ae66;
+  border-color: #d8ae66;
+}
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* 成就链跳转按钮（解锁前置 / 完成后解锁） */
 .ach-link-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border: 1px solid var(--line, #c9b894);
-  border-radius: 10px;
-  background: var(--paper-soft, #e9dcc3);
+  gap: 4px;
+  padding: 4px 11px;
+  border: 1px solid rgba(143, 115, 81, 0.42);
+  border-radius: 999px;
+  background: rgba(250, 243, 228, 0.88);
   color: var(--text-main, #3e2a14);
   font: inherit;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 .ach-link-chip:hover {
-  background: var(--paper-hover, #dfd0b2);
-  text-decoration: underline;
+  background: #f5e6c8;
+  border-color: #a6782e;
+  color: #5b380b;
+  transform: translateY(-1px);
+}
+.dark-mode .ach-link-chip,
+.dark-theme .ach-link-chip {
+  background: rgba(68, 52, 35, 0.9);
+  border-color: rgba(186, 149, 96, 0.36);
+  color: #f3e6cc;
+}
+.dark-mode .ach-link-chip:hover,
+.dark-theme .ach-link-chip:hover {
+  background: rgba(88, 66, 42, 0.96);
+  border-color: #dab36b;
+  color: #fde8be;
 }
 .ach-link-chip:focus-visible {
   outline: 2px solid var(--gold, #8a6a1f);
   outline-offset: 2px;
+}
+.ach-link-dir {
+  font-size: 14px;
+  line-height: 1;
+  color: #9b6c24;
+  font-weight: 800;
+}
+.dark-mode .ach-link-dir,
+.dark-theme .ach-link-dir {
+  color: #e4bc72;
 }
 
 .reward-list {
@@ -761,12 +1160,55 @@ const filteredAchievements = computed(() => {
 }
 
 @media (max-width: 640px) {
-  .ach-info-section :deep(.ui-info-row__label) {
-    width: 88px;
+  .collection-progress-box {
+    width: 100%;
+    justify-content: space-between;
+    box-sizing: border-box;
   }
-
-  .ach-condition-text {
-    padding: 9px 10px;
+  .ach-list-row {
+    flex-wrap: wrap;
+    padding: 11px 12px 10px;
+    gap: 8px;
+  }
+  .ach-list-row :deep(.ui-list-row__main) {
+    width: 100%;
+  }
+  .ach-list-row :deep(.ui-list-row__right) {
+    width: 100%;
+    border-top: 1px dashed rgba(143, 115, 81, 0.34);
+    padding-top: 8px;
+  }
+  .ach-card-right {
+    width: 100%;
+    min-height: 0;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ach-card-rewards {
+    justify-content: flex-start;
+  }
+  .ach-hero-card {
+    padding: 13px;
+  }
+  .ach-card-icon-wrap {
+    width: 48px;
+    height: 48px;
+  }
+  .ach-category-icon {
+    width: 46px;
+    height: 46px;
+  }
+  .ach-hero-icon-wrap {
+    width: 54px;
+    height: 54px;
+  }
+  .ach-hero-icon {
+    width: 52px;
+    height: 52px;
+  }
+  .ach-chain-arrow {
+    margin-top: 0;
   }
 }
 </style>

@@ -198,7 +198,20 @@ export function buildActivitiesFile(activityDungeonsOrDeps = {}) {
   const exchangeRes = deps.itemExchange || readJson('itemExchange.json')
   const heroRes = deps.hero || readJson('hero/hero.json')
   const battleRes = deps.battle || readJson('battle.json')
+  const roomRes = deps.room || readJson('room.json')
+  const monRes = deps.mon || readJson('mon.json')
   const itemRes = deps.item || readJson('item.json')
+
+  let chaptersParsed = deps.chapters || null
+  if (!chaptersParsed) {
+    const chPath = join(ROOT_DIR, 'public', 'data', 'parsed', 'chapters.json')
+    if (existsSync(chPath)) chaptersParsed = JSON.parse(readFileSync(chPath, 'utf8'))
+  }
+  let gachaParsed = deps.gacha || null
+  if (!gachaParsed) {
+    const gachaPath = join(ROOT_DIR, 'public', 'data', 'parsed', 'gacha.json')
+    if (existsSync(gachaPath)) gachaParsed = JSON.parse(readFileSync(gachaPath, 'utf8'))
+  }
 
   const activityDatas = activityListRes?.datas || activityListRes || {}
   const battlePasses = battlePassRes?.datas || battlePassRes || {}
@@ -209,7 +222,22 @@ export function buildActivitiesFile(activityDungeonsOrDeps = {}) {
   const exchanges = exchangeRes?.itemExchange || exchangeRes?.datas || exchangeRes || {}
   const heroes = heroRes?.datas || heroRes || {}
   const battles = battleRes?.datas || battleRes || {}
+  const rooms = roomRes?.datas || roomRes?.rooms || roomRes || {}
+  const mons = monRes?.datas || monRes || {}
   const items = itemRes?.datas || itemRes || {}
+
+  const stageById = new Map()
+  for (const ch of chaptersParsed?.chapters || []) {
+    for (const st of ch.stages || []) {
+      stageById.set(st.id, {
+        chapterId: ch.id,
+        chapterName: ch.name || '',
+        stageId: st.id,
+        stageName: st.name || ''
+      })
+    }
+  }
+  const heroGachaPools = (gachaParsed?.pools || []).filter(p => String(p.id || '').startsWith('hero:'))
 
   const makeItemPreview = (typeId, num = 1) => {
     const it = items[typeId]
@@ -386,6 +414,7 @@ export function buildActivitiesFile(activityDungeonsOrDeps = {}) {
       activities.push({
         ...base,
         summary: `共 ${orders.length} 笔提交订单 · 累计完成 ${para.totalDay || 3} 日领额外总奖`,
+        detailText: `活动期间提供 ${orders.length} 笔指定物资提交订单，交付对应消耗材料即可获得订单奖励；累计完成 ${para.totalDay || 3} 日还可额外领取阶段总奖。`,
         icon: totalRewards[0]?.icon || '/images/Common_ItemIcon/item_20004.webp',
         previewRewards: pickPreviewRewards(totalRewards),
         totalRewards,
@@ -430,6 +459,7 @@ export function buildActivitiesFile(activityDungeonsOrDeps = {}) {
       activities.push({
         ...base,
         summary: `购买 ${priceText} 立即解锁，连续 7 日累计领取大量招募与养成资源`,
+        detailText: `限购 1 次，支付 ${priceText} 后立即发放「购买即得奖励」，并解锁连续 7 日签到奖励档位。`,
         icon: pickPreviewRewards(totalRewards, 1)[0]?.icon || '/images/Common_ItemIcon/item_20004.webp',
         previewRewards: pickPreviewRewards(totalRewards),
         totalRewards,
@@ -448,9 +478,76 @@ export function buildActivitiesFile(activityDungeonsOrDeps = {}) {
       const battle = battles[para.battleId] || {}
       const trialRewards = battle.firstReward ? toRewardList(rewards, items, battle.firstReward) : []
       const heroIcon = hero.icon ? `/images/HeadIconAtals/${hero.icon}.webp` : ''
+
+      const fixedTeam = (battle.para?.fixedTeam || []).map(member => {
+        const mHero = heroes[member.heroTypeId] || {}
+        return {
+          heroId: member.heroTypeId,
+          name: mHero.name || member.heroTypeId,
+          icon: mHero.icon ? `/images/HeadIconAtals/${mHero.icon}.webp` : '',
+          rare: Number(mHero.rare) || 5,
+          level: Number(member.heroLevel) || 40,
+          star: Number(member.star) || 4,
+          skillLevel: Number(member.skillLevel) || 1
+        }
+      })
+
+      let roomName = ''
+      let waves = []
+      const firstRoomObj = Object.values(battle.layers?.[0]?.layerDatas?.[0]?.rooms || {})[0] || null
+      if (firstRoomObj) {
+        roomName = String(firstRoomObj.name || '').trim()
+        const roomData = rooms[firstRoomObj.roomTypeId] || null
+        const monRounds = roomData?.battleData?.monRounds || []
+        waves = monRounds.map((rd, idx) => {
+          const grouped = new Map()
+          for (const m of rd.mons || []) {
+            const monId = String(m.typeId || '').trim()
+            if (!monId) continue
+            const monObj = mons[monId] || {}
+            const monName = monObj.name || monId
+            const monIcon = monObj.icon ? `/images/HeadIconAtals/${monObj.icon}.webp` : ''
+            if (!grouped.has(monName)) grouped.set(monName, { monId, name: monName, icon: monIcon, count: 0 })
+            grouped.get(monName).count += 1
+          }
+          return {
+            wave: idx + 1,
+            enemies: [...grouped.values()]
+          }
+        }).filter(w => w.enemies.length > 0)
+      }
+
+      const gachaSuffix = String(para.gachaId || '').trim()
+      const matchedPool = gachaSuffix
+        ? heroGachaPools.find(p => String(p.id).endsWith(`:${gachaSuffix}`)) || null
+        : null
+      const gachaPool = matchedPool ? { poolId: matchedPool.id, poolName: matchedPool.name } : null
+
+      const teamNames = fixedTeam.map(m => m.name).filter(Boolean)
+      const battleLevel = Number(battle.battleLevel) || 40
+      const detailParts = [
+        `使用系统提供的固定阵容（${teamNames.join(' + ') || (hero.name || heroId)}）体验「${hero.name || heroId}」实战技能`,
+        `挑战 Lv.${battleLevel} 试用关卡${roomName ? `「${roomName}」` : ''}${waves.length ? `（共 ${waves.length} 波敌军）` : ''}`,
+        '首次通关即可领取首通奖励。'
+      ]
+
+      const trialLinks = [
+        { label: `查看${hero.name || '角色'}图鉴详情`, path: '/heroes', query: { id: heroId } }
+      ]
+      if (gachaPool) {
+        trialLinks.push({
+          label: `前往「${gachaPool.poolName}」卡池`,
+          path: '/gacha',
+          query: { kind: 'hero', pool: gachaPool.poolId }
+        })
+      } else {
+        trialLinks.push({ label: '前往模拟招募', path: '/gacha' })
+      }
+
       activities.push({
         ...base,
         summary: `试用 ${hero.name || heroId} 并首通关卡「${battle.name || base.name}」`,
+        detailText: detailParts.join('，'),
         icon: heroIcon || '/ui/class_icon_s_fs.webp',
         iconShape: heroIcon ? 'circle' : 'square',
         previewRewards: trialRewards,
@@ -460,12 +557,14 @@ export function buildActivitiesFile(activityDungeonsOrDeps = {}) {
           heroName: hero.name || heroId,
           heroRare: Number(hero.rare) || 5,
           battleId: String(para.battleId || ''),
-          battleName: String(battle.name || '')
+          battleName: String(battle.name || ''),
+          battleLevel,
+          roomName,
+          fixedTeam,
+          waves,
+          gachaPool
         },
-        links: [
-          { label: `查看${hero.name || '角色'}图鉴详情`, path: '/heroes', query: { id: heroId } },
-          { label: '前往模拟招募', path: '/gacha' }
-        ]
+        links: trialLinks
       })
       continue
     }
@@ -474,6 +573,7 @@ export function buildActivitiesFile(activityDungeonsOrDeps = {}) {
       const season = battlePasses.S0
       if (!season) continue
       const maxLevel = Number(season.maxLevel) || 78
+      const upExp = Number(season.upExp) || 125
       const highValueSet = new Set((season.highValueLevel || []).map(Number))
       const levels = []
       const freeLists = []
@@ -495,15 +595,63 @@ export function buildActivitiesFile(activityDungeonsOrDeps = {}) {
       const skinItem = items[season.display] || null
       const totalRewards = aggregateRewards([freeSummary, paySummary])
 
+      const buyLevelItems = season.addLevelConsume ? toConsumeList(consumes, items, season.addLevelConsume) : []
+      const buyLevelCost = buyLevelItems.length
+        ? buyLevelItems.map(c => `${c.min} ${c.name}`).join(' + ')
+        : ''
+
+      const formatRmb = fen => `¥${(fen / 100).toFixed(fen % 100 === 0 ? 0 : 2)}`
+      const passTicketIds = new Set(['item_68battlePass', 'item_98battlePass', 'item_30battlePassUp'])
+      const tierDefs = [
+        {
+          id: '68battlePass',
+          badge: '基础付费档',
+          fallbackSummary: `解锁付费档全部 ${maxLevel} 级奖励`
+        },
+        {
+          id: '98battlePass',
+          badge: '含直升 20 级',
+          fallbackSummary: '解锁付费档并立即提升 20 级，附赠限定小屋外观与招募资源'
+        },
+        {
+          id: '30battlePassUp',
+          badge: '已购 ¥68 补差',
+          fallbackSummary: '已解锁 ¥68 档后可补差升级，立即提升 20 级并领取全部专家附赠好礼'
+        }
+      ]
+      const tiers = tierDefs
+        .map(def => {
+          const pack = packCharges[def.id]
+          if (!pack) return null
+          const ticketItem = items[`item_${def.id}`] || {}
+          const levelUp = Number(ticketItem.useActionPara?.battlePass?.levelUp) || 0
+          const bonusRewards = pack.reward
+            ? toRewardList(rewards, items, pack.reward).filter(r => !passTicketIds.has(r.typeId))
+            : []
+          return {
+            id: def.id,
+            name: String(pack.name || ticketItem.name || def.id).trim(),
+            priceText: formatRmb(Number(pack.rmb) || 0),
+            badge: levelUp > 0 && def.id === '98battlePass' ? `直升 ${levelUp} 级` : def.badge,
+            levelUp,
+            summary: def.fallbackSummary,
+            bonusRewards
+          }
+        })
+        .filter(Boolean)
+
       activities.push({
         ...base,
-        summary: `当前期 S0 · 满级 ${maxLevel} 级（${Number(season.upExp) || 125} 经验/级）· 付费 30 级得「${skinItem?.name || '学院的优等生'}」`,
+        summary: `当前期 S0 · 满级 ${maxLevel} 级（${upExp} 经验/级）· 付费 30 级得「${skinItem?.name || '学院的优等生'}」`,
+        detailText: `完成日常活跃任务积累手册经验，每 ${upExp} 经验提升 1 级（满级 ${maxLevel} 级）${buyLevelCost ? `，也可消耗 ${buyLevelCost}/级快速提升` : ''}。免费档全员可领，解锁付费档可在 30 级获得贝尔卡限定皮肤「${skinItem?.name || '学院的优等生'}」及大量招募与养成资源。`,
         icon: skinItem?.img ? `/images/Common_ItemIcon/${skinItem.img}.webp` : '/images/Common_ItemIcon/skin036a.webp',
         previewRewards: pickPreviewRewards(totalRewards),
         battlePass: {
           seasonId: 'S0',
           maxLevel,
-          upExp: Number(season.upExp) || 125,
+          upExp,
+          buyLevelCost,
+          tiers,
           skin: {
             skinId: 'hero_036_skin01',
             itemId: season.display || 'skin036a',
@@ -523,16 +671,27 @@ export function buildActivitiesFile(activityDungeonsOrDeps = {}) {
     }
 
     if (id === 'battleRewardList') {
-      const steps = (Array.isArray(para.achives) ? para.achives : []).map((entry, idx) => ({
-        index: idx + 1,
-        label: String(entry.text1 || `第 ${idx + 1} 关`),
-        battleId: String(entry.passBattle || ''),
-        rewards: toRewardList(rewards, items, entry.reward)
-      }))
+      const steps = (Array.isArray(para.achives) ? para.achives : []).map((entry, idx) => {
+        const battleId = String(entry.passBattle || '')
+        const strippedStageId = battleId.replace(/_[a-z]$/i, '')
+        const stageInfo = stageById.get(strippedStageId) || null
+        return {
+          index: idx + 1,
+          label: String(entry.text1 || `第 ${idx + 1} 关`),
+          battleId,
+          ...(stageInfo ? {
+            chapterId: stageInfo.chapterId,
+            stageId: stageInfo.stageId,
+            stageName: stageInfo.stageName
+          } : {}),
+          rewards: toRewardList(rewards, items, entry.reward)
+        }
+      })
       const totalRewards = aggregateRewards(steps.map(s => s.rewards))
       activities.push({
         ...base,
         summary: `通关序章至第三章指定主线关卡（共 ${steps.length} 档）领取阶段奖励`,
+        detailText: `推进主线剧情，首次通关序章至第三章共 ${steps.length} 个指定主线关卡即可领取对应氪金与养成奖励（点击关卡名称可直达关卡图鉴查看敌情与掉落）。`,
         icon: pickPreviewRewards(totalRewards, 1)[0]?.icon || '/images/Common_ItemIcon/item_00002.webp',
         previewRewards: pickPreviewRewards(totalRewards),
         totalRewards,
@@ -580,6 +739,7 @@ export function buildActivitiesFile(activityDungeonsOrDeps = {}) {
       activities.push({
         ...base,
         summary: '每日 12:00 下午茶 / 18:00 晚宴两个时段免费领取体力与养成补给',
+        detailText: '每日 12:00 ~ 23:59（下午茶）与 18:00 ~ 23:59（晚宴）两个时段，可各免费领取 1 次体力与养成补给，错过时段前随时可领。',
         icon: pickPreviewRewards(totalRewards, 1)[0]?.icon || '/images/Common_ItemIcon/item_00005.webp',
         previewRewards: pickPreviewRewards(totalRewards),
         totalRewards,

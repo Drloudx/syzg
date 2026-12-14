@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-14 ｜ **最近代码提交**：本地已提交待推送（上次已推送 `80420732`） ｜ **分支**：`main`
+**核对时间**：2026-12-15 ｜ **最近代码提交**：随本批一并推送（含 2026-12-14 Spine 4.3/水印/页面设置 4 笔提交 + 2026-12-15 多页典籍 UI 升级与弹层修复） ｜ **分支**：`main`
 
 ---
 
@@ -21,11 +21,21 @@
 | 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `syzg-comments`（2026-12-13 由 `myrzg-comments` 迁移完成，旧库已留本地归档并删除） |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
 | 单测 | `npm run test:unit` 607 项全绿；`npm run test:migration` 118/118 全绿；`npx vite build` 通过 |
-| 最近重点修复 | 全站 Spine 4.3 升级与 50 套 `.sbp` 角色/皮肤动态模型（清理旧版 4.0 `spine/heroes/`）、立绘智能下半身实体水印重打、立绘背景属性氛围光尘层，以及页面设置弹窗（光栅卡三档 + 立绘氛围开关） |
+| 最近重点修复 | 遗器/任务/成就/活动多页典籍 UI 升级、成就 `10803` 误拦修复（可见成就 72 条）、活动详情补齐通行证三档/伙伴试用阵容波次怪物头像与关卡直达、嵌套弹窗 `z-index` 与按钮 `visibility` 残影根治、评论区空态还原与去跳动；以及全站 Spine 4.3 升级、立绘智能水印与页面设置 |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-12-10-核对)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
 
-### 本地已提交待推送（2026-12-14，详见 [2026-12-14 开发汇总](../history/dev-logs/2026-12/2026-12-14.md)）
+### 本次推送（2026-12-15，详见 [2026-12-15 开发汇总](../history/dev-logs/2026-12/2026-12-15.md)）
+
+- **导航调整与遗器/任务/成就/活动多页典籍 UI 升级**：
+  - [navRoutes.js](../../src/config/navRoutes.js) 与 [NavigationMenu.vue](../../src/components/NavigationMenu.vue) 将「遗器图鉴」移至「符石图鉴」下方；[RelicsView.vue](../../src/views/RelicsView.vue) 与 [RelicBoardSimulator.vue](../../src/components/relics/RelicBoardSimulator.vue) 完成典籍风格改造、移除效果框左侧竖条并在「自定义拥有量」补充 `Lv.1` 属性加成。
+  - [blacklist.js](../../src/config/blacklist.js) 放行被「黑森林」误拦的伐木成就 `10803`「黑森林毁灭者」并刷新 [search-index.json](../../public/data/parsed/search-index.json)（可见成就 `72` 条，核对 `AchievementPanelUI.cs` 一致）；[TasksView.vue](../../src/views/TasksView.vue)、[TaskDialogLines.vue](../../src/components/TaskDialogLines.vue) 与 [AchievementView.vue](../../src/views/AchievementView.vue) 统一升级为胡桃木暖金典籍排版（深木菱形分类标、放大去框八角盾、修复堆叠行空白与进度条/阶段链）。
+  - [activities.mjs](../../scripts/parse/activities.mjs)、[activities.json](../../public/data/parsed/activities.json)、[ActivitiesView.vue](../../src/views/ActivitiesView.vue) 与 [batch3-activities.test.mjs](../../tests/unit/batch3-activities.test.mjs) 补齐荒野通行手册 ¥68/¥98/¥30 三档付费对比、`100 氪金/级` 购级规则与 `Lv.51~78（每级 ×28）` 循环折叠；伙伴试用补充系统固定阵容、敌方波次（配圆形怪物头像与点击弹出怪物详情）及 UP 卡池直达；世界探险挑战匹配 `23 / 24` 主线关卡点击直达。
+- **嵌套弹窗叠层根治、空态分级与评论交互精简**：
+  - [MonsterDetailModal.vue](../../src/components/MonsterDetailModal.vue) `:z-index` 升至 `4500`，[UiButton.vue](../../src/components/ui/UiButton.vue) 取消过渡 `visibility`，[UiModal.vue](../../src/components/ui/UiModal.vue) 对被覆盖同层后代停用过渡时长，根治弹窗叠加时底层按钮延迟 140ms 穿层残影。
+  - [UiEmptyState.vue](../../src/components/ui/UiEmptyState.vue) 在大地图列表页采用不透明羊皮纸寻卷卡片，[CommentsPanel.vue](../../src/components/CommentsPanel.vue) 与 [SimsView.vue](../../src/views/SimsView.vue) 显式 `:card="false"` 保持原版无框星芒样式；[CommentComposer.vue](../../src/components/CommentComposer.vue) 移除发评后底部 3 秒「已发布 / 查看」跳动提示。
+
+### 本次推送（2026-12-14，详见 [2026-12-14 开发汇总](../history/dev-logs/2026-12/2026-12-14.md)）
 
 - **页面设置弹窗、卡片光栅三档与立绘背景属性氛围**（`a2461979` 及后续收口提交）：[PageSettingsModal.vue](../../src/components/PageSettingsModal.vue) 与 [pagePreferences.js](../../src/utils/pagePreferences.js) 提供卡片光栅三档切换（`立体景深 / 锐利整卡 / 关闭`）与「立绘背景氛围（`氛围光尘 / 关闭`）」开关；[PortraitAuraLayer.vue](../../src/components/heroes/PortraitAuraLayer.vue) 与 [portraitAuraConfig.js](../../src/utils/portraitAuraConfig.js) 在不改变立绘原生 `<img>` 尺寸与清晰度的前提下叠加克制的水/火/风/地手绘风格背景氛围层。
 - **全站 Spine 4.3 升级、50 套 `.sbp` 角色/皮肤动态模型与旧版 4.0 清理**（`f3bfb1ba` 之后）：`@esotericsoftware/spine-{webgl,canvas}` 升至 `4.3.13`，抽卡演出 3 套与全角色/男主/7 套皮肤共 `50` 套骨骼打包为 `25.88 MB` `.sbp` 混淆包（[spineBundleCodec.js](../../src/utils/spineBundleCodec.js)、[pack-hero-spines.mjs](../../scripts/dev/pack-hero-spines.mjs)），补齐 `hero_047` 模型并归档移除旧版 4.0 `public/images/gacha/spine/heroes/`（`130` 文件、`18.92 MB`）；[HeroSpineStage.vue](../../src/components/heroes/HeroSpineStage.vue) 统一接入角色详情与皮肤舞台（动作分组浮层、`1×/0.5×` 变速、防裁切平滑取景、防闪白与脚底水印）。

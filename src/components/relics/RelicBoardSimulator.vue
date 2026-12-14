@@ -1,16 +1,21 @@
 <template>
   <div class="relic-simulator">
-    <!-- 顶部控制面板 -->
-    <div class="sim-ctrl">
-      <!-- 格子与等级快速配置 -->
+    <!-- 顶部控制面板：紧凑典籍工作台 -->
+    <div class="sim-ctrl corner-nails">
+      <!-- 1. 法盘格子设定（单行紧凑滑块 + 分段预设） -->
       <div class="sim-ctrl__section">
         <div class="sim-ctrl__header">
-          <span class="sim-ctrl__title">法盘格子设定</span>
-          <span class="sim-ctrl__badge">当前开启 <b>{{ openCells.size }}</b> / 52 格（点击棋盘格子可自定义点亮/锁定）</span>
+          <div class="sim-ctrl__title-wrap">
+            <span class="sim-ctrl__title">法盘格子设定</span>
+            <span class="sim-ctrl__badge">当前开启 <b>{{ openCells.size }}</b> / 52 格 · 点击棋盘格可自定义点亮或锁定</span>
+          </div>
         </div>
         <div class="sim-level-row">
           <div class="sim-level-slider-wrap">
-            <label class="sim-level-label" for="fapanLevelSlider">法盘等级：<b>Lv.{{ fapanLevel }}</b></label>
+            <label class="sim-level-label" for="fapanLevelSlider">
+              <span>法盘等级</span>
+              <b class="sim-level-pill">Lv.{{ fapanLevel }}</b>
+            </label>
             <input
               id="fapanLevelSlider"
               v-model.number="fapanLevel"
@@ -22,7 +27,7 @@
               @input="onLevelSliderChange"
             />
           </div>
-          <div class="sim-btn-group">
+          <div class="sim-btn-group sim-btn-group--track">
             <button type="button" class="sim-btn" :class="{ 'is-active': fapanLevel === 30 && openCells.size === 52 }" @click="setLevelQuick(30)">满级全开 (52格)</button>
             <button type="button" class="sim-btn" :class="{ 'is-active': fapanLevel === 1 && openCells.size === 22 }" @click="setLevelQuick(1)">初始中心 (22格)</button>
             <button type="button" class="sim-btn sim-btn--subtle" @click="clearAllGrids">清空全盘</button>
@@ -30,11 +35,11 @@
         </div>
       </div>
 
-      <!-- 核心遗器选择 -->
+      <!-- 2. 核心遗器选择 -->
       <div class="sim-ctrl__section">
         <div class="sim-ctrl__header">
           <span class="sim-ctrl__title">选择核心遗器（最多 4 种）</span>
-          <span class="sim-ctrl__badge">已选 <b>{{ selectedCoreIds.length }}</b> / 4 种</span>
+          <span class="sim-ctrl__counter">已选 <b>{{ selectedCoreIds.length }}</b> / 4 种</span>
         </div>
         <div class="core-selector-grid">
           <div
@@ -42,68 +47,88 @@
             :key="core.id"
             class="core-chip"
             :class="{ 'is-selected': selectedCoreIds.includes(core.id) }"
+            role="button"
+            tabindex="0"
             @click="toggleCoreRelic(core.id)"
+            @keydown.enter.prevent="toggleCoreRelic(core.id)"
+            @keydown.space.prevent="toggleCoreRelic(core.id)"
           >
-            <img :src="getImageUrl(`/images/Common_ItemIcon/${core.icon}.webp`)" :alt="core.name" class="core-chip__icon" />
+            <div class="core-chip__slot">
+              <img :src="getImageUrl(`/images/Common_ItemIcon/${core.icon}.webp`)" :alt="core.name" class="core-chip__icon" />
+            </div>
             <div class="core-chip__info">
               <span class="core-chip__name">{{ core.name }}</span>
               <span class="core-chip__shape">{{ core.shape.width }}×{{ core.shape.height }} 格</span>
             </div>
+            <span v-if="selectedCoreIds.includes(core.id)" class="core-chip__check" aria-hidden="true">✓</span>
           </div>
         </div>
       </div>
 
-      <!-- 基础遗器拥有量与单品上限配置（我的遗器背包） -->
-      <div class="sim-ctrl__section">
-        <div class="sim-ctrl__header sim-ctrl__header--collapsible" @click="showInventory = !showInventory">
-          <div class="sim-ctrl__title-wrap">
-            <span class="sim-ctrl__title">基础遗器数量限制（根据实际拥有量搭配）</span>
-            <span class="sim-ctrl__subtitle">限制单个遗器最大消耗，防止同种遗器放太多</span>
+      <!-- 3. 限制与筛选紧凑工具条（合并数量限制与排除开关，释放首屏空间让棋盘前置） -->
+      <div class="sim-ctrl__section sim-ctrl__section--compact">
+        <div class="sim-rules-bar">
+          <div class="inventory-quick-bar">
+            <span class="inventory-quick-label">单品上限：</span>
+            <div class="sim-btn-group sim-btn-group--track">
+              <button
+                type="button"
+                class="sim-btn"
+                :class="{ 'is-active': globalMaxCountPerRelic === 4 }"
+                @click="setGlobalMaxCount(4)"
+              >
+                最多 4 件
+              </button>
+              <button
+                type="button"
+                class="sim-btn"
+                :class="{ 'is-active': globalMaxCountPerRelic === 3 }"
+                @click="setGlobalMaxCount(3)"
+              >
+                最多 3 件
+              </button>
+              <button
+                type="button"
+                class="sim-btn"
+                :class="{ 'is-active': globalMaxCountPerRelic === null }"
+                @click="setGlobalMaxCount(null)"
+              >
+                不限制
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            class="sim-ctrl__toggle-btn"
-            :class="{ 'is-open': showInventory, 'has-badge': hasCustomInventoryCount }"
-            :aria-expanded="showInventory"
-            @click.stop="showInventory = !showInventory"
-          >
-            <span>
-              {{ showInventory ? '收起库存面板' : '展开自定义拥有量' }}
-              <template v-if="hasCustomInventoryCount">（已限制 {{ hasCustomInventoryCount }} 种）</template>
-            </span>
-            <svg class="sim-ctrl__toggle-chevron" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-              <path d="M4.2 6.2a.75.75 0 0 1 1.06 0L8 8.94l2.74-2.74a.75.75 0 1 1 1.06 1.06l-3.27 3.27a.75.75 0 0 1-1.06 0L4.2 7.26a.75.75 0 0 1 0-1.06z" />
-            </svg>
-          </button>
-        </div>
 
-        <!-- 快捷单品上限条 -->
-        <div class="inventory-quick-bar">
-          <span class="inventory-quick-label">全局限制：</span>
-          <div class="sim-btn-group">
+          <div class="sim-expand-actions">
             <button
               type="button"
-              class="sim-btn"
-              :class="{ 'is-active': globalMaxCountPerRelic === 4 }"
-              @click="setGlobalMaxCount(4)"
+              class="sim-ctrl__toggle-btn"
+              :class="{ 'is-open': showInventory, 'has-badge': hasCustomInventoryCount }"
+              :aria-expanded="showInventory"
+              @click="showInventory = !showInventory"
             >
-              每种最多 4 件 (默认)
+              <span>
+                自定义拥有量
+                <template v-if="hasCustomInventoryCount">（{{ hasCustomInventoryCount }}）</template>
+              </span>
+              <svg class="sim-ctrl__toggle-chevron" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M4.2 6.2a.75.75 0 0 1 1.06 0L8 8.94l2.74-2.74a.75.75 0 1 1 1.06 1.06l-3.27 3.27a.75.75 0 0 1-1.06 0L4.2 7.26a.75.75 0 0 1 0-1.06z" />
+              </svg>
             </button>
+
             <button
               type="button"
-              class="sim-btn"
-              :class="{ 'is-active': globalMaxCountPerRelic === 3 }"
-              @click="setGlobalMaxCount(3)"
+              class="sim-ctrl__toggle-btn"
+              :class="{ 'is-open': showFilters, 'has-badge': totalExcludedCount > 0 }"
+              :aria-expanded="showFilters"
+              @click="showFilters = !showFilters"
             >
-              每种最多 3 件
-            </button>
-            <button
-              type="button"
-              class="sim-btn"
-              :class="{ 'is-active': globalMaxCountPerRelic === null }"
-              @click="setGlobalMaxCount(null)"
-            >
-              不限制
+              <span>
+                排除属性 / 遗器
+                <template v-if="totalExcludedCount > 0">（{{ totalExcludedCount }}）</template>
+              </span>
+              <svg class="sim-ctrl__toggle-chevron" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M4.2 6.2a.75.75 0 0 1 1.06 0L8 8.94l2.74-2.74a.75.75 0 1 1 1.06 1.06l-3.27 3.27a.75.75 0 0 1-1.06 0L4.2 7.26a.75.75 0 0 1 0-1.06z" />
+              </svg>
             </button>
           </div>
         </div>
@@ -149,48 +174,58 @@
                 'is-full': getRelicUsedCount(relic.id) > 0 && getRelicUsedCount(relic.id) >= getRelicMaxCount(relic.id)
               }"
             >
-              <img
-                :src="getImageUrl(`/images/Common_ItemIcon/${relic.icon}.webp`)"
-                :alt="relic.name"
-                class="inv-card__icon"
-              />
-              <div class="inv-card__main">
-                <div class="inv-card__head">
-                  <span class="inv-card__name">{{ relic.name }}</span>
-                  <span class="inv-card__shape">{{ relic.shape.width }}×{{ relic.shape.height }}格</span>
+              <div class="inv-card__top">
+                <div class="inv-card__icon-slot" :class="`element-${getElementClass(relic.categoryName)}`">
+                  <img
+                    :src="getImageUrl(`/images/Common_ItemIcon/${relic.icon}.webp`)"
+                    :alt="relic.name"
+                    class="inv-card__icon"
+                  />
                 </div>
-                <div class="inv-card__tags">
-                  <span class="inv-attr-badge" :class="`element-${getElementClass(relic.categoryName)}`">
-                    {{ relic.attributeName }}
-                  </span>
-                  <span class="inv-cat-badge">
-                    <img :src="getElementIconUrl(relic.categoryName)" :alt="relic.categoryName" class="inline-element-icon" />
-                    {{ relic.categoryName }}
-                  </span>
+                <div class="inv-card__main">
+                  <div class="inv-card__head">
+                    <span class="inv-card__name" :title="relic.name">{{ relic.name }}</span>
+                    <span class="inv-card__shape">{{ relic.shape.width }}×{{ relic.shape.height }} 格</span>
+                  </div>
+                  <div class="inv-card__tags">
+                    <span class="inv-attr-badge" :class="`element-${getElementClass(relic.categoryName)}`">
+                      {{ relic.attributeName }}
+                    </span>
+                    <span class="inv-cat-badge">
+                      <img :src="getElementIconUrl(relic.categoryName)" :alt="relic.categoryName" class="inline-element-icon" />
+                      {{ relic.categoryName }}
+                    </span>
+                  </div>
+                  <div v-if="getRelicEffectText(relic, 1)" class="inv-card__lv1">
+                    <span class="inv-card__lv1-tag">Lv.1</span>
+                    <span class="inv-card__lv1-text" v-html="formatRelicEffect(getRelicEffectText(relic, 1))"></span>
+                  </div>
                 </div>
               </div>
-              <div class="inv-card__stepper">
-                <span class="inv-stepper-label">可用上限</span>
-                <div class="inv-stepper-row">
-                  <label
-                    class="inv-required-check"
-                    :class="{ 'is-checked': isRelicRequired(relic.id) }"
-                    :title="isRelicRequired(relic.id) ? '已设为必选：自动搭配时必须包含该遗器' : '设为必选：自动搭配时必须包含该遗器'"
-                  >
-                    <input
-                      type="checkbox"
-                      class="inv-required-input"
-                      :checked="isRelicRequired(relic.id)"
-                      @change="toggleRelicRequired(relic.id)"
-                    />
-                    <span class="inv-required-box" aria-hidden="true">
-                      <svg v-if="isRelicRequired(relic.id)" viewBox="0 0 14 14" class="inv-check-icon">
-                        <path d="M2.5 7.2L5.5 10.2L11.5 3.8" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-                      </svg>
-                    </span>
-                    <span class="inv-required-text">必选</span>
-                  </label>
-                  <div class="stepper-ctrl">
+              <div class="inv-card__bottom">
+                <label
+                  class="inv-required-check"
+                  :class="{ 'is-checked': isRelicRequired(relic.id) }"
+                  :title="isRelicRequired(relic.id) ? '已设为必选：自动搭配时必须包含该遗器' : '设为必选：自动搭配时必须包含该遗器'"
+                >
+                  <input
+                    type="checkbox"
+                    class="inv-required-input"
+                    :checked="isRelicRequired(relic.id)"
+                    @change="toggleRelicRequired(relic.id)"
+                  />
+                  <span class="inv-required-box" aria-hidden="true">
+                    <svg v-if="isRelicRequired(relic.id)" viewBox="0 0 14 14" class="inv-check-icon">
+                      <path d="M2.5 7.2L5.5 10.2L11.5 3.8" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </span>
+                  <span class="inv-required-text">必选</span>
+                </label>
+                <div class="inv-card__ctrl-right">
+                  <span class="inv-used-indicator">
+                    已用 <b>{{ getRelicUsedCount(relic.id) }}</b>
+                  </span>
+                  <div class="stepper-ctrl" title="可用上限">
                     <button
                       type="button"
                       class="stepper-btn"
@@ -216,35 +251,12 @@
                     </button>
                   </div>
                 </div>
-                <span class="inv-used-indicator">
-                  已用: <b>{{ getRelicUsedCount(relic.id) }}</b> 件
-                </span>
               </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- 属性与遗器过滤排除 -->
-      <div class="sim-ctrl__section">
-        <div class="sim-ctrl__header sim-ctrl__header--collapsible" @click="showFilters = !showFilters">
-          <span class="sim-ctrl__title">属性与遗器排除过滤（不想要的属性打勾排除）</span>
-          <button
-            type="button"
-            class="sim-ctrl__toggle-btn"
-            :class="{ 'is-open': showFilters, 'has-badge': totalExcludedCount > 0 }"
-            :aria-expanded="showFilters"
-            @click.stop="showFilters = !showFilters"
-          >
-            <span>
-              {{ showFilters ? '收起选项' : '展开选项' }}
-              <template v-if="totalExcludedCount > 0">（已排除 {{ totalExcludedCount }} 项）</template>
-            </span>
-            <svg class="sim-ctrl__toggle-chevron" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-              <path d="M4.2 6.2a.75.75 0 0 1 1.06 0L8 8.94l2.74-2.74a.75.75 0 1 1 1.06 1.06l-3.27 3.27a.75.75 0 0 1-1.06 0L4.2 7.26a.75.75 0 0 1 0-1.06z" />
-            </svg>
-          </button>
-        </div>
+        <!-- 展开的属性与遗器过滤排除面板 -->
         <div v-show="showFilters" class="filter-options-wrap">
           <div class="filter-group">
             <span class="filter-group__label">排除属性：</span>
@@ -276,7 +288,7 @@
         </div>
       </div>
 
-      <!-- 求解触发与操作按钮 -->
+      <!-- 4. 求解触发与状态反馈条 -->
       <div class="sim-action-row">
         <button type="button" class="sim-main-btn" @click="runAutoSolver">
           智能自动装配
@@ -290,16 +302,26 @@
       </div>
     </div>
 
-    <!-- 法盘主体展示区域（居中核心） -->
-    <div class="board-stage-wrap">
+    <!-- 法盘主体展示区域（居中核心祭坛舞台） -->
+    <div class="board-stage-wrap corner-nails">
       <div class="board-header">
         <div class="board-title-group">
           <span class="board-title">法盘 · 亚空回廊</span>
-          <span class="board-desc">8 × 7 矩形八角盘（四角切角镂空 · 满级有效 52 格）</span>
+          <span class="board-desc">8 × 7 八角星盘 · 点击已放置遗器可查看效果或单独卸下</span>
         </div>
         <div class="board-stats-quick">
-          <span class="quick-stat">已放置：<b>{{ solution?.usedCellCount || 0 }}</b> / {{ openCells.size }} 格</span>
-          <span class="quick-stat">利用率：<b>{{ solution ? Math.round(solution.fillRate * 100) : 0 }}%</b></span>
+          <span class="quick-stat-chip">
+            <span class="quick-stat-chip__label">占格</span>
+            <b>{{ solution?.usedCellCount || 0 }} / {{ openCells.size }}</b>
+          </span>
+          <span class="quick-stat-chip">
+            <span class="quick-stat-chip__label">利用率</span>
+            <b>{{ solution ? Math.round(solution.fillRate * 100) : 0 }}%</b>
+          </span>
+          <span v-if="allResonanceStatus.length" class="quick-stat-chip quick-stat-chip--gold">
+            <span class="quick-stat-chip__label">共鸣</span>
+            <b>{{ allResonanceStatus.filter(r => r.isMet).length }} / {{ allResonanceStatus.length }}</b>
+          </span>
         </div>
       </div>
 
@@ -408,8 +430,21 @@
       </div>
     </div>
 
-    <!-- 底部收益面板：共鸣达成清单 + 全局属性合计 -->
-    <div class="sim-summary">
+    <!-- 底部收益面板：全局属性总加成置顶 + 核心共鸣达成清单 -->
+    <div class="sim-summary corner-nails">
+      <!-- 全局加成汇总 -->
+      <div class="summary-section">
+        <h4 class="summary-title">全局属性收益汇总</h4>
+        <div v-if="solution?.totalStats?.length" class="stats-cloud">
+          <div v-for="stat in solution.totalStats" :key="stat.name" class="stat-badge">
+            <span class="stat-badge__name">{{ stat.name }}</span>
+            <span class="stat-badge__val">+{{ stat.value }}{{ stat.name.includes('率') || stat.name.includes('伤害') || stat.name.includes('加成') || stat.name.includes('缩减') || stat.name.includes('攻击') ? '%' : '' }}</span>
+            <span class="stat-badge__count">{{ stat.count }}件</span>
+          </div>
+        </div>
+        <p v-else class="summary-empty">法盘上暂未放置提供基础属性的遗器。</p>
+      </div>
+
       <!-- 共鸣激活清单 -->
       <div class="summary-section">
         <h4 class="summary-title">核心共鸣达成情况</h4>
@@ -423,7 +458,7 @@
             <span class="res-item__status">{{ res.isMet ? '已激活' : '未达成' }}</span>
             <div class="res-item__content">
               <div class="res-item__head">
-                <span class="res-item__core-name">[{{ res.coreName }}]</span>
+                <span class="res-item__core-name">{{ res.coreName }}</span>
                 <div class="resonance-req-badges">
                   <span
                     v-for="part in (res.requirementParts || parseRequirementParts(res.requirement))"
@@ -440,19 +475,6 @@
           </div>
         </div>
         <p v-else class="summary-empty">未选择核心遗器或暂无共鸣需求。</p>
-      </div>
-
-      <!-- 全局加成汇总 -->
-      <div class="summary-section">
-        <h4 class="summary-title">全局属性收益汇总</h4>
-        <div v-if="solution?.totalStats?.length" class="stats-cloud">
-          <div v-for="stat in solution.totalStats" :key="stat.name" class="stat-badge">
-            <span class="stat-badge__name">{{ stat.name }}</span>
-            <span class="stat-badge__val">+{{ stat.value }}{{ stat.name.includes('率') || stat.name.includes('伤害') || stat.name.includes('加成') || stat.name.includes('缩减') || stat.name.includes('攻击') ? '%' : '' }}</span>
-            <span class="stat-badge__count">({{ stat.count }}件)</span>
-          </div>
-        </div>
-        <p v-else class="summary-empty">法盘上暂未放置提供基础属性的遗器。</p>
       </div>
     </div>
   </div>
@@ -951,85 +973,118 @@ onMounted(() => {
   width: 100%;
 }
 
-/* 控制面板 */
+/* 控制面板：紧凑典籍沙盘工作台 */
 .sim-ctrl {
-  padding: 16px;
-  border-radius: 6px;
+  position: relative;
+  padding: 14px 16px;
+  border-radius: 7px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 11px;
   background: var(--paper-soft);
-  border: 1px solid var(--border-soft);
+  border: 1px solid rgba(138, 108, 68, 0.34);
+  box-shadow:
+    0 3px 10px rgba(34, 21, 9, 0.08),
+    inset 0 1px 0 rgba(255, 249, 236, 0.55);
 }
 .sim-ctrl__section {
   display: flex;
   flex-direction: column;
+  gap: 7px;
+  padding-bottom: 11px;
+  border-bottom: 1px dashed rgba(138, 108, 68, 0.28);
+}
+.sim-ctrl__section--compact {
   gap: 8px;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed var(--border-soft, rgba(0,0,0,0.1));
 }
 .sim-ctrl__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px 8px;
-}
-.sim-ctrl__header--collapsible {
-  cursor: pointer;
-  user-select: none;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-.sim-ctrl__header--collapsible > .sim-ctrl__title,
-.sim-ctrl__header--collapsible > .sim-ctrl__title-wrap {
-  flex: 1 1 0%;
-  min-width: 0;
+  gap: 4px 10px;
 }
 .sim-ctrl__title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-main, #333);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main, #3e2a14);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sim-ctrl__title::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: #b5843c;
+  flex-shrink: 0;
 }
 .sim-ctrl__badge {
-  font-size: 12px;
-  color: var(--text-muted, #777);
+  font-size: 11.5px;
+  color: var(--text-muted, #735a3d);
 }
 .sim-ctrl__badge b {
-  color: var(--accent-ink, #557574);
+  color: var(--text-main, #3e2a14);
+}
+.sim-ctrl__counter {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted, #6b5134);
+  background: rgba(188, 146, 58, 0.12);
+  border: 1px solid rgba(188, 146, 58, 0.3);
+}
+.sim-ctrl__counter b {
+  color: #9e6b14;
+}
+.sim-rules-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.sim-expand-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
 }
 .sim-ctrl__toggle-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-radius: 6px;
-  border: 1px solid var(--rb-toggle-border, rgba(85, 117, 116, 0.38));
-  background: var(--rb-toggle-bg, rgba(85, 117, 116, 0.1));
-  color: var(--rb-toggle-color, var(--accent-ink, #3f6160));
+  border: 1px solid var(--rb-toggle-border, rgba(138, 108, 68, 0.38));
+  background: var(--rb-toggle-bg, rgba(246, 238, 222, 0.72));
+  color: var(--rb-toggle-color, var(--text-main, #46311c));
   font: inherit;
   font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
+  font-weight: 700;
+  line-height: 1.35;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 .sim-ctrl__toggle-btn:hover {
-  background: var(--rb-toggle-hover-bg, rgba(85, 117, 116, 0.18));
-  border-color: var(--rb-toggle-hover-border, rgba(85, 117, 116, 0.58));
+  background: var(--rb-toggle-hover-bg, rgba(236, 222, 196, 0.92));
+  border-color: var(--rb-toggle-hover-border, rgba(138, 102, 58, 0.62));
 }
 .sim-ctrl__toggle-btn.is-open {
-  background: var(--rb-active-bg, #557574);
-  color: var(--rb-active-color, #fff);
-  border-color: var(--rb-active-border, #557574);
+  background: var(--rb-active-bg, #46311f);
+  color: var(--rb-active-color, #f6e7c8);
+  border-color: var(--rb-active-border, #6b4e32);
+  box-shadow: 0 2px 5px rgba(34, 21, 9, 0.22);
 }
 .sim-ctrl__toggle-btn.has-badge:not(.is-open) {
-  background: var(--rb-toggle-hover-bg, rgba(85, 117, 116, 0.16));
-  border-color: var(--rb-toggle-hover-border, var(--accent-ink, #557574));
+  background: var(--rb-toggle-hover-bg, rgba(196, 152, 64, 0.16));
+  border-color: var(--rb-toggle-hover-border, rgba(186, 136, 46, 0.6));
 }
 .sim-ctrl__toggle-chevron {
   width: 14px;
@@ -1041,99 +1096,174 @@ onMounted(() => {
   transform: rotate(180deg);
 }
 
-/* 等级滑块与快速预设 */
+/* 等级滑块与胡桃木分段条 */
 .sim-level-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 14px;
 }
 .sim-level-slider-wrap {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 1 1 280px;
+  flex: 1 1 260px;
 }
 .sim-level-label {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-muted);
   white-space: nowrap;
+}
+.sim-level-pill {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #f6e7c8;
+  background: linear-gradient(180deg, #563e28 0%, #3c2a1a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 192, 0.2);
 }
 .sim-level-slider {
   flex: 1;
   background: transparent;
-  accent-color: var(--rb-slider-accent, #557574);
+  accent-color: var(--rb-slider-accent, #5c4028);
   cursor: pointer;
 }
 .sim-btn-group {
-  display: flex;
-  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.sim-btn-group--track {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--toggle-track-bg, rgba(112, 84, 52, 0.11));
+  border: 1px solid var(--toggle-track-border, rgba(128, 98, 62, 0.34));
+  box-shadow: var(--toggle-track-shadow, inset 0 1px 2px rgba(43, 31, 21, 0.08));
 }
 .sim-btn {
   padding: 4px 10px;
   font-size: 12px;
+  font-weight: 600;
   border-radius: 4px;
-  border: 1px solid var(--border-soft, #ddd);
-  background: var(--paper-solid, #fff);
-  color: var(--text-main, #333);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #6b5134);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.sim-btn:not(.sim-btn-group--track .sim-btn) {
+  border-color: var(--border-soft, rgba(138, 108, 68, 0.35));
+  background: var(--paper-solid, #f4ebda);
+  color: var(--text-main, #3e2a14);
+}
+.sim-btn:hover:not(.is-active) {
+  color: var(--text-main, #3e2a14);
+  background: var(--toggle-hover-bg, rgba(248, 240, 224, 0.65));
 }
 .sim-btn.is-active {
-  background: var(--rb-active-bg, #557574);
-  color: var(--rb-active-color, #fff);
-  border-color: var(--rb-active-border, #557574);
+  background: var(--rb-active-bg, #46311f);
+  color: var(--rb-active-color, #f6e7c8);
+  border-color: var(--rb-active-border, #6b4e32);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(34, 21, 9, 0.26), inset 0 1px 0 rgba(255, 232, 192, 0.16);
 }
 .sim-btn--subtle {
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #7d6447);
 }
 
-/* 核心遗器选择卡片网格 */
+/* 核心遗器选择卡片网格（4列紧凑典籍徽章卡） */
 .core-selector-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 .core-chip {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px;
-  background: rgba(0, 0, 0, 0.03);
-  border: 1px solid var(--border-soft, #ddd);
+  padding: 6px 9px 6px 7px;
+  background: rgba(114, 86, 52, 0.055);
+  border: 1px solid rgba(138, 108, 68, 0.28);
   border-radius: 6px;
   cursor: pointer;
   user-select: none;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .core-chip:hover {
-  background: rgba(0, 0, 0, 0.06);
+  transform: translateY(-1px);
+  background: rgba(188, 146, 58, 0.11);
+  border-color: rgba(182, 136, 52, 0.52);
 }
 .core-chip.is-selected {
-  background: rgba(184, 134, 11, 0.15);
-  border-color: #d4af37;
-  box-shadow: 0 0 0 1px #d4af37;
+  background: linear-gradient(135deg, rgba(212, 166, 62, 0.22) 0%, rgba(164, 118, 36, 0.12) 100%);
+  border-color: #c9942a;
+  box-shadow: 0 2px 8px rgba(176, 128, 34, 0.2), inset 0 0 0 1px rgba(232, 192, 86, 0.45);
+}
+.core-chip__slot {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(84, 62, 36, 0.72), rgba(44, 31, 18, 0.88));
+  border: 1px solid rgba(176, 138, 76, 0.45);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.core-chip.is-selected .core-chip__slot {
+  background: linear-gradient(135deg, rgba(162, 116, 26, 0.92), rgba(75, 50, 10, 0.96));
+  border-color: #ecc446;
+  box-shadow: 0 0 6px rgba(236, 196, 70, 0.4);
 }
 .core-chip__icon {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 .core-chip__info {
   display: flex;
   flex-direction: column;
+  gap: 1px;
   min-width: 0;
+  flex: 1;
 }
 .core-chip__name {
-  font-size: 12px;
+  font-size: 12.2px;
   font-weight: 700;
+  color: var(--text-main);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .core-chip__shape {
   font-size: 10.5px;
-  color: var(--text-muted, #777);
+  color: var(--text-muted, #735a3d);
+}
+.core-chip__check {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff8e6;
+  background: linear-gradient(180deg, #c99024 0%, #986712 100%);
+  box-shadow: 0 1px 3px rgba(56, 34, 8, 0.35);
 }
 
 .sim-ctrl__title-wrap {
@@ -1152,173 +1282,265 @@ onMounted(() => {
 .inventory-quick-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
-  margin-top: 4px;
 }
 .inventory-quick-label {
   font-size: 12px;
-  color: var(--text-muted, #555);
+  font-weight: 700;
+  color: var(--rb-label-color, var(--text-muted, #5c462d));
   white-space: nowrap;
 }
 .inventory-panel {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 10px;
+  margin-top: 8px;
   padding: 12px;
-  background: rgba(0, 0, 0, 0.025);
+  background: rgba(114, 86, 52, 0.055);
   border-radius: 6px;
-  border: 1px solid var(--border-soft, #e2d9cb);
+  border: 1px solid rgba(138, 108, 68, 0.28);
 }
 .inventory-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 12px;
   flex-wrap: wrap;
 }
 .inventory-filter-tabs {
-  display: flex;
-  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   flex-wrap: wrap;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--toggle-track-bg, rgba(112, 84, 52, 0.11));
+  border: 1px solid var(--toggle-track-border, rgba(128, 98, 62, 0.34));
 }
 .inv-tab {
-  font-size: 11.5px;
-  padding: 3px 8px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
   border-radius: 4px;
-  background: var(--paper-solid, #fff);
-  border: 1px solid var(--border-soft, #ddd);
-  color: var(--text-muted, #555);
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted, #6b5134);
   cursor: pointer;
   user-select: none;
-  transition: all 0.15s ease;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.inv-tab:hover {
-  border-color: var(--accent-ink, #557574);
+.inv-tab:hover:not(.is-active) {
+  color: var(--text-main, #3e2a14);
+  background: var(--toggle-hover-bg, rgba(248, 240, 224, 0.65));
 }
 .inv-tab.is-active {
-  background: var(--rb-active-bg, #557574);
-  color: var(--rb-active-color, #fff);
-  border-color: var(--rb-active-border, #557574);
+  background: var(--rb-active-bg, #46311f);
+  color: var(--rb-active-color, #f6e7c8);
+  border-color: var(--rb-active-border, #6b4e32);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(34, 21, 9, 0.26), inset 0 1px 0 rgba(255, 232, 192, 0.16);
 }
 .inventory-batch-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .sim-btn--xs {
-  font-size: 11px;
-  padding: 2px 7px;
+  font-size: 11.5px;
+  padding: 3px 8px;
 }
 .inventory-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 8px;
-  max-height: 380px;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 9px;
+  max-height: 400px;
   overflow-y: auto;
   padding-right: 4px;
 }
 .inv-card {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  padding: 8px;
-  background: var(--paper-solid, #fff);
-  border: 1px solid var(--border-soft, #ddd);
+  padding: 10px 11px;
+  background: var(--paper-solid, #f5ecdc);
+  border: 1px solid rgba(138, 108, 68, 0.3);
   border-radius: 6px;
-  transition: all 0.15s ease;
+  box-shadow: 0 1px 4px rgba(34, 21, 9, 0.06), inset 0 1px 0 rgba(255, 249, 236, 0.5);
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 .inv-card.is-placed {
-  border-color: #d4af37;
-  background: rgba(212, 175, 55, 0.05);
+  border-color: #c9942a;
+  background: rgba(212, 166, 62, 0.09);
 }
 .inv-card.is-full {
-  border-color: #b8860b;
+  border-color: #b57e16;
+  box-shadow: 0 0 0 1px rgba(212, 166, 62, 0.32);
 }
 .inv-card.is-zero {
-  opacity: 0.55;
-  filter: grayscale(0.6);
+  opacity: 0.56;
+  filter: grayscale(0.55);
   background: rgba(0, 0, 0, 0.02);
 }
-.inv-card__icon {
-  width: 36px;
-  height: 36px;
-  object-fit: contain;
+.inv-card__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.inv-card__icon-slot {
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(84, 62, 36, 0.78), rgba(44, 31, 18, 0.9));
+  border: 1.5px solid rgba(168, 132, 76, 0.5);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22), inset 0 0 4px rgba(255, 255, 255, 0.14);
+}
+.inv-card__icon-slot.element-fire {
+  background: linear-gradient(135deg, rgba(140, 30, 20, 0.9), rgba(65, 12, 10, 0.95));
+  border-color: #d8523e;
+}
+.inv-card__icon-slot.element-water {
+  background: linear-gradient(135deg, rgba(20, 80, 140, 0.9), rgba(10, 40, 75, 0.95));
+  border-color: #4598d4;
+}
+.inv-card__icon-slot.element-earth {
+  background: linear-gradient(135deg, rgba(130, 85, 35, 0.9), rgba(65, 42, 18, 0.95));
+  border-color: #d38b28;
+}
+.inv-card__icon-slot.element-wind {
+  background: linear-gradient(135deg, rgba(30, 110, 55, 0.9), rgba(15, 55, 28, 0.95));
+  border-color: #39b872;
+}
+.inv-card__icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 .inv-card__main {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   flex: 1;
   min-width: 0;
 }
 .inv-card__head {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 6px;
 }
 .inv-card__name {
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--text-main, #333);
+  color: var(--text-main, #3e2a14);
 }
 .inv-card__shape {
-  font-size: 10px;
-  color: var(--text-muted, #888);
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted, #6b5134);
+  background: rgba(122, 96, 62, 0.1);
   white-space: nowrap;
 }
 .inv-card__tags {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 .inv-attr-badge {
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 1px 4px;
-  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
   background: rgba(0, 0, 0, 0.05);
 }
 .inv-attr-badge.element-fire {
-  color: #c93b2b;
-  background: rgba(201, 59, 43, 0.1);
+  color: #b93626;
+  background: rgba(201, 59, 43, 0.11);
 }
 .inv-attr-badge.element-water {
-  color: #1976d2;
-  background: rgba(25, 118, 210, 0.1);
+  color: #1968b3;
+  background: rgba(25, 118, 210, 0.11);
 }
 .inv-attr-badge.element-earth {
-  color: #b8860b;
-  background: rgba(184, 134, 11, 0.1);
+  color: #9e6b14;
+  background: rgba(184, 134, 11, 0.13);
 }
 .inv-attr-badge.element-wind {
-  color: #2e7d32;
-  background: rgba(46, 125, 50, 0.1);
+  color: #25733a;
+  background: rgba(46, 125, 50, 0.11);
 }
 .inv-cat-badge {
-  font-size: 10px;
-  color: var(--text-muted, #777);
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted, #6b5134);
+  white-space: nowrap;
 }
-.inv-card__stepper {
+.inv-card__lv1 {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
+  align-items: baseline;
+  gap: 5px;
+  margin-top: 1px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-main, #3e2a14);
+}
+.inv-card__lv1-tag {
   flex-shrink: 0;
-}
-.inv-stepper-label {
+  padding: 0 4px;
+  border-radius: 3px;
   font-size: 10px;
-  color: var(--text-muted, #888);
+  font-weight: 700;
+  color: var(--text-muted, #6b5134);
+  background: rgba(122, 96, 62, 0.12);
 }
-.inv-stepper-row {
+.inv-card__lv1-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inv-card__bottom {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(138, 108, 68, 0.24);
+}
+.inv-card__ctrl-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.inv-used-indicator {
+  font-size: 11px;
+  color: var(--text-muted, #735a3d);
+  white-space: nowrap;
+}
+.inv-used-indicator b {
+  color: #9e5210;
+  font-weight: 800;
+}
+.inv-card.is-full .inv-used-indicator b {
+  color: #b57e16;
 }
 .inv-required-check {
   display: inline-flex;
@@ -1335,8 +1557,8 @@ onMounted(() => {
   background: rgba(143, 115, 81, 0.12);
 }
 .inv-required-check.is-checked {
-  background: rgba(35, 73, 68, 0.1);
-  border-color: rgba(35, 73, 68, 0.3);
+  background: rgba(188, 146, 58, 0.14);
+  border-color: rgba(182, 134, 46, 0.42);
 }
 .inv-required-input {
   position: absolute;
@@ -1346,29 +1568,29 @@ onMounted(() => {
   pointer-events: none;
 }
 .inv-required-box {
-  width: 18px;
-  height: 18px;
-  border: 1.8px solid var(--border-color, #8f7351);
+  width: 17px;
+  height: 17px;
+  border: 1.6px solid var(--border-color, #8f7351);
   border-radius: 4px;
-  background: #ffffff;
+  background: rgba(255, 252, 245, 0.92);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   transition: all 0.15s ease;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
   flex-shrink: 0;
 }
 .inv-required-check:hover .inv-required-box {
-  border-color: var(--accent-ink, #234944);
+  border-color: #6b4e32;
 }
 .inv-required-check.is-checked .inv-required-box {
-  background: var(--accent-ink, #234944);
-  border-color: var(--accent-ink, #234944);
-  box-shadow: 0 1px 3px rgba(35, 73, 68, 0.35);
+  background: #46311f;
+  border-color: #6b4e32;
+  box-shadow: 0 1px 3px rgba(34, 21, 9, 0.32);
 }
 .inv-check-icon {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   display: block;
 }
 .inv-required-text {
@@ -1376,21 +1598,37 @@ onMounted(() => {
   line-height: 1;
   font-weight: 600;
   color: var(--text-muted, #6b5134);
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
   transition: color 0.15s ease, font-weight 0.15s ease;
 }
 .inv-required-check.is-checked .inv-required-text {
-  color: var(--accent-ink, #234944);
+  color: #46311f;
   font-weight: 700;
 }
+.dark-mode .inv-card,
+.dark-theme .inv-card {
+  background: rgba(255, 232, 196, 0.05);
+  border-color: rgba(168, 134, 88, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 188, 0.05);
+}
+.dark-mode .inv-card.is-placed,
+.dark-theme .inv-card.is-placed {
+  border-color: #d6a24c;
+  background: rgba(212, 166, 62, 0.1);
+}
+.dark-mode .inv-attr-badge.element-fire { color: #ff9c8c; background: rgba(216, 82, 62, 0.2); }
+.dark-mode .inv-attr-badge.element-water { color: #8ec9f5; background: rgba(69, 152, 212, 0.2); }
+.dark-mode .inv-attr-badge.element-earth { color: #f3c66c; background: rgba(211, 139, 40, 0.2); }
+.dark-mode .inv-attr-badge.element-wind { color: #8ee0a8; background: rgba(57, 184, 114, 0.2); }
+.dark-mode .inv-used-indicator b { color: #f3c462; }
 .dark-mode .inv-required-check:hover,
 .dark-theme .inv-required-check:hover {
-  background: rgba(212, 163, 89, 0.1);
+  background: rgba(212, 163, 89, 0.12);
 }
 .dark-mode .inv-required-check.is-checked,
 .dark-theme .inv-required-check.is-checked {
-  background: rgba(85, 135, 129, 0.15);
-  border-color: rgba(127, 174, 169, 0.4);
+  background: rgba(212, 166, 62, 0.16);
+  border-color: rgba(212, 166, 62, 0.44);
 }
 .dark-mode .inv-required-box,
 .dark-theme .inv-required-box {
@@ -1399,8 +1637,8 @@ onMounted(() => {
 }
 .dark-mode .inv-required-check.is-checked .inv-required-box,
 .dark-theme .inv-required-check.is-checked .inv-required-box {
-  background: #3e6863;
-  border-color: #7faea9;
+  background: #8c6328;
+  border-color: #d6a24c;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 .dark-mode .inv-required-text,
@@ -1437,8 +1675,8 @@ onMounted(() => {
   transition: all 0.15s ease;
 }
 .stepper-btn:hover:not(:disabled) {
-  background: var(--accent-ink, #2f4a49);
-  color: #fff;
+  background: #46311f;
+  color: #f6e7c8;
 }
 .stepper-btn:active:not(:disabled) {
   transform: scale(0.92);
@@ -1470,16 +1708,6 @@ onMounted(() => {
 .stepper-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
-}
-.inv-used-indicator {
-  font-size: 10px;
-  color: var(--text-muted, #777);
-}
-.inv-used-indicator b {
-  color: var(--accent-ink, #557574);
-}
-.inv-card.is-full .inv-used-indicator b {
-  color: #b8860b;
 }
 
 /* 过滤选项 */
@@ -1529,93 +1757,147 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-top: 4px;
+  gap: 10px;
+  margin-top: 2px;
 }
 .sim-main-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 20px;
-  font-size: 14px;
+  padding: 7px 18px;
+  font-size: 13.5px;
   font-weight: 700;
-  background: var(--rb-active-bg, #557574);
-  color: var(--rb-active-color, #fff);
-  border: 1px solid var(--rb-active-border, transparent);
+  background: var(--rb-active-bg, #46311f);
+  color: var(--rb-active-color, #f6e7c8);
+  border: 1px solid var(--rb-active-border, #7c5c38);
   border-radius: 6px;
   cursor: pointer;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
-  transition: all 0.15s ease;
+  box-shadow: 0 2px 6px rgba(34, 21, 9, 0.24), inset 0 1px 0 rgba(255, 232, 192, 0.2);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
 }
 .sim-main-btn:hover {
-  filter: brightness(1.1);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(34, 21, 9, 0.28), inset 0 1px 0 rgba(255, 232, 192, 0.24);
 }
 .sim-reset-btn {
-  padding: 8px 14px;
-  font-size: 13px;
-  border: 1px solid var(--border-soft, #ddd);
-  background: var(--paper-solid, #fff);
-  color: var(--text-muted, #666);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.sim-notice {
+  padding: 7px 13px;
   font-size: 12.5px;
   font-weight: 600;
-}
-.sim-notice.is-success { color: var(--rb-success-color, #2e7d32); }
-.sim-notice.is-warn { color: var(--rb-warn-color, #d32f2f); }
-.sim-notice.is-info { color: var(--text-muted, #666); }
-
-/* 法盘主舞台 */
-.board-stage-wrap {
-  padding: 20px;
+  border: 1px solid rgba(138, 108, 68, 0.36);
+  background: var(--paper-solid, #f4ebda);
+  color: var(--text-muted, #6b5134);
   border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.sim-reset-btn:hover {
+  color: var(--text-main);
+  border-color: rgba(138, 102, 58, 0.58);
+}
+.sim-notice {
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  background: rgba(122, 96, 62, 0.08);
+  border: 1px solid rgba(138, 108, 68, 0.2);
+}
+.sim-notice.is-success {
+  color: var(--rb-success-color, #276930);
+  background: rgba(46, 125, 50, 0.1);
+  border-color: rgba(46, 125, 50, 0.28);
+}
+.sim-notice.is-warn {
+  color: var(--rb-warn-color, #b32d2e);
+  background: rgba(180, 40, 40, 0.09);
+  border-color: rgba(180, 40, 40, 0.26);
+}
+.sim-notice.is-info { color: var(--text-muted, #6b5134); }
+
+/* 法盘主舞台：秘境星盘祭坛质感 */
+.board-stage-wrap {
+  position: relative;
+  padding: 18px 20px;
+  border-radius: 7px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  background: radial-gradient(circle at center, rgba(0,0,0,0.02) 0%, rgba(0,0,0,0.08) 100%), var(--paper-soft);
-  border: 1px solid var(--border-soft);
+  gap: 14px;
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 52%, rgba(186, 146, 76, 0.12) 0%, transparent 72%),
+    var(--paper-soft);
+  border: 1px solid rgba(138, 108, 68, 0.36);
+  box-shadow:
+    0 4px 14px rgba(34, 21, 9, 0.09),
+    inset 0 1px 0 rgba(255, 249, 236, 0.55);
 }
 .board-header {
   width: 100%;
   max-width: 580px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 8px 12px;
 }
 .board-title {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
-  color: var(--text-main, #333);
+  color: var(--text-main, #3e2a14);
 }
 .board-desc {
   font-size: 11.5px;
-  color: var(--text-muted, #777);
+  color: var(--text-muted, #735a3d);
   display: block;
+  margin-top: 2px;
 }
 .board-stats-quick {
   display: flex;
-  gap: 12px;
-  font-size: 12px;
-  color: var(--text-muted, #666);
+  flex-wrap: wrap;
+  gap: 6px;
 }
-.board-stats-quick b {
-  color: var(--accent-ink, #557574);
+.quick-stat-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  background: rgba(122, 96, 62, 0.09);
+  border: 1px solid rgba(138, 108, 68, 0.24);
+}
+.quick-stat-chip__label {
+  font-size: 11px;
+}
+.quick-stat-chip b {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.quick-stat-chip--gold {
+  background: rgba(196, 152, 56, 0.14);
+  border-color: rgba(196, 152, 56, 0.36);
+}
+.quick-stat-chip--gold b {
+  color: #9e6b14;
 }
 
-/* 棋盘容器（8×7 比例，带切角遮罩与石质外框） */
+/* 棋盘容器（8×7 比例，深胡桃木镶古铜星盘外框） */
 .fapan-stage {
   position: relative;
   width: 100%;
-  max-width: 540px;
+  max-width: 536px;
   aspect-ratio: 8 / 7;
-  background: #252321;
-  border: 6px solid #4a453f;
+  background: radial-gradient(circle at 50% 45%, #2e2319 0%, #1d150e 100%);
+  border: 5px solid #594129;
   border-radius: 12px;
-  box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.7), 0 4px 12px rgba(0, 0, 0, 0.25);
+  box-shadow:
+    0 8px 22px rgba(24, 14, 6, 0.3),
+    inset 0 0 0 1px rgba(226, 186, 114, 0.32),
+    inset 0 0 18px rgba(0, 0, 0, 0.65);
   overflow: hidden;
   user-select: none;
 }
@@ -1855,19 +2137,33 @@ onMounted(() => {
 
 /* 底部收益面板 */
 .sim-summary {
-  padding: 16px;
-  border-radius: 6px;
+  position: relative;
+  padding: 16px 18px;
+  border-radius: 7px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   background: var(--paper-soft);
-  border: 1px solid var(--border-soft);
+  border: 1px solid rgba(138, 108, 68, 0.34);
+  box-shadow: 0 3px 10px rgba(34, 21, 9, 0.07), inset 0 1px 0 rgba(255, 249, 236, 0.5);
 }
 .summary-title {
   margin: 0 0 10px;
   font-size: 14px;
-  font-weight: 700;
-  color: var(--text-main, #333);
+  font-weight: 800;
+  color: var(--text-main, #3e2a14);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.summary-title::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: #b5843c;
+  flex-shrink: 0;
 }
 .summary-empty {
   margin: 0;
@@ -1877,82 +2173,84 @@ onMounted(() => {
 
 /* 共鸣条目 */
 .resonance-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 9px;
 }
 .res-item {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.03);
-  border-left: 3px solid #999;
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: rgba(114, 86, 52, 0.055);
+  border: 1px solid rgba(138, 108, 68, 0.22);
+  border-left: 3px solid rgba(140, 118, 92, 0.45);
 }
 .res-item.is-met {
-  background: rgba(46, 125, 50, 0.08);
+  background: rgba(46, 125, 50, 0.075);
+  border-color: rgba(46, 125, 50, 0.24);
   border-left-color: #2e7d32;
 }
 .res-item__status {
-  font-size: 12px;
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
-  color: #888;
+  color: var(--text-muted, #7a6650);
+  background: rgba(122, 96, 62, 0.12);
 }
 .res-item.is-met .res-item__status {
-  color: var(--rb-success-color, #2e7d32);
+  color: var(--rb-success-color, #1f6a29);
+  background: rgba(46, 125, 50, 0.15);
 }
 .res-item__content {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+  min-width: 0;
 }
 .res-item__head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px 8px;
   font-size: 12.5px;
-  color: var(--text-main, #333);
+  color: var(--text-main, #3e2a14);
 }
 .res-item__core-name {
-  font-weight: 700;
+  font-weight: 800;
 }
 .resonance-req-badges {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(122, 96, 62, 0.08);
 }
 .resonance-req-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   background: none;
   border: none;
   padding: 0;
   line-height: 1;
 }
-:root[data-theme='dark'] .resonance-req-badge,
-.dark-mode .resonance-req-badge {
-  background: none;
-  border: none;
-}
 .resonance-req-icon {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   object-fit: contain;
   vertical-align: middle;
 }
 .resonance-req-num {
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 700;
-  color: var(--text-main, #333);
-}
-:root[data-theme='dark'] .resonance-req-num,
-.dark-mode .resonance-req-num {
-  color: #eee;
+  color: var(--text-main, #3e2a14);
 }
 .inline-element-icon {
   width: 17px;
@@ -1962,19 +2260,20 @@ onMounted(() => {
   margin-right: 3px;
 }
 .relic-num-hl {
-  color: #c86400;
+  color: #b85808;
   font-weight: 700;
 }
 :root[data-theme='dark'] .relic-num-hl,
 .dark-mode .relic-num-hl {
-  color: #ff9800;
+  color: #ffb14a;
 }
 .res-item__desc {
   font-size: 12px;
-  color: var(--text-muted, #666);
+  line-height: 1.55;
+  color: var(--text-muted, #665038);
 }
 
-/* 词条属性云 */
+/* 词条属性云：典籍数值卡 */
 .stats-cloud {
   display: flex;
   flex-wrap: wrap;
@@ -1984,42 +2283,83 @@ onMounted(() => {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 6px 11px;
   border-radius: 6px;
-  background: rgba(85, 117, 116, 0.08);
-  border: 1px solid rgba(85, 117, 116, 0.25);
+  background: var(--paper-solid, #f6eedc);
+  border: 1px solid rgba(138, 108, 68, 0.28);
+  border-left: 3px solid #b5843c;
+  box-shadow: 0 1px 3px rgba(34, 21, 9, 0.06);
 }
 .stat-badge__name {
-  font-size: 12.5px;
-  color: var(--text-muted, #555);
+  font-size: 12.2px;
+  font-weight: 600;
+  color: var(--text-muted, #6b5134);
 }
 .stat-badge__val {
   font-size: 14px;
   font-weight: 800;
-  color: var(--accent-ink, #557574);
+  color: #9e5210;
 }
 .stat-badge__count {
-  font-size: 11px;
-  color: var(--text-muted, #888);
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted, #7a6246);
+  background: rgba(122, 96, 62, 0.1);
 }
 
+.dark-mode .sim-ctrl,
+.dark-mode .board-stage-wrap,
+.dark-mode .sim-summary {
+  border-color: rgba(168, 134, 88, 0.24);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 232, 188, 0.06);
+}
+.dark-mode .core-chip {
+  background: rgba(255, 232, 196, 0.04);
+  border-color: rgba(168, 134, 88, 0.22);
+}
+.dark-mode .core-chip.is-selected {
+  background: linear-gradient(135deg, rgba(212, 166, 62, 0.2) 0%, rgba(164, 118, 36, 0.1) 100%);
+  border-color: #dfae46;
+}
+.dark-mode .stat-badge {
+  background: rgba(255, 232, 196, 0.06);
+  border-color: rgba(168, 134, 88, 0.24);
+  border-left-color: #d6a24c;
+}
+.dark-mode .stat-badge__val {
+  color: #f6c46a;
+}
+.dark-mode .quick-stat-chip--gold b,
+.dark-mode .sim-ctrl__counter b {
+  color: #f3c462;
+}
+.dark-mode .resonance-req-num {
+  color: #eee;
+}
+
+@media (max-width: 760px) {
+  .core-selector-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 640px) {
   .sim-ctrl, .board-stage-wrap, .sim-summary {
     padding: 12px;
   }
-  .sim-ctrl__header--collapsible {
+  .sim-rules-bar {
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+  }
+  .sim-expand-actions {
+    width: 100%;
   }
   .sim-ctrl__toggle-btn {
-    width: 100%;
+    flex: 1 1 auto;
     justify-content: space-between;
-    padding: 7px 12px;
-    font-size: 13px;
-  }
-  .core-selector-grid {
-    grid-template-columns: repeat(2, 1fr);
+    padding: 7px 11px;
+    font-size: 12.5px;
   }
   .fapan-stage {
     max-width: 100%;
@@ -2036,16 +2376,17 @@ onMounted(() => {
 <style>
 .dark-mode,
 .dark-theme {
-  --rb-active-bg: #2f5e5a;
-  --rb-active-color: #f3fbfa;
-  --rb-active-border: #6ba5a0;
-  --rb-toggle-bg: rgba(107, 165, 160, 0.15);
-  --rb-toggle-border: rgba(107, 165, 160, 0.44);
-  --rb-toggle-color: #a8dbd6;
-  --rb-toggle-hover-bg: rgba(107, 165, 160, 0.25);
-  --rb-toggle-hover-border: rgba(107, 165, 160, 0.68);
-  --rb-slider-accent: #6ba5a0;
-  --rb-success-color: #7bd882;
+  --rb-active-bg: #3d2b1b;
+  --rb-active-color: #f8ebd0;
+  --rb-active-border: #8c6a44;
+  --rb-label-color: #d6c3a5;
+  --rb-toggle-bg: rgba(176, 138, 84, 0.12);
+  --rb-toggle-border: rgba(176, 138, 84, 0.36);
+  --rb-toggle-color: #e6d5b8;
+  --rb-toggle-hover-bg: rgba(176, 138, 84, 0.22);
+  --rb-toggle-hover-border: rgba(212, 170, 102, 0.58);
+  --rb-slider-accent: #c99a52;
+  --rb-success-color: #8ee095;
   --rb-warn-color: #f48b8b;
 }
 </style>

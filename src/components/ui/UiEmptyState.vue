@@ -5,6 +5,7 @@
       `ui-empty-state--${type}`,
       {
         'ui-empty-state--card': isCardMode,
+        'ui-empty-state--empty-card': isEmptyCardMode,
         'ui-empty-state--compact': compact,
         'paper-panel': isCardMode && type !== 'loading',
         'corner-nails': isCardMode && type !== 'loading'
@@ -53,7 +54,14 @@
       <span class="ui-empty-state__badge-icon">!</span>
     </div>
 
-    <!-- 空状态：羊皮纸经典星芒 -->
+    <!-- 空状态：卡片模式用典籍寻卷徽章，非卡片/内嵌模式保留原版经典星芒 -->
+    <div v-else-if="isEmptyCardMode" class="ui-empty-state__empty-badge" aria-hidden="true">
+      <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+        <circle cx="12.5" cy="12.5" r="6.8" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.8" />
+        <path d="M17.6 17.6L22.4 22.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        <path d="M12.5 9.2L13.3 11.7L15.8 12.5L13.3 13.3L12.5 15.8L11.7 13.3L9.2 12.5L11.7 11.7L12.5 9.2Z" fill="currentColor" fill-opacity="0.8" />
+      </svg>
+    </div>
     <span v-else class="ui-empty-state__ornament" aria-hidden="true">✦</span>
 
     <!-- 标题（错误状态或显式传入时） -->
@@ -61,6 +69,9 @@
 
     <!-- 提示正文（非紧凑 loading 已由逐字跳动文案展示，不再重复一行静态文字） -->
     <p v-if="type !== 'loading' || compact" class="ui-empty-state__text">{{ displayText }}</p>
+
+    <!-- 可选副提示文案 -->
+    <p v-if="hint && type === 'empty'" class="ui-empty-state__hint">{{ hint }}</p>
 
     <!-- 原始技术详情（弱化展示，防粗糙裸露） -->
     <p v-if="technicalDetail" class="ui-empty-state__tech-detail" :title="technicalDetail">
@@ -94,6 +105,7 @@ import UiButton from './UiButton.vue'
  */
 const props = defineProps({
   text: { type: String, default: '暂无数据' },
+  hint: { type: String, default: '' },
   type: { type: String, default: 'empty' },
   title: { type: String, default: '' },
   retryText: { type: String, default: '重试' },
@@ -105,10 +117,17 @@ const props = defineProps({
 const emit = defineEmits(['retry'])
 const attrs = useAttrs()
 
-/** 默认在 error 模式下呈现带边框底板的羊皮纸卡片，loading 采用无框器物方案 */
+/** 默认在 error 模式下呈现带铆钉底板的羊皮纸卡片，loading 采用无框器物方案 */
 const isCardMode = computed(() => {
   if (props.card !== null) return props.card
   return props.type === 'error'
+})
+
+/** empty 默认带温润不透明羊皮纸卡片底板（compact 或显式 :card="false" 时关闭），隔绝背景地图线条 */
+const isEmptyCardMode = computed(() => {
+  if (props.type !== 'empty') return false
+  if (props.card === false || props.compact) return false
+  return true
 })
 
 const canRetry = computed(() => {
@@ -400,6 +419,54 @@ const displayTitle = computed(() => {
   line-height: 1;
 }
 
+/* 空状态典籍卡片：不透明暖羊皮纸底板，彻底隔绝背后深渊地图的树林与线条 */
+.ui-empty-state--empty-card {
+  width: min(100%, 420px);
+  margin: 28px auto;
+  padding: 28px 24px 26px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(244, 234, 213, 0.96) 0%, rgba(232, 218, 190, 0.96) 100%);
+  border: 1px solid rgba(143, 115, 81, 0.42);
+  border-bottom-color: rgba(119, 91, 58, 0.56);
+  box-shadow: 0 6px 20px rgba(48, 30, 12, 0.14), inset 0 1px 0 rgba(255, 250, 238, 0.65);
+}
+.dark-mode .ui-empty-state--empty-card,
+.dark-theme .ui-empty-state--empty-card {
+  background: linear-gradient(180deg, rgba(58, 44, 30, 0.96) 0%, rgba(45, 34, 23, 0.96) 100%);
+  border-color: rgba(168, 134, 88, 0.36);
+  border-bottom-color: rgba(168, 134, 88, 0.52);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 238, 206, 0.08);
+}
+
+.ui-empty-state__empty-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8c5c19;
+  background: radial-gradient(circle, rgba(214, 162, 74, 0.22) 0%, rgba(168, 125, 52, 0.08) 100%);
+  border: 1px solid rgba(182, 132, 48, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 238, 0.5);
+  margin-bottom: 2px;
+}
+.dark-mode .ui-empty-state__empty-badge,
+.dark-theme .ui-empty-state__empty-badge {
+  color: #ecc57d;
+  background: radial-gradient(circle, rgba(214, 162, 74, 0.2) 0%, rgba(156, 110, 40, 0.08) 100%);
+  border-color: rgba(214, 162, 74, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 206, 0.08);
+}
+.ui-empty-state--compact .ui-empty-state__empty-badge {
+  width: 36px;
+  height: 36px;
+}
+.ui-empty-state--compact .ui-empty-state__empty-badge svg {
+  width: 18px;
+  height: 18px;
+}
+
 .ui-empty-state__title {
   margin: 0;
   font-size: 16px;
@@ -415,13 +482,35 @@ const displayTitle = computed(() => {
 .ui-empty-state__text {
   margin: 0;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-muted, #6b5134);
 }
 
 .ui-empty-state--empty .ui-empty-state__text {
   font-style: italic;
   color: var(--text-faint, #8a6d4d);
+}
+
+.ui-empty-state--empty-card .ui-empty-state__text {
+  font-size: 15px;
+  font-weight: 700;
+  font-style: normal;
+  color: var(--text-main, #3e2a14);
+}
+.dark-mode .ui-empty-state--empty-card .ui-empty-state__text,
+.dark-theme .ui-empty-state--empty-card .ui-empty-state__text {
+  color: #efe2c8;
+}
+
+.ui-empty-state__hint {
+  margin: -2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted, #6b5134);
+}
+.dark-mode .ui-empty-state__hint,
+.dark-theme .ui-empty-state__hint {
+  color: rgba(226, 208, 178, 0.78);
 }
 
 .ui-empty-state--error .ui-empty-state__text {

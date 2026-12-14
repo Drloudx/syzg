@@ -1,5 +1,5 @@
 <template>
-  <UiModal :visible="visible" :title="currentForm?.name || monster?.name || '怪物详情'" max-width="860px" scroll-id="monsterModalScroll" :z-index="2000" :restore-scroll-top="restoreScrollTop" @update:visible="handleClose">
+  <UiModal :visible="visible" :title="currentForm?.name || monster?.name || '怪物详情'" max-width="860px" scroll-id="monsterModalScroll" :z-index="4500" :restore-scroll-top="restoreScrollTop" @update:visible="handleClose">
     <UiEmptyState v-if="loading" type="loading" text="正在加载怪物详情..." />
     <UiEmptyState v-else-if="loadError" type="error" :text="loadError">
       <template #action><UiButton @click="loadMonster">重新加载</UiButton></template>

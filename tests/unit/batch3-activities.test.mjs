@@ -57,14 +57,35 @@ test('activities.json 严格收录 12 个在期活动，剔除未开放/过期�
   assert.ok(sp1.exchangeHighlights?.some(r => r.typeId === 'item_441006'), '幽夜古堡限时兑换应包含大罪姬的链锤')
   assert.ok(sp1.exchangeHighlights?.some(r => r.typeId === 'item_443005'), '幽夜古堡限时兑换应包含符刻石像鬼的面盔')
 
-  // 通行证仅 S0（78级），含皮肤 skin036a 与免费/付费汇总
+  // 通行证仅 S0（78级），含皮肤 skin036a、3 个付费档位与免费/付费汇总
   const bp = data.activities.find(a => a.id === 'battlePass')
   assert.ok(bp?.battlePass, '应包含荒野通行手册')
   assert.equal(bp.battlePass.seasonId, 'S0')
   assert.equal(bp.battlePass.maxLevel, 78)
   assert.equal(bp.battlePass.levels.length, 78)
   assert.equal(bp.battlePass.skin.itemId, 'skin036a')
+  assert.equal(bp.battlePass.buyLevelCost, '100 氪金', '通行证购级消耗应为 100 氪金')
+  assert.equal(bp.battlePass.tiers?.length, 3, '通行证应包含 68/98/30 三个付费档位')
+  const tier98 = bp.battlePass.tiers.find(t => t.id === '98battlePass')
+  assert.equal(tier98?.levelUp, 20, '98 档通行证应直升 20 级')
+  assert.ok(tier98?.bonusRewards?.some(r => r.typeId === 'item_52101'), '98 档应附赠小屋外观：乡野情调')
   assert.ok(bp.battlePass.freeSummary.length > 0 && bp.battlePass.paySummary.length > 0, '通行证应汇总免费与付费总奖励')
+
+  // 伙伴试用应包含固定阵容、敌方波次与精准卡池跳转
+  const deliTrial = data.activities.find(a => a.id === 'newHero1')
+  assert.equal(deliTrial?.trialHero?.fixedTeam?.length, 2, '德莉试用应包含德莉+菲娜双人固定阵容')
+  assert.equal(deliTrial?.trialHero?.waves?.length, 3, '德莉试用应包含 3 波敌军')
+  assert.ok(deliTrial.trialHero.waves.every(w => w.enemies.every(e => Boolean(e.icon))), '德莉试用波次怪物均应配有头像')
+  assert.equal(deliTrial?.trialHero?.gachaPool?.poolId, 'hero:4ce:2', '德莉试用应关联公主招募卡池')
+  const lorianTrial = data.activities.find(a => a.id === 'newHero3')
+  assert.equal(lorianTrial?.trialHero?.fixedTeam?.length, 1, '洛莉安试用应包含单人固定阵容')
+  assert.ok(lorianTrial.trialHero.waves.every(w => w.enemies.every(e => Boolean(e.icon))), '洛莉安试用波次怪物均应配有头像')
+  assert.equal(lorianTrial?.trialHero?.gachaPool?.poolId, 'hero:4ce:5', '洛莉安试用应关联幽夜招募卡池')
+
+  // 世界探险挑战应匹配 23 个主线关卡直达
+  const explore = data.activities.find(a => a.id === 'battleRewardList')
+  const linkedSteps = (explore?.steps || []).filter(s => s.chapterId && s.stageId)
+  assert.equal(linkedSteps.length, 23, '世界探险挑战应有 23 个关卡可直达关卡图鉴')
 
   // 大额订单 7 笔消耗与奖励
   const largeOrder = data.activities.find(a => a.id === 'largeOrder')

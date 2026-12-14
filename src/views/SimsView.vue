@@ -223,6 +223,7 @@
             </div>
             <UiEmptyState
               v-else
+              :card="false"
               :text="team.length ? '当前筛选/排除条件下可用魔物不足 3 只，请放宽条件' : '请先选择角色'"
             />
           </template>
@@ -297,7 +298,7 @@
                   </p>
                 </div>
               </article>
-              <UiEmptyState v-if="!rankedPets.length" text="没有符合筛选条件的魔物" />
+              <UiEmptyState v-if="!rankedPets.length" :card="false" text="没有符合筛选条件的魔物" />
             </div>
           </template>
         </div>
@@ -358,7 +359,7 @@
           :picked="isPicked(h.id)"
           @click="pickHero(h)"
         />
-        <UiEmptyState v-if="!filteredHeroes.length" text="没有符合条件的角色" />
+        <UiEmptyState v-if="!filteredHeroes.length" :card="false" text="没有符合条件的角色" />
       </div>
       <UiBackToTop scroll-container="#heroPickerScroll" />
     </UiModal>
