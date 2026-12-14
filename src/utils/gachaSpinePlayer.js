@@ -1,5 +1,5 @@
 /**
- * 极简 Spine 播放器（spine-webgl 4.0，与游戏 Spine 版本 4.0.09 数据兼容）。
+ * 极简 Spine 播放器（spine-webgl 4.3，与游戏 1.7.15 Spine 4.3.23+ 数据兼容）。
  *
  * 加载一组**同坐标空间**的骨架（atlas + 骨架 JSON + 贴图），按传入顺序渲染
  * （后写的在上层），供招募翻卡（elsa_rawcard + elsa_rawcard_desk）等游戏演出复用。
@@ -10,12 +10,13 @@
  * 相机取第一层骨架的设定包围盒**按高**铺满画布（世界单位），场景水平居中。
  */
 import {
-  SceneRenderer, TextureAtlas, GLTexture, Vector2,
+  SceneRenderer, TextureAtlas, GLTexture, Vector2, Physics,
   AtlasAttachmentLoader, SkeletonJson, SkeletonBinary, Skeleton,
   AnimationState, AnimationStateData
 } from '@esotericsoftware/spine-webgl'
 import { activeBackend, getCanvasBufferSize } from './gachaRenderShared'
 import { createSpineCanvas2DScene } from './gachaSpineCanvas2D'
+import { decodeSpineBundle } from './spineBundleCodec.js'
 
 /**
  * 由 URL 推断图片 MIME 类型。
@@ -67,6 +68,10 @@ function cachedFetch(url) {
 /** 预取演出骨骼资源（atlas/skeleton/贴图），预热内存缓存；失败静默（播放时再兜底重试）。 */
 export function preloadGachaSpineAssets(layers) {
   for (const def of layers) {
+    if (def.bundle) {
+      cachedFetch(def.bundle).catch(() => {})
+      continue
+    }
     cachedFetch(def.atlas)
       .then(buffer => new TextDecoder('utf-8').decode(buffer))
       .then(text => {
@@ -163,7 +168,7 @@ export function createSpineScene(canvas, layers, options = {}) {
     camera: sceneRenderer.camera,
     begin() { sceneRenderer.begin() },
     end() { sceneRenderer.end() },
-    drawSkeleton(skeleton) { sceneRenderer.drawSkeleton(skeleton, true) },
+    drawSkeleton(skeleton) { sceneRenderer.drawSkeleton(skeleton) },
     /** 缓冲区尺寸变化后同步 WebGL viewport（用 drawingBufferWidth 而非 canvas.width，
      *  避免改动 canvas.width 导致上下文重置时拿到 null）。 */
     setViewport() { gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight) },
@@ -177,6 +182,10 @@ export function createSpineScene(canvas, layers, options = {}) {
   let frameRunner = null
   /** 同步渲染一帧（init 内定义）；截图取像素时用，见 `api.renderNow`。 */
   let renderFrame = null
+  /** `fit:'bounds'` 模式下的动态相机目标与平滑插值状态（防止动作偏上切头、画布尺寸变化挤扁）。 */
+  let boundsState = null
+  /** 同步 `fit:'bounds'` 视口尺寸（init 内定义，供 api.syncSize 跨作用域调用）。 */
+  let syncBounds = null
   let last = performance.now()
   let rafId = 0
   const actors = []
@@ -187,12 +196,33 @@ export function createSpineScene(canvas, layers, options = {}) {
 
   async function init() {
     for (const def of layers) {
-      const atlasText = new TextDecoder('utf-8').decode(await cachedFetch(def.atlas))
+      let atlasText
+      let skeletonBytes
+      let isBinary = Boolean(def.binary)
+      let bundledPages = null
+
+      if (def.bundle) {
+        const decoded = decodeSpineBundle(await cachedFetch(def.bundle))
+        atlasText = decoded.atlasText
+        skeletonBytes = decoded.skeletonBytes
+        isBinary = decoded.binary
+        bundledPages = decoded.pages
+      } else {
+        atlasText = new TextDecoder('utf-8').decode(await cachedFetch(def.atlas))
+      }
+
       const atlas = new TextureAtlas(atlasText)
       for (const page of atlas.pages) {
-        const url = new URL(page.name, new URL(def.atlas, window.location.href)).href
-        const buffer = await cachedFetch(url)
-        const blob = new Blob([buffer], { type: imageMimeFromUrl(url) })
+        let blob
+        if (bundledPages) {
+          const entry = bundledPages.get(page.name)
+          if (!entry) throw new Error(`骨骼包缺少贴图页：${page.name}`)
+          blob = new Blob([entry.bytes], { type: entry.mime })
+        } else {
+          const url = new URL(page.name, new URL(def.atlas, window.location.href)).href
+          const buffer = await cachedFetch(url)
+          blob = new Blob([buffer], { type: imageMimeFromUrl(url) })
+        }
         const objectUrl = URL.createObjectURL(blob)
         try {
           const source = def.premultiply ? await loadPremultipliedCanvas(objectUrl) : await loadImage(objectUrl)
@@ -205,23 +235,27 @@ export function createSpineScene(canvas, layers, options = {}) {
       }
       const attachmentLoader = new AtlasAttachmentLoader(atlas)
       let data
-      if (def.binary) {
-        // 二进制骨架（.skel，如 perform_bag）
-        data = new SkeletonBinary(attachmentLoader).readSkeletonData(new Uint8Array(await cachedFetch(def.skeleton)))
+      if (isBinary) {
+        // 二进制骨架（.skel 或混淆 .sbp 包）
+        const rawSkel = skeletonBytes || new Uint8Array(await cachedFetch(def.skeleton))
+        data = new SkeletonBinary(attachmentLoader).readSkeletonData(rawSkel)
       } else {
-        data = new SkeletonJson(attachmentLoader).readSkeletonData(JSON.parse(new TextDecoder('utf-8').decode(await cachedFetch(def.skeleton))))
+        const rawText = skeletonBytes
+          ? new TextDecoder('utf-8').decode(skeletonBytes)
+          : new TextDecoder('utf-8').decode(await cachedFetch(def.skeleton))
+        data = new SkeletonJson(attachmentLoader).readSkeletonData(JSON.parse(rawText))
       }
       const skeleton = new Skeleton(data)
       // 显式设置皮肤（构造器不会自动套用）：蛋袋 perform_bag 的实附在 `def` 皮肤里，
       // 源码 `CreatSpineModel.BuildSpineObj(..., "def", ...)`；未指定时回落 default 皮肤。
       const skinName = def.skin ?? data.defaultSkin?.name
-      if (skinName && data.findSkin(skinName)) skeleton.setSkinByName(skinName)
-      skeleton.setToSetupPose()
-      skeleton.updateWorldTransform()
+      if (skinName && data.findSkin(skinName)) skeleton.setSkin(skinName)
+      skeleton.setupPose()
+      skeleton.updateWorldTransform(Physics.reset)
       const state = new AnimationState(new AnimationStateData(data))
       // 与游戏一致的动画过渡（备份实现同款）：切换动画 0.12s 混合，避免跳帧
       state.data.defaultMix = 0.12
-      actors.push({ key: def.key, data, skeleton, state, yOffset: 0 })
+      actors.push({ key: def.key, data, skeleton, state, yOffset: 0, skinName })
     }
     if (!actors.length) throw new Error('没有可渲染的骨架')
 
@@ -247,25 +281,75 @@ export function createSpineScene(canvas, layers, options = {}) {
       renderer.camera.position.set(0, cy, 0)
     } else if (options.fit === 'bounds') {
       const firstActor = actors[0]
+      const measureAnimBox = (actor, animName) => {
+        const tempSkeleton = new Skeleton(actor.data)
+        if (actor.skinName && actor.data.findSkin(actor.skinName)) {
+          tempSkeleton.setSkin(actor.skinName)
+        }
+        tempSkeleton.setupPose()
+        const anim = animName ? actor.data.findAnimation(animName) : null
+        const tempState = anim ? new AnimationState(new AnimationStateData(actor.data)) : null
+        const entry = tempState ? tempState.setAnimation(0, animName, false) : null
+        const offset = new Vector2()
+        const size = new Vector2()
+        const temp = []
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+        const sampleAt = (time) => {
+          tempSkeleton.setupPose()
+          if (tempState && entry) {
+            entry.trackTime = time
+            tempState.apply(tempSkeleton)
+          }
+          tempSkeleton.updateWorldTransform(Physics.reset)
+          tempSkeleton.getBounds(offset, size, temp)
+          if (size.x > 0 && size.y > 0) {
+            minX = Math.min(minX, offset.x)
+            minY = Math.min(minY, offset.y)
+            maxX = Math.max(maxX, offset.x + size.x)
+            maxY = Math.max(maxY, offset.y + size.y)
+          }
+        }
+        const dur = anim ? anim.duration : 0
+        if (dur > 0.05) {
+          for (const ratio of [0, 0.25, 0.5, 0.75, 0.95]) sampleAt(dur * ratio)
+        } else {
+          sampleAt(0)
+        }
+        if (!Number.isFinite(minX)) return { x: -100, y: 0, width: 200, height: 200 }
+        return { x: minX, y: minY, width: Math.max(maxX - minX, 1), height: Math.max(maxY - minY, 1) }
+      }
+
       if (options.initialAnimation && firstActor.data.findAnimation(options.initialAnimation)) {
         firstActor.state.setAnimation(0, options.initialAnimation, false)
         firstActor.state.apply(firstActor.skeleton)
       }
-      firstActor.skeleton.updateWorldTransform()
-      const offset = new Vector2()
-      const size = new Vector2()
-      firstActor.skeleton.getBounds(offset, size, [])
-      const boundWidth = Math.max(size.x, 1)
-      const boundHeight = Math.max(size.y, 1)
-      // pad 越大视野越大 → 内容越小；padding 为 bounds 留白（1.12 ≈ 四周 6% 边距）
-      const height = Math.max(boundHeight, boundWidth / (canvas.width / canvas.height)) * padding * pad
-      renderer.camera.viewportHeight = height
-      renderer.camera.viewportWidth = height * (canvas.width / canvas.height)
-      renderer.camera.position.set(
-        offset.x + boundWidth / 2,
-        offset.y + boundHeight / 2 + (Number(options.yOffset) || 0),
-        0
-      )
+      firstActor.skeleton.updateWorldTransform(Physics.reset)
+      const baseBox = measureAnimBox(firstActor, options.initialAnimation)
+      const computeCameraTarget = (box) => {
+        const curAspect = (canvas.width || 1) / (canvas.height || 1)
+        // 避免极少数全屏特效帧把角色缩成蚂蚁：单动作包围盒相对基础待机最多扩展 1.65 倍
+        const maxW = baseBox.width * 1.65
+        const maxH = baseBox.height * 1.65
+        const clampedW = Math.min(Math.max(box.width, baseBox.width * 0.96), maxW)
+        const clampedH = Math.min(Math.max(box.height, baseBox.height * 0.96), maxH)
+        const cx = box.x + box.width / 2
+        const cy = box.y + box.height / 2 + (Number(options.yOffset) || 0)
+        const vh = Math.max(clampedH, clampedW / curAspect) * padding * pad
+        return { cx, cy, vh }
+      }
+      const initialTarget = computeCameraTarget(baseBox)
+      boundsState = {
+        baseBox,
+        activeBox: baseBox,
+        cache: new Map([[options.initialAnimation || '', baseBox]]),
+        measureAnimBox,
+        computeCameraTarget,
+        current: { ...initialTarget },
+        target: { ...initialTarget }
+      }
+      renderer.camera.viewportHeight = initialTarget.vh
+      renderer.camera.viewportWidth = initialTarget.vh * aspect
+      renderer.camera.position.set(initialTarget.cx, initialTarget.cy, 0)
     } else {
       // 相机：取第一层骨架数据头部的场景包围盒（`skeleton.x/y/width/height`，比 setup pose
       // 的实时包围盒稳定）。`fit:'width'` 时宽度铺满、**底边对齐**视口下缘（桌面前景贴住
@@ -350,10 +434,29 @@ export function createSpineScene(canvas, layers, options = {}) {
       })
     }
 
+    function syncBoundsViewport() {
+      if (options.fit !== 'bounds' || !boundsState) return
+      const { width, height } = getCanvasBufferSize(canvas)
+      if (!width || !height) return
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width
+        canvas.height = height
+        const next = boundsState.computeCameraTarget(boundsState.activeBox)
+        boundsState.target = next
+        boundsState.current = { ...next }
+        const curAspect = width / height
+        renderer.camera.viewportHeight = next.vh
+        renderer.camera.viewportWidth = next.vh * curAspect
+        renderer.camera.position.set(next.cx, next.cy, 0)
+        renderer.camera.update()
+      }
+    }
+
     function frame(now) {
       if (disposed || paused) return
-      // 浏览器旋转、地址栏收起会改变舞台比例；更新取景而不重播抽卡动画。
+      // 浏览器旋转、地址栏收起或移动端动作条显隐会改变舞台比例；实时同步缓冲区避免画面挤扁。
       resizeCardStage()
+      syncBoundsViewport()
       // 修改 canvas 缓冲区不会自动更新 WebGL viewport；共享画布重挂载也会改尺寸。
       // 必须与当前缓冲区同步，否则场景只绘制在旧宽度内，角色偏左、桌面出现竖缝。
       renderer.setViewport()
@@ -372,12 +475,29 @@ export function createSpineScene(canvas, layers, options = {}) {
      * 唯一可靠的时机是"刚画完、还没让出主线程"。
      */
     function drawScene(delta) {
+      if (options.fit === 'bounds' && boundsState && delta > 0) {
+        const cur = boundsState.current
+        const tgt = boundsState.target
+        const diff = Math.abs(cur.cx - tgt.cx) + Math.abs(cur.cy - tgt.cy) + Math.abs(cur.vh - tgt.vh)
+        if (diff > 0.25) {
+          const alpha = 1 - Math.exp(-delta * 11)
+          cur.cx += (tgt.cx - cur.cx) * alpha
+          cur.cy += (tgt.cy - cur.cy) * alpha
+          cur.vh += (tgt.vh - cur.vh) * alpha
+          const curAspect = (canvas.width || 1) / (canvas.height || 1)
+          renderer.camera.viewportHeight = cur.vh
+          renderer.camera.viewportWidth = cur.vh * curAspect
+          renderer.camera.position.set(cur.cx, cur.cy, 0)
+          renderer.camera.update()
+        }
+      }
       for (const actor of actors) {
+        actor.skeleton.update(delta)
         actor.state.update(delta)
         actor.state.apply(actor.skeleton)
         actor.skeleton.y = actor.yOffset
         if (actor.scaleX) actor.skeleton.scaleX = actor.scaleX
-        actor.skeleton.updateWorldTransform()
+        actor.skeleton.updateWorldTransform(Physics.update)
       }
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT)
@@ -391,6 +511,7 @@ export function createSpineScene(canvas, layers, options = {}) {
       renderer.setViewport()
       drawScene(0)
     }
+    syncBounds = syncBoundsViewport
     frameRunner = frame
     rafId = requestAnimationFrame(frame)
     return api
@@ -421,6 +542,45 @@ export function createSpineScene(canvas, layers, options = {}) {
       const entry = actor.state.setAnimation(0, target, useLoop)
       if (onComplete && !useLoop) entry.listener = { complete: () => onComplete() }
       return true
+    },
+    /** 返回指定图层骨架的全部动作名称列表。 */
+    getAnimations(key) {
+      const actor = actors.find(item => item.key === key)
+      return (actor?.data?.animations || []).map(a => a.name)
+    },
+    /** 调整指定图层动画播放倍速（如 1 / 0.5 慢放），保持原画帧率丝滑插值。 */
+    setTimeScale(key, scale) {
+      const actor = actors.find(item => item.key === key) || actors[0]
+      if (!actor) return
+      const v = Number(scale)
+      actor.state.timeScale = Number.isFinite(v) && v > 0 ? Math.min(Math.max(v, 0.1), 3) : 1
+    },
+    /** `fit:'bounds'` 模式下按目标动作自动平滑调整相机取景，避免跳跃/浮空/大特效动作被裁切。 */
+    fitToAnimation(key, animName, { instant = false } = {}) {
+      if (options.fit !== 'bounds' || !boundsState) return
+      const actor = actors.find(item => item.key === key) || actors[0]
+      if (!actor) return
+      const cacheKey = animName || ''
+      let box = boundsState.cache.get(cacheKey)
+      if (!box) {
+        box = boundsState.measureAnimBox(actor, animName)
+        boundsState.cache.set(cacheKey, box)
+      }
+      boundsState.activeBox = box
+      const next = boundsState.computeCameraTarget(box)
+      boundsState.target = next
+      if (instant) {
+        boundsState.current = { ...next }
+        const curAspect = (canvas.width || 1) / (canvas.height || 1)
+        renderer.camera.viewportHeight = next.vh
+        renderer.camera.viewportWidth = next.vh * curAspect
+        renderer.camera.position.set(next.cx, next.cy, 0)
+        renderer.camera.update()
+      }
+    },
+    /** 主动同步画布尺寸与视口比例（供容器 ResizeObserver 调用）。 */
+    syncSize() {
+      syncBounds?.()
     },
     /** 暂停渲染循环（共享场景无人引用时调用；上下文与纹理全部保留）。 */
     pause() {
@@ -507,7 +667,7 @@ function createSceneForBackend(canvas, layers, options = {}) {
         firstActor.state.setAnimation(0, options.initialAnimation, false)
         firstActor.state.apply(firstActor.skeleton)
       }
-      firstActor.skeleton.updateWorldTransform()
+      firstActor.skeleton.updateWorldTransform(Physics.reset)
       const offset = new Vector2()
       const size = new Vector2()
       firstActor.skeleton.getBounds(offset, size, [])

@@ -20,10 +20,16 @@
 | 部署 | Cloudflare Pages 项目 `syzg`，推送即上线 |
 | 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `syzg-comments`（2026-12-13 由 `myrzg-comments` 迁移完成，旧库已留本地归档并删除） |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
-| 单测 | `npm run test:unit` 601 项全绿；`npm run test:migration` 118/118 全绿；`npx vite build` 通过 |
-| 最近重点修复 | 桌面/双端典籍羊皮纸 UI 视觉升级（P0 全局材质与顶栏搜索、左栏书脊耳标与全部浮层、右栏流式讨论/伴读区与回到顶部统一去双层叠放、角色/皮肤/魔物 3D 炫彩光栅卡与魔物原框纯 CSS 去底影、高稀有槽位扫光与筛选/分段控件统一、角色立绘展板精修与字体子集 4539 字同步） |
+| 单测 | `npm run test:unit` 607 项全绿；`npm run test:migration` 118/118 全绿；`npx vite build` 通过 |
+| 最近重点修复 | 全站 Spine 4.3 升级与 50 套 `.sbp` 角色/皮肤动态模型（清理旧版 4.0 `spine/heroes/`）、立绘智能下半身实体水印重打、立绘背景属性氛围光尘层，以及页面设置弹窗（光栅卡三档 + 立绘氛围开关） |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-12-10-核对)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
+
+### 本地已提交待推送（2026-12-14，详见 [2026-12-14 开发汇总](../history/dev-logs/2026-12/2026-12-14.md)）
+
+- **页面设置弹窗、卡片光栅三档与立绘背景属性氛围**（`a2461979` 及后续收口提交）：[PageSettingsModal.vue](../../src/components/PageSettingsModal.vue) 与 [pagePreferences.js](../../src/utils/pagePreferences.js) 提供卡片光栅三档切换（`立体景深 / 锐利整卡 / 关闭`）与「立绘背景氛围（`氛围光尘 / 关闭`）」开关；[PortraitAuraLayer.vue](../../src/components/heroes/PortraitAuraLayer.vue) 与 [portraitAuraConfig.js](../../src/utils/portraitAuraConfig.js) 在不改变立绘原生 `<img>` 尺寸与清晰度的前提下叠加克制的水/火/风/地手绘风格背景氛围层。
+- **全站 Spine 4.3 升级、50 套 `.sbp` 角色/皮肤动态模型与旧版 4.0 清理**（`f3bfb1ba` 之后）：`@esotericsoftware/spine-{webgl,canvas}` 升至 `4.3.13`，抽卡演出 3 套与全角色/男主/7 套皮肤共 `50` 套骨骼打包为 `25.88 MB` `.sbp` 混淆包（[spineBundleCodec.js](../../src/utils/spineBundleCodec.js)、[pack-hero-spines.mjs](../../scripts/dev/pack-hero-spines.mjs)），补齐 `hero_047` 模型并归档移除旧版 4.0 `public/images/gacha/spine/heroes/`（`130` 文件、`18.92 MB`）；[HeroSpineStage.vue](../../src/components/heroes/HeroSpineStage.vue) 统一接入角色详情与皮肤舞台（动作分组浮层、`1×/0.5×` 变速、防裁切平滑取景、防闪白与脚底水印）。
+- **立绘与模型水印体系重打**（`f3bfb1ba` 及后续智能贴合更新）：从 `1.7.15` 4.3 骨骼重导出无水印 `chara/Q`（41 张，含 `hero_047`）与 `skin-models`（7 张）并归档至同级备份目录；[apply-watermarks.py](../../scripts/dev/apply-watermarks.py) 升级立绘分支为下半身实体重叠扫描（`≥ 75%` 覆盖），重打 90 张立绘（`18.94 MB → 18.81 MB`，均值重叠 `95.7%`）。
 
 ### 本次推送（2026-12-13）
 

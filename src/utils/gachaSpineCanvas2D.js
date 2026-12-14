@@ -29,10 +29,11 @@
  * spine-canvas 的 SkeletonRenderer 直接按世界坐标绘制，正好接受这个变换。
  */
 import {
-  TextureAtlas, AtlasAttachmentLoader, SkeletonJson, SkeletonBinary,
+  TextureAtlas, AtlasAttachmentLoader, SkeletonJson, SkeletonBinary, Physics,
   Skeleton, AnimationState, AnimationStateData, CanvasTexture, SkeletonRenderer
 } from '@esotericsoftware/spine-canvas'
 import { getCanvasBufferSize } from './gachaRenderShared'
+import { decodeSpineBundle } from './spineBundleCodec.js'
 
 /** 由 URL 推断图片 MIME 类型（与 WebGL 路径同逻辑）。 */
 function imageMimeFromUrl(url) {
@@ -234,13 +235,34 @@ export function createSpineCanvas2DScene(canvas, layers, options = {}, buildCame
 
   async function init() {
     for (const def of layers) {
-      const atlasText = new TextDecoder('utf-8').decode(await cachedFetch(def.atlas))
+      let atlasText
+      let skeletonBytes
+      let isBinary = Boolean(def.binary)
+      let bundledPages = null
+
+      if (def.bundle) {
+        const decoded = decodeSpineBundle(await cachedFetch(def.bundle))
+        atlasText = decoded.atlasText
+        skeletonBytes = decoded.skeletonBytes
+        isBinary = decoded.binary
+        bundledPages = decoded.pages
+      } else {
+        atlasText = new TextDecoder('utf-8').decode(await cachedFetch(def.atlas))
+      }
+
       const atlas = new TextureAtlas(atlasText)
       for (const page of atlas.pages) {
-        // 页名相对 atlas 目录解析（与 WebGL 路径同规则）
-        const url = new URL(page.name, new URL(def.atlas, window.location.href)).href
-        const buffer = await cachedFetch(url)
-        const blob = new Blob([buffer], { type: imageMimeFromUrl(url) })
+        let blob
+        if (bundledPages) {
+          const entry = bundledPages.get(page.name)
+          if (!entry) throw new Error(`骨骼包缺少贴图页：${page.name}`)
+          blob = new Blob([entry.bytes], { type: entry.mime })
+        } else {
+          // 页名相对 atlas 目录解析（与 WebGL 路径同规则）
+          const url = new URL(page.name, new URL(def.atlas, window.location.href)).href
+          const buffer = await cachedFetch(url)
+          blob = new Blob([buffer], { type: imageMimeFromUrl(url) })
+        }
         const objectUrl = URL.createObjectURL(blob)
         try {
           const source = def.premultiply
@@ -253,18 +275,20 @@ export function createSpineCanvas2DScene(canvas, layers, options = {}, buildCame
       }
       const attachmentLoader = new AtlasAttachmentLoader(atlas)
       let data
-      if (def.binary) {
-        data = new SkeletonBinary(attachmentLoader)
-          .readSkeletonData(new Uint8Array(await cachedFetch(def.skeleton)))
+      if (isBinary) {
+        const rawSkel = skeletonBytes || new Uint8Array(await cachedFetch(def.skeleton))
+        data = new SkeletonBinary(attachmentLoader).readSkeletonData(rawSkel)
       } else {
-        data = new SkeletonJson(attachmentLoader)
-          .readSkeletonData(JSON.parse(new TextDecoder('utf-8').decode(await cachedFetch(def.skeleton))))
+        const rawText = skeletonBytes
+          ? new TextDecoder('utf-8').decode(skeletonBytes)
+          : new TextDecoder('utf-8').decode(await cachedFetch(def.skeleton))
+        data = new SkeletonJson(attachmentLoader).readSkeletonData(JSON.parse(rawText))
       }
       const skeleton = new Skeleton(data)
       const skinName = def.skin ?? data.defaultSkin?.name
-      if (skinName && data.findSkin(skinName)) skeleton.setSkinByName(skinName)
-      skeleton.setToSetupPose()
-      skeleton.updateWorldTransform()
+      if (skinName && data.findSkin(skinName)) skeleton.setSkin(skinName)
+      skeleton.setupPose()
+      skeleton.updateWorldTransform(Physics.reset)
       const state = new AnimationState(new AnimationStateData(data))
       state.data.defaultMix = 0.12
       actors.push({ key: def.key, data, skeleton, state, yOffset: 0 })
@@ -321,11 +345,12 @@ export function createSpineCanvas2DScene(canvas, layers, options = {}, buildCame
       let delta = Math.min((now - last) / 1000, 0.1)
       last = now
       for (const actor of actors) {
+        actor.skeleton.update(delta)
         actor.state.update(delta)
         actor.state.apply(actor.skeleton)
         actor.skeleton.y = actor.yOffset
         if (actor.scaleX) actor.skeleton.scaleX = actor.scaleX
-        actor.skeleton.updateWorldTransform()
+        actor.skeleton.updateWorldTransform(Physics.update)
       }
       // Canvas2D：清空后按相机变换绘制（clearRect 受变换影响，故先重置再清）
       ctx2d.setTransform(1, 0, 0, 1, 0, 0)
@@ -346,6 +371,16 @@ export function createSpineCanvas2DScene(canvas, layers, options = {}, buildCame
       const entry = actor.state.setAnimation(0, animName, loop)
       if (onComplete && !loop) entry.listener = { complete: () => onComplete() }
       return true
+    },
+    getAnimations(key) {
+      const actor = actors.find(item => item.key === key)
+      return (actor?.data?.animations || []).map(a => a.name)
+    },
+    setTimeScale(key, scale) {
+      const actor = actors.find(item => item.key === key) || actors[0]
+      if (!actor) return
+      const v = Number(scale)
+      actor.state.timeScale = Number.isFinite(v) && v > 0 ? Math.min(Math.max(v, 0.1), 3) : 1
     },
     pause() {
       paused = true

@@ -46,6 +46,46 @@
       <p class="settings-footnote">选择后立即生效并自动保存（移动端默认保持静态展示）。</p>
     </div>
 
+    <div class="settings-divider" aria-hidden="true" />
+
+    <div class="settings-section">
+      <div class="settings-section__head">
+        <span class="settings-section__title">立绘背景氛围</span>
+        <span class="settings-section__scope">角色 / 皮肤详情</span>
+      </div>
+      <p class="settings-desc">立绘本体保持原画静止不变形，仅在背景展板叠加属性底光与光尘：</p>
+
+      <div class="holo-options" role="radiogroup" aria-label="立绘背景氛围">
+        <label
+          v-for="opt in PORTRAIT_EFFECT_OPTIONS"
+          :key="opt.value"
+          class="holo-option paper-panel-solid"
+          :class="{ active: currentPortraitEffectMode === opt.value }"
+        >
+          <input
+            type="radio"
+            name="portrait-effect-mode"
+            :value="opt.value"
+            :checked="currentPortraitEffectMode === opt.value"
+            @change="selectPortraitEffectMode(opt.value)"
+          />
+          <span class="portrait-fx-preview" :class="`is-${opt.value}`" aria-hidden="true">
+            <span class="pfx-glow" />
+            <span class="pfx-silhouette" />
+            <span v-if="opt.value === 'on'" class="pfx-spark pfx-spark--1" />
+            <span v-if="opt.value === 'on'" class="pfx-spark pfx-spark--2" />
+          </span>
+          <span class="holo-content">
+            <span class="holo-label">
+              <span>{{ opt.label }}</span>
+              <UiTag v-if="opt.isDefault" tone="accent" size="sm">默认</UiTag>
+            </span>
+            <span class="holo-tip">{{ opt.tip }}</span>
+          </span>
+        </label>
+      </div>
+    </div>
+
     <template #footer>
       <UiButton variant="primary" @click="closeModal(false)">完成</UiButton>
     </template>
@@ -55,7 +95,12 @@
 <script setup>
 import { computed } from 'vue'
 import { UiModal, UiButton, UiTag } from './ui/index.js'
-import { HOLO_MODE_OPTIONS, normalizeHoloMode } from '../utils/pagePreferences.js'
+import {
+  HOLO_MODE_OPTIONS,
+  PORTRAIT_EFFECT_OPTIONS,
+  normalizeHoloMode,
+  normalizePortraitEffectMode
+} from '../utils/pagePreferences.js'
 
 const props = defineProps({
   modelValue: {
@@ -65,15 +110,24 @@ const props = defineProps({
   holoMode: {
     type: String,
     default: 'depth'
+  },
+  portraitEffectMode: {
+    type: String,
+    default: 'on'
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'update:holoMode'])
+const emit = defineEmits(['update:modelValue', 'update:holoMode', 'update:portraitEffectMode'])
 
 const currentHoloMode = computed(() => normalizeHoloMode(props.holoMode))
+const currentPortraitEffectMode = computed(() => normalizePortraitEffectMode(props.portraitEffectMode))
 
 const selectHoloMode = (value) => {
   emit('update:holoMode', normalizeHoloMode(value))
+}
+
+const selectPortraitEffectMode = (value) => {
+  emit('update:portraitEffectMode', normalizePortraitEffectMode(value))
 }
 
 const closeModal = (val) => {
@@ -234,6 +288,82 @@ const closeModal = (val) => {
   font-size: 12px;
   line-height: 1.45;
   color: var(--text-muted, #6b5134);
+}
+
+.settings-divider {
+  height: 1px;
+  margin: 16px 0;
+  background: var(--border-soft, rgba(143, 115, 81, 0.3));
+}
+
+.portrait-fx-preview {
+  position: relative;
+  width: 42px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  border: 1.5px solid rgba(154, 114, 58, 0.58);
+  background: linear-gradient(175deg, rgba(242, 232, 208, 0.9) 0%, rgba(224, 206, 174, 0.92) 100%);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.dark-mode .portrait-fx-preview,
+.dark-theme .portrait-fx-preview {
+  background: linear-gradient(175deg, #3c2d1f 0%, #261b12 100%);
+  border-color: rgba(176, 138, 84, 0.45);
+}
+
+.pfx-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 42%, rgba(120, 198, 214, 0.45) 0%, rgba(235, 196, 120, 0.16) 56%, transparent 78%);
+}
+
+.portrait-fx-preview.is-off .pfx-glow {
+  opacity: 0.2;
+}
+
+.pfx-silhouette {
+  position: relative;
+  width: 22px;
+  height: 36px;
+  margin-bottom: 3px;
+  border-radius: 11px 11px 4px 4px;
+  background:
+    radial-gradient(circle at 50% 24%, #8d6844 0 5.5px, transparent 6px),
+    radial-gradient(ellipse 10px 15px at 50% 78%, #6d4f32 0 70%, transparent 74%);
+}
+
+.portrait-fx-preview.is-on .pfx-silhouette {
+  filter: drop-shadow(0 0 3px rgba(130, 210, 224, 0.65));
+}
+
+.portrait-fx-preview.is-off .pfx-silhouette {
+  opacity: 0.72;
+}
+
+.pfx-spark {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff4cf;
+  box-shadow: 0 0 6px rgba(130, 218, 230, 0.95);
+}
+
+.pfx-spark--1 {
+  left: 8px;
+  top: 12px;
+}
+
+.pfx-spark--2 {
+  right: 7px;
+  top: 24px;
+  width: 3px;
+  height: 3px;
 }
 
 .settings-footnote {

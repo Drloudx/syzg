@@ -473,9 +473,7 @@ async function loadChibi() {
       host,
       [{
         key: 'hero',
-        atlas: getImageUrl(`/images/gacha/spine/heroes/${preset.skeleton}/${preset.skeleton}.atlas`),
-        skeleton: getImageUrl(`/images/gacha/spine/heroes/${preset.skeleton}/${preset.skeleton}.skel`),
-        binary: true,
+        bundle: getImageUrl(`/images/gacha/spine/packs/${preset.skeleton}.sbp`),
         skin: preset.skin,
         premultiply: true
       }],
@@ -517,9 +515,7 @@ function preloadCurrentChibi() {
   if (!preset?.skeleton || chibiFallback.value) return
   preloadGachaSpineAssets([{
     key: 'hero',
-    atlas: getImageUrl(`/images/gacha/spine/heroes/${preset.skeleton}/${preset.skeleton}.atlas`),
-    skeleton: getImageUrl(`/images/gacha/spine/heroes/${preset.skeleton}/${preset.skeleton}.skel`),
-    binary: true,
+    bundle: getImageUrl(`/images/gacha/spine/packs/${preset.skeleton}.sbp`),
     skin: preset.skin
   }])
 }

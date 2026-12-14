@@ -45,6 +45,7 @@
               title="点击查看全屏大图"
               @click="openLightbox(skin)"
             >
+              <PortraitAuraLayer :element="heroElement" />
               <img
                 :src="getImageUrl(`/images/chara/l/${skin.img}.webp`)"
                 :alt="`${skin.name}立绘`"
@@ -68,7 +69,15 @@
               v-else-if="getSkinTab(skin.id) === 'model' && skin.modelImage"
               class="skin-stage-pane skin-stage-pane--model"
             >
-              <div class="skin-model-figure">
+              <HeroSpineStage
+                v-if="getSkinSpineConfig(skin.id) && !spineComponentFailed"
+                :bundle-url="getSkinSpineConfig(skin.id).bundleUrl"
+                :skin-name="getSkinSpineConfig(skin.id).skinName"
+                :fallback-image="skin.modelImage"
+                :alt="`${skin.name}战斗模型`"
+                @fallback-error="handleImageFallback"
+              />
+              <div v-else class="skin-model-figure">
                 <img
                   :src="getImageUrl(skin.modelImage)"
                   :alt="`${skin.name}战斗模型`"
@@ -77,7 +86,6 @@
                   decoding="async"
                   @error="handleImageFallback"
                 />
-                <div class="skin-model-pedestal" aria-hidden="true"></div>
               </div>
             </div>
           </div>
@@ -94,13 +102,43 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { defineAsyncComponent, onMounted, reactive, ref } from 'vue'
 import { getImageUrl, handleImageFallback } from '../../utils/env.js'
 import { translateStatName } from '../../utils/gameMappings.js'
+import { getSkinSpineConfig } from '../../utils/heroModels.js'
 import { UiSection, UiTag, UiSegmentedToggle, UiImageLightbox } from '../ui/index.js'
+import PortraitAuraLayer from './PortraitAuraLayer.vue'
 
-defineProps({
-  skins: { type: Array, default: () => [] }
+let spineStagePreload = null
+function loadHeroSpineStage() {
+  if (!spineStagePreload) {
+    spineStagePreload = import('./HeroSpineStage.vue').catch(err => {
+      spineStagePreload = null
+      throw err
+    })
+  }
+  return spineStagePreload
+}
+
+const spineComponentFailed = ref(false)
+const HeroSpineStage = defineAsyncComponent({
+  loader: loadHeroSpineStage,
+  onError(error, _retry, fail) {
+    console.warn('[HeroSkinsPanel] 动态模型组件加载失败，自动回退静态模型图:', error)
+    spineComponentFailed.value = true
+    fail()
+  }
+})
+
+const props = defineProps({
+  skins: { type: Array, default: () => [] },
+  heroElement: { type: [String, Number], default: '' }
+})
+
+onMounted(() => {
+  if (props.skins.some(s => getSkinSpineConfig(s.id))) {
+    loadHeroSpineStage().catch(() => {})
+  }
 })
 
 const skinTabOptions = [
@@ -234,6 +272,8 @@ const handleImageError = event => {
 }
 
 .skin-portrait-img {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   max-width: 100%;
@@ -250,6 +290,7 @@ const handleImageError = event => {
 
 .skin-zoom-badge {
   position: absolute;
+  z-index: 2;
   right: 12px;
   bottom: 12px;
   display: inline-flex;
@@ -281,7 +322,11 @@ const handleImageError = event => {
   align-items: center;
   justify-content: center;
   height: 440px;
-  padding: 24px;
+  padding: 16px;
+}
+
+.skin-stage-pane--model :deep(.hero-spine-stage) {
+  height: 360px;
 }
 
 .skin-model-figure {
@@ -299,16 +344,6 @@ const handleImageError = event => {
   height: 300px;
   object-fit: contain;
   object-position: center bottom;
-  filter: drop-shadow(0 6px 12px rgba(43, 31, 21, 0.25));
-}
-
-.skin-model-pedestal {
-  width: 130px;
-  height: 14px;
-  margin-top: -6px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(43, 31, 21, 0.32) 0%, rgba(43, 31, 21, 0) 72%);
-  pointer-events: none;
 }
 
 /* 手机端深度适配 */

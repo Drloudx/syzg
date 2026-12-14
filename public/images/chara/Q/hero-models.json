@@ -618,5 +618,16 @@
     "image": "hero_032.webp",
     "source": "4.24路资源包/assets/res/spine/model/npc/npc_032",
     "sha256": "40f5a6b0977955f7122fdf01b7075eb2ffe174b313fc7b1233eeb11a1f895104"
+  },
+  "hero_047": {
+    "name": "阿迪拉",
+    "skeletonName": "Npc_047",
+    "skinName": "default",
+    "animation": "idle_front",
+    "frameTime": 0,
+    "spineVersion": "4.3.23",
+    "image": "hero_047.webp",
+    "source": "official-1.7.15.apk/Addressables/spine/model/npc/npc_047",
+    "sha256": "26f33ef1d57d3a013077011375542d5fbc1b340cc799f93b2ae0cce4fdf28b7a"
   }
 }

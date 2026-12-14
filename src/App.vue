@@ -365,7 +365,12 @@
       
     <UpdateModal v-if="updateModalMounted" ref="updateModalRef" />
     <MenuModeModal v-if="menuModeMounted" v-model="showMenuModeModal" v-model:mode="menuMode" v-model:trigger-mode="navTriggerMode" />
-    <PageSettingsModal v-if="pageSettingsMounted" v-model="showPageSettingsModal" v-model:holo-mode="holoCardMode" />
+    <PageSettingsModal
+      v-if="pageSettingsMounted"
+      v-model="showPageSettingsModal"
+      v-model:holo-mode="holoCardMode"
+      v-model:portrait-effect-mode="portraitEffectMode"
+    />
     <NoticeModal v-model="showNoticeModal" />
     <VersionCheckModal v-if="versionCheckMounted" v-model="showVersionCheckModal" @request-update="handleRequestUpdate" />
     <AboutModal v-if="aboutMounted" v-model="showAboutModal" />
@@ -469,7 +474,12 @@ import { fetchItemListData } from './utils/itemParser'
 import { formatResourceLoadError } from './utils/resourceClient.js'
 import { resetModalScrollCoordinator } from './utils/modalScrollCoordinator.js'
 import { loadNavPreferences } from './utils/navPreferences.js'
-import { applyHoloModeToDocument, loadPagePreferences, savePagePreferences } from './utils/pagePreferences.js'
+import {
+  applyHoloModeToDocument,
+  applyPortraitEffectModeToDocument,
+  loadPagePreferences,
+  savePagePreferences
+} from './utils/pagePreferences.js'
 import { prefetchRouteChunks, routeLoading, routeLoadingText, routeLoadingTitle, routeNavigating } from './router/index.js'
 
 const UpdateModal = defineAsyncComponent(() => import('./components/UpdateModal.vue'))
@@ -924,10 +934,16 @@ const menuMode = ref(initialNavPrefs.menuMode)
 const navTriggerMode = ref(initialNavPrefs.navTriggerMode)
 const initialPagePrefs = loadPagePreferences()
 const holoCardMode = ref(initialPagePrefs.holoMode)
+const portraitEffectMode = ref(initialPagePrefs.portraitEffectMode)
 applyHoloModeToDocument(holoCardMode.value)
+applyPortraitEffectModeToDocument(portraitEffectMode.value)
 watch(holoCardMode, (mode) => {
   applyHoloModeToDocument(mode)
   savePagePreferences({ holoMode: mode })
+})
+watch(portraitEffectMode, (mode) => {
+  applyPortraitEffectModeToDocument(mode)
+  savePagePreferences({ portraitEffectMode: mode })
 })
 const appScrollRoot = ref(null)
 let stickyClipFrame = 0

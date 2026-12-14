@@ -157,6 +157,7 @@
               title="点击查看大图"
               @click="openLightbox(selectedSkin)"
             >
+              <PortraitAuraLayer :element="selectedSkin.heroElement" />
               <img
                 :src="getImageUrl(selectedSkin.portraitImage || selectedSkin.cardImage)"
                 :alt="`${selectedSkin.name}立绘`"
@@ -171,7 +172,15 @@
               v-else
               class="skin-stage__pane skin-stage__pane--model"
             >
-              <div class="skin-model-figure">
+              <HeroSpineStage
+                v-if="selectedSkinSpineConfig && !spineComponentFailed"
+                :bundle-url="selectedSkinSpineConfig.bundleUrl"
+                :skin-name="selectedSkinSpineConfig.skinName"
+                :fallback-image="selectedSkin.modelImage"
+                :alt="`${selectedSkin.name}战斗模型`"
+                @fallback-error="handleImgError"
+              />
+              <div v-else class="skin-model-figure">
                 <img
                   :src="getImageUrl(selectedSkin.modelImage)"
                   :alt="`${selectedSkin.name}战斗模型`"
@@ -180,7 +189,6 @@
                   decoding="async"
                   @error="handleImgError"
                 />
-                <div class="skin-model-pedestal" aria-hidden="true"></div>
               </div>
             </div>
           </div>
@@ -277,7 +285,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   UiAccordion,
@@ -299,6 +307,29 @@ import { getImageUrl, handleImageFallback } from '../utils/env.js'
 import { ELEMENT_SLUGS, JOB_SLUGS, getRarityName } from '../utils/gameMappings.js'
 import { isBlacklisted, isHiddenHero } from '../config/blacklist.js'
 import { useHoloCard } from '../composables/useHoloCard.js'
+import { getSkinSpineConfig } from '../utils/heroModels.js'
+import PortraitAuraLayer from '../components/heroes/PortraitAuraLayer.vue'
+
+let spineStagePreload = null
+function loadHeroSpineStage() {
+  if (!spineStagePreload) {
+    spineStagePreload = import('../components/heroes/HeroSpineStage.vue').catch(err => {
+      spineStagePreload = null
+      throw err
+    })
+  }
+  return spineStagePreload
+}
+
+const spineComponentFailed = ref(false)
+const HeroSpineStage = defineAsyncComponent({
+  loader: loadHeroSpineStage,
+  onError(error, _retry, fail) {
+    console.warn('[SkinsView] 动态模型组件加载失败，自动回退静态模型图:', error)
+    spineComponentFailed.value = true
+    fail()
+  }
+})
 
 const route = useRoute()
 const router = useRouter()
@@ -329,6 +360,7 @@ const searchQuery = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const selectedQuality = ref(null)
 
 const selectedSkin = ref(null)
+const selectedSkinSpineConfig = computed(() => getSkinSpineConfig(selectedSkin.value?.id))
 const detailVisible = ref(false)
 const stageTab = ref('portrait')
 const stageTabOptions = [
@@ -430,6 +462,9 @@ function openDetail(skin, syncQuery = true) {
   }
   expandedSourceGroups.value = initialExpanded
   detailVisible.value = true
+  if (getSkinSpineConfig(skin.id)) {
+    loadHeroSpineStage().catch(() => {})
+  }
   if (syncQuery && route.query.skin !== skin.id) {
     router.push({ query: { ...route.query, skin: skin.id } })
   }
@@ -769,6 +804,8 @@ onMounted(loadData)
 }
 
 .skin-stage__portrait {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -784,6 +821,7 @@ onMounted(loadData)
 
 .skin-zoom-badge {
   position: absolute;
+  z-index: 2;
   right: 12px;
   bottom: 12px;
   padding: 3px 8px;
@@ -802,7 +840,13 @@ onMounted(loadData)
 
 .skin-stage__pane--model {
   align-items: center;
-  padding: 20px;
+  justify-content: center;
+  width: 100%;
+  padding: 12px 16px;
+}
+
+.skin-stage__pane--model :deep(.hero-spine-stage) {
+  height: 340px;
 }
 
 .skin-model-figure {
@@ -819,16 +863,6 @@ onMounted(loadData)
   height: 300px;
   object-fit: contain;
   object-position: center bottom;
-  filter: drop-shadow(0 6px 12px rgba(43, 31, 21, 0.25));
-}
-
-.skin-model-pedestal {
-  width: 130px;
-  height: 14px;
-  margin-top: -6px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(43, 31, 21, 0.32) 0%, rgba(43, 31, 21, 0) 72%);
-  pointer-events: none;
 }
 
 .skin-attr-list {

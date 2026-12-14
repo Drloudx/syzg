@@ -164,17 +164,27 @@
             `portrait-section--el-${getElementSlug(selectedHero.element)}`
           ]"
         >
+          <PortraitAuraLayer v-if="!showHeroModel" :element="selectedHero.element" />
           <template v-if="isProtagonist">
             <UiButton class="protagonist-portrait-toggle" size="sm" variant="secondary"
               :aria-label="protagonistGender === 'female' ? '切换男主' : '切换女主'"
               @click="protagonistGender = protagonistGender === 'female' ? 'male' : 'female'">
               {{ protagonistGender === 'female' ? '切换男主' : '切换女主' }}
             </UiButton>
-            <!-- 模型图模式：与立绘模式同样处理——桌面端男女模型**并列显示**，手机端只显示选中性别 -->
+            <!-- 模型图模式：男女主均使用 4.3 动态 Spine 混淆包，异常时自动回退静态模型图 -->
             <template v-if="showHeroModel">
               <div v-for="variant in protagonistModels" :key="variant.gender"
                 class="protagonist-portrait-slot" :class="{ 'is-selected': protagonistGender === variant.gender }">
-                <img :src="getImageUrl(variant.image)"
+                <HeroSpineStage
+                  v-if="variant.spineConfig && !spineComponentFailed"
+                  :bundle-url="variant.spineConfig.bundleUrl"
+                  :skin-name="variant.spineConfig.skinName"
+                  :fallback-image="variant.image"
+                  :alt="`${selectedHero.name}（${variant.gender === 'female' ? '女主' : '男主'}）动态模型`"
+                  :compact="true"
+                  @fallback-error="handleModelImgError"
+                />
+                <img v-else :src="getImageUrl(variant.image)"
                   :alt="`${selectedHero.name}（${variant.gender === 'female' ? '女主' : '男主'}）模型图`"
                   class="chara-model-img"
                   @error="handleModelImgError" />
@@ -196,7 +206,15 @@
               class="chara-portrait-img"
               @error="handlePortraitImgError"
             />
-            <!-- 角色模型图（Q 版小人立绘）：与立绘同区二选一 -->
+            <!-- 角色模型：优先按需加载混淆 .sbp 动态骨骼，失败或缺失时自动回退静态模型图 -->
+            <HeroSpineStage
+              v-else-if="heroSpineConfig && !spineComponentFailed"
+              :bundle-url="heroSpineConfig.bundleUrl"
+              :skin-name="heroSpineConfig.skinName"
+              :fallback-image="heroModelImage"
+              :alt="heroModelAlt"
+              @fallback-error="handleModelImgError"
+            />
             <img
               v-else-if="heroModelImage"
               :src="getImageUrl(heroModelImage)"
@@ -810,6 +828,7 @@
         <HeroSkinsPanel
           v-if="activeTab === 'skins'"
           :skins="selectedHero.skins"
+          :hero-element="selectedHero.element"
         />
       </template>
 
@@ -828,7 +847,7 @@
 </template>
 
 <script setup>
-import { ref, shallowRef, computed, onMounted, watch } from 'vue'
+import { ref, shallowRef, computed, defineAsyncComponent, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getImageUrl } from '../utils/env'
 import { fetchItemListData } from '../utils/itemParser'
@@ -849,10 +868,32 @@ import {
 } from '../utils/gameMappings'
 import HeroStoryPanels from '../components/heroes/HeroStoryPanels.vue'
 import HeroSkinsPanel from '../components/heroes/HeroSkinsPanel.vue'
+import PortraitAuraLayer from '../components/heroes/PortraitAuraLayer.vue'
 import CommentsPanel from '../components/CommentsPanel.vue'
 import { buildPageKey, COMMENT_PAGE_PREFIX } from '../utils/commentApi.js'
-import { hasHeroModel as hasHeroModelFor, getHeroModelImage } from '../utils/heroModels.js'
+import { hasHeroModel as hasHeroModelFor, getHeroModelImage, getHeroSpineConfig } from '../utils/heroModels.js'
 import { useHoloCard } from '../composables/useHoloCard.js'
+
+let spineStagePreload = null
+function loadHeroSpineStage() {
+  if (!spineStagePreload) {
+    spineStagePreload = import('../components/heroes/HeroSpineStage.vue').catch(err => {
+      spineStagePreload = null
+      throw err
+    })
+  }
+  return spineStagePreload
+}
+
+const spineComponentFailed = ref(false)
+const HeroSpineStage = defineAsyncComponent({
+  loader: loadHeroSpineStage,
+  onError(error, _retry, fail) {
+    console.warn('[HeroesView] 动态模型组件加载失败，自动回退静态模型图:', error)
+    spineComponentFailed.value = true
+    fail()
+  }
+})
 import {
   UiBackToTop,
   UiButton,
@@ -947,6 +988,7 @@ const heroVisualOptions = [
 const hasHeroModel = computed(() => hasHeroModelFor(selectedHero.value?.id))
 // 主角传当前性别以取对应模型（女主 hero_001 / 男主 hero_001_male）；其他角色忽略该参数
 const heroModelImage = computed(() => getHeroModelImage(selectedHero.value?.id, protagonistGender.value))
+const heroSpineConfig = computed(() => getHeroSpineConfig(selectedHero.value?.id, protagonistGender.value))
 const heroModelAlt = computed(() => isProtagonist.value
   ? `${selectedHero.value?.name || ''}（${protagonistGender.value === 'female' ? '女主' : '男主'}）模型图`
   : `${selectedHero.value?.name || ''}模型图`)
@@ -962,8 +1004,8 @@ const protagonistPortraits = [
  * 男主模型不在 hero.json 里，是用导出工具单独生成的，详见 utils/heroModels.js。
  */
 const protagonistModels = [
-  { gender: 'female', image: '/images/chara/Q/hero_001.webp' },
-  { gender: 'male', image: '/images/chara/Q/hero_001_male.webp' }
+  { gender: 'female', image: '/images/chara/Q/hero_001.webp', spineConfig: getHeroSpineConfig('hero_001', 'female') },
+  { gender: 'male', image: '/images/chara/Q/hero_001_male.webp', spineConfig: getHeroSpineConfig('hero_001', 'male') }
 ]
 const activeTab = ref('skills')
 
@@ -1096,6 +1138,10 @@ function openFromQueryId(id) {
     protagonistGender.value = 'female'
     showHeroModel.value = false
     detailVisible.value = true
+    // 打开带模型的角色详情时静默预热动态组件 JS（不下载 .sbp），切换「模型」时零白闪
+    if (hasHeroModelFor(found.id)) {
+      loadHeroSpineStage().catch(() => {})
+    }
     // Reset tabs
     activeTab.value = route.query.tab === 'skins' && found.skins?.length ? 'skins' : 'skills'
     activeSkillIndex.value = 0
@@ -1618,8 +1664,8 @@ const handleGiftClick = (giftId) => {
   justify-content: center;
   margin-bottom: 16px;
   overflow: hidden;
-  --portrait-tint-core: rgba(164, 128, 76, 0.18);
-  --portrait-tint-mid: rgba(164, 128, 76, 0.08);
+  --portrait-tint-core: rgba(164, 128, 76, 0.12);
+  --portrait-tint-mid: rgba(164, 128, 76, 0.05);
   background:
     radial-gradient(ellipse 78% 84% at 50% 48%, var(--portrait-tint-core) 0%, var(--portrait-tint-mid) 52%, transparent 82%),
     var(--surface-panel-bg);
@@ -1630,20 +1676,20 @@ const handleGiftClick = (giftId) => {
     inset 0 0 0 5px rgba(138, 106, 68, 0.24);
 }
 .portrait-section--el-water {
-  --portrait-tint-core: rgba(74, 138, 178, 0.25);
-  --portrait-tint-mid: rgba(82, 144, 180, 0.11);
+  --portrait-tint-core: rgba(74, 138, 178, 0.15);
+  --portrait-tint-mid: rgba(82, 144, 180, 0.06);
 }
 .portrait-section--el-fire {
-  --portrait-tint-core: rgba(202, 92, 52, 0.24);
-  --portrait-tint-mid: rgba(214, 132, 64, 0.11);
+  --portrait-tint-core: rgba(202, 92, 52, 0.14);
+  --portrait-tint-mid: rgba(214, 132, 64, 0.06);
 }
 .portrait-section--el-wind {
-  --portrait-tint-core: rgba(72, 148, 108, 0.24);
-  --portrait-tint-mid: rgba(98, 160, 120, 0.11);
+  --portrait-tint-core: rgba(72, 148, 108, 0.14);
+  --portrait-tint-mid: rgba(98, 160, 120, 0.06);
 }
 .portrait-section--el-ground {
-  --portrait-tint-core: rgba(176, 124, 52, 0.26);
-  --portrait-tint-mid: rgba(168, 124, 62, 0.12);
+  --portrait-tint-core: rgba(176, 124, 52, 0.15);
+  --portrait-tint-mid: rgba(168, 124, 62, 0.06);
 }
 .dark-mode .portrait-section {
   box-shadow:
@@ -1653,22 +1699,24 @@ const handleGiftClick = (giftId) => {
     inset 0 0 0 5px rgba(176, 138, 84, 0.22);
 }
 .dark-mode .portrait-section--el-water {
-  --portrait-tint-core: rgba(72, 144, 192, 0.26);
-  --portrait-tint-mid: rgba(72, 144, 192, 0.10);
+  --portrait-tint-core: rgba(72, 144, 192, 0.16);
+  --portrait-tint-mid: rgba(72, 144, 192, 0.06);
 }
 .dark-mode .portrait-section--el-fire {
-  --portrait-tint-core: rgba(212, 94, 52, 0.26);
-  --portrait-tint-mid: rgba(212, 130, 58, 0.10);
+  --portrait-tint-core: rgba(212, 94, 52, 0.16);
+  --portrait-tint-mid: rgba(212, 130, 58, 0.06);
 }
 .dark-mode .portrait-section--el-wind {
-  --portrait-tint-core: rgba(72, 158, 112, 0.25);
-  --portrait-tint-mid: rgba(92, 160, 122, 0.10);
+  --portrait-tint-core: rgba(72, 158, 112, 0.15);
+  --portrait-tint-mid: rgba(92, 160, 122, 0.06);
 }
 .dark-mode .portrait-section--el-ground {
-  --portrait-tint-core: rgba(194, 142, 64, 0.26);
-  --portrait-tint-mid: rgba(172, 126, 62, 0.10);
+  --portrait-tint-core: rgba(194, 142, 64, 0.16);
+  --portrait-tint-mid: rgba(172, 126, 62, 0.06);
 }
 .chara-portrait-img {
+  position: relative;
+  z-index: 1;
   max-height: 316px;
   max-width: 90%;
   object-fit: contain;
@@ -1680,6 +1728,8 @@ const handleGiftClick = (giftId) => {
   height: 340px;
 }
 .protagonist-portrait-slot {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
