@@ -12,6 +12,7 @@
       />
       <canvas
         v-if="!failed"
+        :key="canvasKey"
         ref="canvasRef"
         class="hero-spine-canvas"
         :aria-label="alt"
@@ -127,6 +128,7 @@ defineEmits(['fallback-error'])
 const stageRef = ref(null)
 const wrapRef = ref(null)
 const canvasRef = ref(null)
+const canvasKey = ref(0)
 const isReady = ref(false)
 const failed = ref(false)
 const quickButtons = ref([])
@@ -144,6 +146,7 @@ let resizeObserver = null
 let loopDelayTimer = 0
 let actionPlaySeq = 0
 let loadSeq = 0
+let isUnmounted = false
 
 const activeExtraItem = computed(() => {
   if (!activeAnimName.value) return null
@@ -169,12 +172,14 @@ function clearLoopTimer() {
   }
 }
 
-function disposeScene() {
+function disposeScene({ dropContext = false } = {}) {
   clearLoopTimer()
   actionPlaySeq++
   if (sceneInstance) {
     try { sceneInstance.dispose() } catch { /* 忽略 */ }
-    try { sceneInstance.dropContext?.() } catch { /* 忽略 */ }
+    if (dropContext) {
+      try { sceneInstance.dropContext?.() } catch { /* 忽略 */ }
+    }
     sceneInstance = null
   }
 }
@@ -271,7 +276,9 @@ function handleDocumentClick(event) {
 
 async function mountSpine() {
   const seq = ++loadSeq
-  disposeScene()
+  // 切换骨骼/皮肤时复用了同一个 <canvas>，只释放旧场景纹理与渲染器，绝不调用 dropContext()
+  // （WEBGL_lose_context.loseContext 会永久杀掉该画布的 WebGL 上下文，导致切换后白屏与哭脸图标）
+  disposeScene({ dropContext: false })
   isReady.value = false
   failed.value = false
   menuOpen.value = false
@@ -283,10 +290,26 @@ async function mountSpine() {
 
   await nextTick()
   if (seq !== loadSeq) return
-  const canvas = canvasRef.value
+  let canvas = canvasRef.value
   if (!canvas || !props.bundleUrl) {
     failed.value = true
     return
+  }
+
+  // 若系统/显卡曾导致上下文丢失，换一枚全新的 <canvas> 再初始化
+  const existingGl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true })
+  if (existingGl && existingGl.isContextLost()) {
+    canvasKey.value++
+    await nextTick()
+    if (seq !== loadSeq) return
+    canvas = canvasRef.value
+    if (!canvas) {
+      failed.value = true
+      return
+    }
+  } else if (existingGl) {
+    existingGl.clearColor(0, 0, 0, 0)
+    existingGl.clear(existingGl.COLOR_BUFFER_BIT)
   }
 
   try {
@@ -312,7 +335,8 @@ async function mountSpine() {
 
     if (seq !== loadSeq) {
       scene.dispose()
-      scene.dropContext?.()
+      // 仅在组件已卸载时才丢弃上下文，避免误杀同一画布上正在加载的新场景
+      if (isUnmounted) scene.dropContext?.()
       return
     }
 
@@ -356,11 +380,12 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  isUnmounted = true
   document.removeEventListener('click', handleDocumentClick)
   resizeObserver?.disconnect()
   resizeObserver = null
   loadSeq++
-  disposeScene()
+  disposeScene({ dropContext: true })
 })
 </script>
 

@@ -2,7 +2,7 @@
  * scripts/parse 共用工具：优先读取 raw/ 原始表，public/data 仅兼容旧输入与派生产物。
  * 所有预解析脚本（*.mjs）统一从这里取数据，产物统一写到 public/data/parsed/
  */
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -80,6 +80,28 @@ export function normalizeMonJson(monJson) {
     }
   }
   return monJson
+}
+
+/**
+ * 扫描磁盘中已打包的 Spine 4.3 `.sbp` 混淆包索引，供 pets / monsters 解析器严格按磁盘存在性绑定：
+ * - `creatures`: lowerName -> `/images/spine/creatures/<Name>.sbp`
+ * - `heroes`: lowerName -> `/images/gacha/spine/packs/<Name>.sbp`（供 `Npc/*` 人形首领复用）
+ */
+export function listAvailableCreatureSpinePacks() {
+  const scan = (dir, urlPrefix) => {
+    const map = {}
+    if (!existsSync(dir)) return map
+    for (const file of readdirSync(dir)) {
+      if (!file.toLowerCase().endsWith('.sbp')) continue
+      const stem = file.slice(0, -4)
+      map[stem.toLowerCase()] = `${urlPrefix}/${file}`
+    }
+    return map
+  }
+  return {
+    creatures: scan(join(repoRoot, 'public', 'images', 'spine', 'creatures'), '/images/spine/creatures'),
+    heroes: scan(join(repoRoot, 'public', 'images', 'gacha', 'spine', 'packs'), '/images/gacha/spine/packs')
+  }
 }
 
 /** 输出文件体积（KB） */

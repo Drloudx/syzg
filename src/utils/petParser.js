@@ -13,14 +13,35 @@ let cachedPlayerLevelCap = 1
  * 构建期纯函数：由原始 JSON 对象生成魔物图鉴最终数据。
  * 不依赖网络与浏览器，Node 构建脚本（scripts/parse/*.mjs）与浏览器共用。
  */
+function resolveCreatureSpine(skeletonName, skinName, spinePackIndex) {
+  if (!skeletonName || !spinePackIndex) return null
+  const raw = String(skeletonName).trim()
+  if (!raw) return null
+  const lower = raw.toLowerCase()
+  const base = raw.includes('/') ? raw.split('/').pop().toLowerCase() : lower
+  const bundleUrl = lower.startsWith('npc/')
+    ? (spinePackIndex.heroes?.[base] || spinePackIndex.creatures?.[base] || '')
+    : (spinePackIndex.creatures?.[lower] || spinePackIndex.creatures?.[base] || spinePackIndex.heroes?.[base] || '')
+  if (!bundleUrl) return null
+  return {
+    bundleUrl,
+    skinName: String(skinName || '').trim() || 'default'
+  }
+}
+
 export function buildPetData(maps) {
-  const { petRes, petLevelRes, petSettingRes, playerLevelRes, skillRes, skillTriggerRes } = maps
+  const {
+    petRes, petLevelRes, petSettingRes, playerLevelRes, skillRes, skillTriggerRes,
+    monPetRes = null, monRes = null, spinePackIndex = null
+  } = maps
 
   const petDatas = petRes.datas || petRes || {}
   const petLevelDatas = petLevelRes.petLevel || petLevelRes || {}
   const petSettingDatas = petSettingRes || {}
   const skillDatas = skillRes.datas || skillRes || {}
   const skillTriggerDatas = skillTriggerRes.datas || skillTriggerRes || {}
+  const monPetDatas = monPetRes?.datas || monPetRes || {}
+  const monDatas = monRes?.datas || monRes || {}
 
   const processedPets = Object.entries(petDatas).map(([key, pet]) => {
       if (pet.hide === true) return null
@@ -34,15 +55,31 @@ export function buildPetData(maps) {
       
       const elementName = ELEMENT_NAMES[element] || '无'
 
-      // Process mutant variants
-      const variantsList = (pet.variants || []).map(v => ({
-        type: v.type || 'a',
-        chance: v.chance || 0,
-        name: v.name || '变异',
-        des: v.des || '',
-        lifeTimeAdd: v.lifeTimeAdd || 0,
-        sellPriceAdd: v.sellPriceAdd || 0
-      }))
+      // 宠物普通形态 Spine 4.3 骨骼（按 CampPetSelectUI.cs:148 从 mon_pet.json → viewData 取 skeletonName/skinName）
+      const petMonConf = monPetDatas[pet.monId] || monDatas[pet.monId] || null
+      const baseSpine = resolveCreatureSpine(
+        petMonConf?.viewData?.skeletonName,
+        petMonConf?.viewData?.skinName,
+        spinePackIndex
+      )
+
+      // Process mutant variants（含变异形态独立骨骼/皮肤，见 CampPetSelectUI.cs:152-153）
+      const variantsList = (pet.variants || []).map(v => {
+        const variantSpine = resolveCreatureSpine(
+          v.spine || petMonConf?.viewData?.skeletonName,
+          v.skin || petMonConf?.viewData?.skinName,
+          spinePackIndex
+        )
+        return {
+          type: v.type || 'a',
+          chance: v.chance || 0,
+          name: v.name || '变异',
+          des: v.des || '',
+          lifeTimeAdd: v.lifeTimeAdd || 0,
+          sellPriceAdd: v.sellPriceAdd || 0,
+          ...(variantSpine ? { spine: variantSpine } : {})
+        }
+      })
       /*
        * 变异：`variantChance`（配置值 0.2）在客户端只作**开关**用 —— 非 0 即可变异，
        * 客户端从不把它当概率参与运算或显示（`PicCenterPetTemp.Init` / `PicPetDetail.InitVariantButtons`
@@ -155,6 +192,7 @@ export function buildPetData(maps) {
         starDisplay,
         element,
         elementName,
+        ...(baseSpine ? { spine: baseSpine } : {}),
         variants: variantsList,
         hasVariant: variantsList.length > 0,
         // 特性摘要（表格视图用）：{ name, maxText(满级文本), rangeText(1→7 级区间) }

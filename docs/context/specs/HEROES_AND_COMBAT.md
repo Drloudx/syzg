@@ -262,6 +262,13 @@
 
 `id` 打开魔物详情。变异、突破与培养**在本页维护**；卖出和喂养的经济比较在[魔物收益](CAMP_AND_LIFE.md)页说明。
 
+### 动态骨骼模型
+
+- 数据来源：`scripts/parse/pets.mjs` 与 `src/utils/petParser.js` 联结 `raw/mon_pet.json`、`raw/mon.json` 与磁盘 `.sbp` 索引（`listAvailableCreatureSpinePacks`），生成 `pet.spine` 与 `pet.variants[].spine`（`{ bundleUrl, skinName }`）。
+- 覆盖范围：`42 / 42` 普通形态与 `22 / 22` 变异形态全部绑定 Spine 4.3 骨骼包（`public/images/spine/creatures/*.sbp`）；官方缺失变异模型的条目按实有数据回退。
+- 展台交互：详情顶栏通过 `UiSegmentedToggle` 提供「图鉴 / 模型」切换；模型态复用异步加载的 `HeroSpineStage`，有变异骨骼时同栏提供「普通形态 / 变异形态」切换；点击静态立绘卡可直接进入对应形态动态模型。
+- 样式约束：属性标签（`.pet-element-tag--1~4`）与角标（`.element-1~4`）统一使用高对比度书卷色板（水 `#1c5b88`、火 `#9a2b20`、风 `#2e6938`、地 `#784c20`，深色模式同步提亮）；描述区与变异加成区使用四周细边框平铺卡片，不加粗左饰条。
+
 ---
 
 ## 四、怪物图鉴
@@ -339,6 +346,13 @@
 - 🔴 **筛选状态必须进 URL**：`place`（地区）、`label`（种类）、`element`（属性）、`q`（搜索词）四项双向同步。原实现只有 `id` 进 query，刷新或分享后筛选全丢 —— 四页里怪物页是唯一缺口（成就/副本/任务都已完整）。
 - 同步时**保留本页不管理的键**（如 `id` 详情参数）。
 - 🔴 480px 断点列数必须**小于** 768px 断点：原为 `repeat(4)` 而 768px 是 `repeat(3)`，形成「屏幕越窄列越多」的反向笔误；已改为 `repeat(2)`。
+
+### 动态骨骼模型与立绘口径
+
+- 数据来源：`scripts/parse/monsters.mjs` 与 `src/utils/monsterParser.js` 在 `processForm` 中联结 `viewData.skeletonName / skinName` 与磁盘 `.sbp` 索引生成 `form.spine`；人形 BOSS 复用 `public/images/gacha/spine/packs/Npc_*.sbp`，生物骨骼读取 `public/images/spine/creatures/*.sbp`。
+- 第一期覆盖：正式图鉴全部 `46 / 46` 首领形态（`monRank === 3`）、全部 `17 / 17` 额外首领形态及宠物共用骨骼魔物均绑定动态模型；小怪无 `.sbp` 时自动隐藏「图鉴 / 模型」切换，切至无骨骼形态时自动回退静态图鉴。
+- 立绘防错配：`getMonsterPortrait` 在默认皮肤（空/`default`/`normal`）且 `viewData.skeletonName`（`Mon_NNN`）与 `m.icon`（`avatar_Mon_MMM`）编号不一致、且 `colect_mon_NNN` 存在于图集时，优先按实际骨架编号匹配立绘（修正 `042` 安瑟恩单元、`021_elite`、`mon_094_01` 的旧编号残留）；同骨架换肤变体（非默认皮肤）仍沿用各自 `m.icon`。
+- 切换画布约束：`HeroSpineStage` 切换 `bundleUrl / skinName` 时仅调用 `scene.dispose()` 释放纹理与渲染器并复用同一 WebGL 上下文，**禁止**在切换期间调用 `dropContext()`（仅在组件 `onBeforeUnmount` 时丢弃上下文）。
 
 ---
 

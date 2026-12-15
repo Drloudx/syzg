@@ -240,11 +240,46 @@
       @close="closePetDetail"
     >
       <template v-if="selectedPet">
-        <!-- TOP PORTRAIT SECTION -->
-        <div class="portrait-section" :class="{ 'has-variants-layout': selectedPet.hasVariant }">
-          <div class="pet-portraits-row">
+        <!-- TOP PORTRAIT & SPINE STAGE SECTION -->
+        <div class="portrait-section paper-panel corner-nails" :class="{ 'has-variants-layout': selectedPet.hasVariant, 'is-model-mode': showPetModel && activePetSpine }">
+          <!-- 顶部轻量切换条：右上角统一「图鉴 | 模型」，模型模式下可变异魔物左上角提供「普通 | 变异」 -->
+          <div v-if="hasPetSpine" class="pet-stage-bar">
+            <UiSegmentedToggle
+              v-if="showPetModel && hasVariantSpine"
+              v-model="petModelVariant"
+              class="pet-variant-toggle"
+              :options="petVariantOptions"
+              aria-label="切换普通与变异模型"
+            />
+            <span v-else class="pet-stage-bar__spacer" aria-hidden="true" />
+            <UiSegmentedToggle
+              v-model="showPetModel"
+              class="pet-visual-toggle"
+              :options="petVisualOptions"
+              aria-label="切换图鉴与动态模型"
+            />
+          </div>
+
+          <!-- 动态模型模式（Spine 4.3 .sbp 混淆包，支持普通/变异皮肤实时切换与全套动作） -->
+          <div v-if="showPetModel && activePetSpine && !spineComponentFailed" class="pet-spine-stage-wrap">
+            <HeroSpineStage
+              :bundle-url="activePetSpine.bundleUrl"
+              :skin-name="activePetSpine.skinName"
+              :fallback-image="activePetFallbackPath"
+              :alt="activePetModelAlt"
+              @fallback-error="handleImgError"
+            />
+          </div>
+
+          <!-- 静态图鉴模式：普通 / 变异并列对比，点击可直接切到对应形态的动态模型 -->
+          <div v-else class="pet-portraits-row">
             <!-- Regular Portrait -->
-            <div class="pet-portrait-box">
+            <div
+              class="pet-portrait-box"
+              :class="{ 'is-interactive': Boolean(selectedPet.spine) }"
+              :title="selectedPet.spine ? '点击查看普通形态动态模型' : ''"
+              @click="selectedPet.spine && openPetModel('normal')"
+            >
               <div class="portrait-label-pos"><UiTag tone="wood">普通形态</UiTag></div>
 
               <!-- 右上角带图标的属性 -->
@@ -262,7 +297,13 @@
             </div>
 
             <!-- Variant Portrait (if can mutate) -->
-            <div class="pet-portrait-box" v-if="selectedPet.hasVariant">
+            <div
+              class="pet-portrait-box pet-portrait-box--variant"
+              v-if="selectedPet.hasVariant"
+              :class="{ 'is-interactive': hasVariantSpine }"
+              :title="hasVariantSpine ? '点击查看变异形态动态模型' : ''"
+              @click="hasVariantSpine && openPetModel('variant')"
+            >
               <div class="portrait-label-pos"><UiTag tone="accent">变异形态</UiTag></div>
 
               <!-- 右上角带图标的属性 -->
@@ -280,6 +321,21 @@
             </div>
           </div>
 
+          <!-- 宠物元数据标签条 -->
+          <div class="pet-meta-badges">
+            <UiTag :quality="selectedPet.starDisplay">{{ selectedPet.starDisplay }}星</UiTag>
+            <UiTag
+              v-if="selectedPet.element"
+              tone="default"
+              class="pet-element-tag"
+              :class="`pet-element-tag--${selectedPet.element}`"
+            >
+              <img :src="getImageUrl(`/images/HeroGachaShowPanel_Atlas/spGachaTag${getSpGachaElementSlug(selectedPet.element)}03.webp`)" class="pet-element-tag__icon" alt="" />
+              <span>{{ selectedPet.elementName || getElementName(selectedPet.element) }}属性</span>
+            </UiTag>
+            <UiTag v-if="selectedPet.hasVariant" tone="accent">可变异</UiTag>
+          </div>
+
           <!-- Pet Description Box below portraits -->
           <div class="pet-description-text" v-if="selectedPet.des">
             {{ selectedPet.des }}
@@ -288,7 +344,7 @@
           <!-- Mutant variant details description under portraits -->
           <div class="variant-effect-box" v-if="selectedPet.hasVariant && primaryVariant">
             <div class="variant-line">
-              <span class="variant-effect-title">变异效果:</span>
+              <span class="variant-effect-badge">变异加成</span>
               <span
                 v-if="hasVariantDes"
                 class="variant-effect-txt"
@@ -826,7 +882,7 @@
 </template>
 
 <script setup>
-import { ref, shallowRef, computed, onMounted, watch } from 'vue'
+import { ref, shallowRef, computed, defineAsyncComponent, onMounted, watch } from 'vue'
 import {
   fetchPetData,
   getPetVariantExtraEffects,
@@ -851,7 +907,8 @@ import {
   UiSection,
   UiInfoRow,
   UiStatGrid,
-  UiTag
+  UiTag,
+  UiSegmentedToggle
 } from '../components/ui/index.js'
 import { isBlacklisted } from '../config/blacklist.js'
 import { ELEMENT_SLUGS, ELEMENT_NAMES, formatHighlightedText, BASE_REWARD_PATHS } from '../utils/gameMappings'
@@ -890,6 +947,37 @@ const playerLevelCap = ref(1)
 const isDataReady = ref(false)
 const detailVisible = ref(false)
 const selectedPet = ref(null)
+const showPetModel = ref(false)
+const petModelVariant = ref('normal')
+const spineComponentFailed = ref(false)
+
+let petSpineStagePreload = null
+function loadHeroSpineStage() {
+  if (!petSpineStagePreload) {
+    petSpineStagePreload = import('../components/heroes/HeroSpineStage.vue').catch(err => {
+      petSpineStagePreload = null
+      throw err
+    })
+  }
+  return petSpineStagePreload
+}
+
+const HeroSpineStage = defineAsyncComponent({
+  loader: loadHeroSpineStage,
+  onError(error) {
+    console.warn('[PetsView] 动态模型组件加载失败，自动回退图鉴图:', error)
+    spineComponentFailed.value = true
+  }
+})
+
+const petVisualOptions = [
+  { value: false, label: '图鉴', title: '查看魔物图鉴立绘' },
+  { value: true, label: '模型', title: '查看动态骨骼模型' }
+]
+const petVariantOptions = [
+  { value: 'normal', label: '普通形态', title: '切换为普通形态模型' },
+  { value: 'variant', label: '变异形态', title: '切换为变异形态模型' }
+]
 
 /**
  * 视图模式：`detail`（图文）/ `table`（特性）/ `skill`（技能）/ `passive`（队伍被动）。
@@ -1073,9 +1161,16 @@ const handlePetClick = (pet) => {
 const openPetDetail = (pet) => {
   selectedPet.value = pet
   detailVisible.value = true
+  showPetModel.value = false
+  petModelVariant.value = 'normal'
   activeTab.value = 'skills'
   selectedSkillIdx.value = 0
   selectedSkillLevel.value = 1
+
+  // 打开带骨骼的魔物时静默预热动态舞台 JS（不提前下载 .sbp），切换「模型」零白闪
+  if (pet?.spine || pet?.variants?.[0]?.spine) {
+    loadHeroSpineStage().catch(() => {})
+  }
 
   // Set default growth factors to best potential (75% mark of range)
   growthHp.value = pet.hpMin + (pet.hpMax - pet.hpMin) * 0.75
@@ -1098,6 +1193,35 @@ const formatSkillDescription = formatHighlightedText
 const primaryVariant = computed(() => selectedPet.value?.variants?.[0] || null)
 const hasVariantDes = computed(() => Boolean(primaryVariant.value?.des?.trim()))
 const variantExtraEffects = computed(() => getPetVariantExtraEffects(primaryVariant.value))
+
+const hasVariantSpine = computed(() => Boolean(selectedPet.value?.hasVariant && primaryVariant.value?.spine?.bundleUrl))
+const hasPetSpine = computed(() => Boolean(selectedPet.value?.spine?.bundleUrl || hasVariantSpine.value))
+const activePetSpine = computed(() => {
+  if (!selectedPet.value) return null
+  if (petModelVariant.value === 'variant' && primaryVariant.value?.spine?.bundleUrl) {
+    return primaryVariant.value.spine
+  }
+  return selectedPet.value.spine || primaryVariant.value?.spine || null
+})
+const activePetFallbackPath = computed(() => {
+  const pet = selectedPet.value
+  if (!pet) return ''
+  if (petModelVariant.value === 'variant' && pet.hasVariant) {
+    const img = VARIANT_IMG_AVAILABLE.has(pet.monImg) ? `${pet.monImg}_a` : pet.monImg
+    return `/images/PicHandBookPanel_Atlas/${img}.webp`
+  }
+  return `/images/PicHandBookPanel_Atlas/${pet.monImg}.webp`
+})
+const activePetModelAlt = computed(() => {
+  const name = selectedPet.value?.name || '魔物'
+  return petModelVariant.value === 'variant' ? `${name}（变异形态）动态模型` : `${name}动态模型`
+})
+
+const openPetModel = (variantMode = 'normal') => {
+  if (!hasPetSpine.value) return
+  petModelVariant.value = variantMode === 'variant' && hasVariantSpine.value ? 'variant' : 'normal'
+  showPetModel.value = true
+}
 
 // Skills Logic
 const activeSkill = computed(() => {
@@ -1815,11 +1939,9 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
   }
 }
 
-/* ====== 详情弹窗顶部立绘区 ====== */
+/* ====== 详情弹窗顶部立绘与动态模型展台 ====== */
 .portrait-section {
   position: relative;
-  background: var(--paper-soft);
-  border: 1px solid var(--border-soft);
   border-radius: 8px;
   padding: 16px;
   display: flex;
@@ -1837,12 +1959,38 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
   }
 }
 
+.pet-stage-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.pet-stage-bar__spacer {
+  flex: 1 1 auto;
+}
+
+.pet-spine-stage-wrap {
+  width: 100%;
+  border-radius: 8px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
+  padding: 6px 10px 8px;
+  box-sizing: border-box;
+}
+
+.pet-spine-stage-wrap :deep(.hero-spine-stage) {
+  height: 296px;
+}
+
 .pet-portraits-row {
   display: flex;
-  gap: 24px;
+  gap: 16px;
   justify-content: center;
   width: 100%;
-  max-width: 600px;
+  max-width: 620px;
 }
 
 .portrait-section.has-variants-layout .pet-portraits-row {
@@ -1851,15 +1999,33 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
 
 .pet-portrait-box {
   flex: 1;
-  max-width: 250px;
+  max-width: 280px;
+  min-height: 204px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: rgba(43, 31, 21, 0.05);
+  justify-content: center;
+  background: var(--paper-soft, #eadcc3);
   border-radius: 8px;
-  border: 1px dashed var(--border-soft);
-  padding: 12px;
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
+  box-shadow: inset 0 1px 0 rgba(255, 250, 238, 0.42);
+  padding: 14px 12px;
   position: relative;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.pet-portrait-box.is-interactive {
+  cursor: pointer;
+}
+
+.pet-portrait-box.is-interactive:hover {
+  border-color: rgba(168, 125, 52, 0.78);
+  box-shadow: 0 3px 10px rgba(43, 31, 21, 0.12);
+  transform: translateY(-1px);
+}
+
+.pet-portrait-box--variant {
+  border-color: rgba(138, 75, 158, 0.36);
 }
 
 .portrait-label-pos {
@@ -1870,33 +2036,142 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
 }
 
 .pet-portrait-img {
-  max-height: 180px;
+  max-height: 168px;
   max-width: 100%;
   object-fit: contain;
-  margin-top: 14px;
+  margin-top: 16px;
+  filter: drop-shadow(0 4px 6px rgba(43, 31, 21, 0.22));
+}
+
+.pet-meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.pet-element-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 与宠物列表统一的高对比度属性色 + 柔和同色底框（替代高饱和荧光色在浅灰底上发白看不清的问题） */
+.pet-element-tag.pet-element-tag--1 {
+  color: #1c5b88;
+  background: rgba(28, 91, 136, 0.12);
+  border-color: rgba(28, 91, 136, 0.36);
+}
+.pet-element-tag.pet-element-tag--2 {
+  color: #9a2b20;
+  background: rgba(154, 43, 32, 0.11);
+  border-color: rgba(154, 43, 32, 0.35);
+}
+.pet-element-tag.pet-element-tag--3 {
+  color: #2e6938;
+  background: rgba(46, 105, 56, 0.12);
+  border-color: rgba(46, 105, 56, 0.35);
+}
+.pet-element-tag.pet-element-tag--4 {
+  color: #784c20;
+  background: rgba(120, 76, 32, 0.12);
+  border-color: rgba(120, 76, 32, 0.35);
+}
+:global(.dark-mode) .pet-element-tag.pet-element-tag--1,
+:global(.dark-theme) .pet-element-tag.pet-element-tag--1 {
+  color: #72c4f8;
+  background: rgba(114, 196, 248, 0.16);
+  border-color: rgba(114, 196, 248, 0.38);
+}
+:global(.dark-mode) .pet-element-tag.pet-element-tag--2,
+:global(.dark-theme) .pet-element-tag.pet-element-tag--2 {
+  color: #f48c84;
+  background: rgba(244, 140, 132, 0.16);
+  border-color: rgba(244, 140, 132, 0.38);
+}
+:global(.dark-mode) .pet-element-tag.pet-element-tag--3,
+:global(.dark-theme) .pet-element-tag.pet-element-tag--3 {
+  color: #85df96;
+  background: rgba(133, 223, 150, 0.16);
+  border-color: rgba(133, 223, 150, 0.38);
+}
+:global(.dark-mode) .pet-element-tag.pet-element-tag--4,
+:global(.dark-theme) .pet-element-tag.pet-element-tag--4 {
+  color: #e2b074;
+  background: rgba(226, 176, 116, 0.16);
+  border-color: rgba(226, 176, 116, 0.38);
+}
+
+.pet-element-tag__icon {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
 }
 
 .pet-description-text {
-  font-size: 13px;
+  box-sizing: border-box;
+  font-size: 13.5px;
   color: var(--text-main);
-  line-height: 1.7;
-  margin: 14px 8px 4px;
+  line-height: 1.75;
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.32));
   text-align: left;
   width: 100%;
 }
 
-/* 变异效果说明 */
+/* 变异效果说明（统一平铺羊皮纸底色） */
 .variant-effect-box {
-  margin-top: 16px;
-  background: rgba(126, 42, 168, 0.08);
-  border: 1px solid rgba(126, 42, 168, 0.25);
-  padding: 10px 16px;
-  border-radius: 8px;
+  box-sizing: border-box;
+  margin-top: 10px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid rgba(138, 75, 158, 0.34);
+  padding: 9px 14px;
+  border-radius: 6px;
   width: 100%;
-  max-width: 500px;
-  text-align: center;
+  text-align: left;
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.65;
+}
+
+.variant-effect-badge {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #6c3b82;
+  color: #f8effc;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+
+@media (max-width: 560px) {
+  .pet-stage-bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .pet-spine-stage-wrap :deep(.hero-spine-stage) {
+    height: 256px;
+  }
+
+  .pet-portraits-row {
+    gap: 10px;
+  }
+
+  .pet-portrait-box {
+    min-height: 168px;
+    padding: 10px 8px;
+  }
+
+  .pet-portrait-img {
+    max-height: 132px;
+  }
 }
 
 /* 变异效果独占一行，左标签右内容 */
@@ -1935,11 +2210,19 @@ const tableRows = computed(() => filteredPets.value.map(pet => ({
   height: 20px;
 }
 
-/* 属性颜色（走主题色） */
-.element-1 { color: var(--q3); }   /* 水 - 蓝 */
-.element-2 { color: var(--danger); } /* 火 - 红 */
-.element-3 { color: var(--q2); }   /* 风 - 绿 */
-.element-4 { color: var(--q5); }   /* 地 - 棕 */
+/* 属性颜色（与宠物列表统一的沉稳高对比度色板，浅色羊皮纸与深色模式均清晰可读） */
+.element-1 { color: #1c5b88; } /* 水 */
+.element-2 { color: #9a2b20; } /* 火 */
+.element-3 { color: #2e6938; } /* 风 */
+.element-4 { color: #784c20; } /* 地 */
+:global(.dark-mode) .element-1,
+:global(.dark-theme) .element-1 { color: #72c4f8; }
+:global(.dark-mode) .element-2,
+:global(.dark-theme) .element-2 { color: #f48c84; }
+:global(.dark-mode) .element-3,
+:global(.dark-theme) .element-3 { color: #85df96; }
+:global(.dark-mode) .element-4,
+:global(.dark-theme) .element-4 { color: #e2b074; }
 
 /* ====== 详情页签包装 ====== */
 .detail-tabs-wrap {

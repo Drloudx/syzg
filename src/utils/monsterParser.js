@@ -651,6 +651,21 @@ function getMonsterPortrait(m, key, monIcon = '') {
     return `colect_mon_${cleanId}`
   }
 
+  // 若配置表的 m.icon 残留旧编号（如 042 安瑟恩单元改模为 Mon_092 但 icon 仍填 avatar_Mon_042，
+  // mon_094 布丁史莱姆填成绿史莱姆 avatar_Mon_072，021_elite 填成 avatar_Mon_020），
+  // 且当前为默认皮肤（非同骨架换武器/换肤变体如 Mon_111+sword/arrow、Mon_007+sling），
+  // 优先按实际骨架编号匹配官方图鉴立绘（colect_mon_<skelNum>），确保图鉴图与真实模型一致。
+  const skinLower = String(skinName).trim().toLowerCase()
+  const isDefaultSkin = !skinLower || skinLower === 'default' || skinLower === 'normal'
+  const skelMatch = String(m?.viewData?.skeletonName || '').match(/^Mon_(\d+)$/i)
+  const iconMatch = String(m?.icon || '').match(/^avatar_Mon_(\d+)$/i)
+  if (isDefaultSkin && skelMatch && iconMatch && skelMatch[1] !== iconMatch[1]) {
+    const skelPortrait = `colect_mon_${skelMatch[1].padStart(3, '0')}`
+    if (KNOWN_PORTRAITS.has(skelPortrait.toLowerCase())) {
+      return skelPortrait
+    }
+  }
+
   // 其余规则与全站 getMonsterIcon 一致（avatar→colect、小写、跳过默认皮肤后缀）
   const generated = getMonsterIcon(m?.icon, skinName)
   const overrideKey = `${typeId}_${String(skinName).toLowerCase().replace(/\//g, '_')}`
@@ -759,7 +774,22 @@ export function getVariantLabel(m, presentation = null) {
 }
 
 // Base parser function for stats and skills
-function processForm(m, skillData, buffData, rewards, items, lanDict, equipGroupData, monNames = {}, aiData = {}) {
+function resolveMonsterSpine(m, spinePackIndex) {
+  const raw = String(m?.viewData?.skeletonName || '').trim()
+  if (!raw || !spinePackIndex) return null
+  const lower = raw.toLowerCase()
+  const base = raw.includes('/') ? raw.split('/').pop().toLowerCase() : lower
+  const bundleUrl = lower.startsWith('npc/')
+    ? (spinePackIndex.heroes?.[base] || spinePackIndex.creatures?.[base] || '')
+    : (spinePackIndex.creatures?.[lower] || spinePackIndex.creatures?.[base] || spinePackIndex.heroes?.[base] || '')
+  if (!bundleUrl) return null
+  return {
+    bundleUrl,
+    skinName: String(m?.viewData?.skinName || '').trim() || 'default'
+  }
+}
+
+function processForm(m, skillData, buffData, rewards, items, lanDict, equipGroupData, monNames = {}, aiData = {}, spinePackIndex = null) {
   const unitData = m.unitData || {}
   const rawStats = {
     maxHp: unitData.maxHp || 0,
@@ -1055,6 +1085,7 @@ function processForm(m, skillData, buffData, rewards, items, lanDict, equipGroup
   const collectRewards = m.rewards ? parseRewardId(m.rewards, rewards, items, equipGroupData) : []
 
   const visual = getMonsterVisualPath(m, m?.typeId)
+  const spine = resolveMonsterSpine(m, spinePackIndex)
 
   return {
     id: m.typeId,
@@ -1063,6 +1094,7 @@ function processForm(m, skillData, buffData, rewards, items, lanDict, equipGroup
     icon: m.icon || m.monIcon || '',
     portraitPath: visual.path,
     imageKind: visual.kind,
+    ...(spine ? { spine } : {}),
     monDes: m.monDes || '',
     weakAttDes: m.weakAttDes || '',
     specialDes: m.specialDes || '',
@@ -1154,7 +1186,8 @@ export const fetchMonsterLevelStrength = createCachedLoader(async () => {
 export function buildMonsterMaps(maps) {
   const {
     items, lanDict, rewards, fileMonRes, monRes, skillRes, buffRes, equipGroupRes, aiRes = {},
-    towerUsageRes = {}, exploreAreaRes = {}, roomRes = {}, battleRes = {}, dungeonBattleRes = {}, dungeonBattleRoomsRes = {}
+    towerUsageRes = {}, exploreAreaRes = {}, roomRes = {}, battleRes = {}, dungeonBattleRes = {}, dungeonBattleRoomsRes = {},
+    spinePackIndex = null
   } = maps
 
   const fileMon = fileMonRes.monFile || []
@@ -1183,7 +1216,7 @@ export function buildMonsterMaps(maps) {
     dungeonBattleRoomsRes
   })
 
-  return { items, lanDict, rewards, fileMon, monData, skillData, buffData, equipGroupData, monNames, aiData, variantUsage }
+  return { items, lanDict, rewards, fileMon, monData, skillData, buffData, equipGroupData, monNames, aiData, variantUsage, spinePackIndex }
 }
 
 // 是否为召唤物/蛋形态（会归入 summons 列表）
@@ -1199,7 +1232,7 @@ const rankToQuality = (rankVal) => (rankVal >= 3 ? 5 : (rankVal === 2 ? 4 : 3))
 // 1. fetchMonsterData - Official pokedex grouped by skeletonName
 // 构建期纯函数：由基础数据表生成怪物图鉴列表（不依赖网络与浏览器）
 export function buildMonsterData(maps) {
-  const { items, lanDict, rewards, fileMon, monData, skillData, buffData, equipGroupData, monNames, aiData, variantUsage } = maps
+  const { items, lanDict, rewards, fileMon, monData, skillData, buffData, equipGroupData, monNames, aiData, variantUsage, spinePackIndex = null } = maps
 
   const allMons = Object.entries(monData).map(([key, val]) => {
     if (val && !val.typeId) {
@@ -1240,7 +1273,7 @@ export function buildMonsterData(maps) {
       if (getFormOwnerId(m.typeId, officialIds) !== String(monTypeId)) return
       if (!hasVariantEvidence(m, officialIds, variantUsage)) return
 
-      const processed = processForm(m, skillData, buffData, rewards, items, lanDict, equipGroupData, monNames, aiData)
+      const processed = processForm(m, skillData, buffData, rewards, items, lanDict, equipGroupData, monNames, aiData, spinePackIndex)
       const presentation = getVariantPresentation(m, String(monTypeId), baseFormInMonJson.name, officialIds, variantUsage)
       processed.relationType = presentation.relationType
       processed.tabLabel = getVariantLabel(m, presentation)
@@ -1373,7 +1406,7 @@ export const KNOWN_PORTRAITS = new Set([
 ])
 
 export function buildExtraMonsterData(maps, officialMonsters = []) {
-  const { monData, skillData, buffData, rewards, items, lanDict, equipGroupData, monNames, aiData } = maps
+  const { monData, skillData, buffData, rewards, items, lanDict, equipGroupData, monNames, aiData, spinePackIndex = null } = maps
 
   const officialIds = new Set()
   for (const entry of officialMonsters) {
@@ -1389,7 +1422,7 @@ export function buildExtraMonsterData(maps, officialMonsters = []) {
     if (!m || isHiddenMonster(m)) return
     if (officialIds.has(String(typeId))) return
 
-    const processed = processForm(m, skillData, buffData, rewards, items, lanDict, equipGroupData, monNames, aiData)
+    const processed = processForm(m, skillData, buffData, rewards, items, lanDict, equipGroupData, monNames, aiData, spinePackIndex)
     processed.id = String(typeId)
     processed.tabLabel = m.name || m.monDes || typeId
     processed.relationType = m.monRank === 3 ? '首领' : (m.monRank === 2 ? '精英' : '普通')

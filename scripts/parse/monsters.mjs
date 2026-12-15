@@ -4,7 +4,7 @@
  * 依赖物品表（由 index.mjs 传入）
  */
 import { buildMonsterMaps, buildMonsterData, buildExtraMonsterData } from '../../src/utils/monsterParser.js'
-import { readJson, readDerivedJson } from './shared.mjs'
+import { readJson, readDerivedJson, listAvailableCreatureSpinePacks } from './shared.mjs'
 
 export function buildMonstersFile(itemData) {
   const baseMaps = buildMonsterMaps({
@@ -22,7 +22,8 @@ export function buildMonstersFile(itemData) {
     roomRes: readJson('room.json'),
     battleRes: readJson('battle.json'),
     dungeonBattleRes: readDerivedJson('dungeonBattle.json'),
-    dungeonBattleRoomsRes: readDerivedJson('dungeonBattleRooms.json')
+    dungeonBattleRoomsRes: readDerivedJson('dungeonBattleRooms.json'),
+    spinePackIndex: listAvailableCreatureSpinePacks()
   })
   const officialMonsters = buildMonsterData(baseMaps)
   const extraMonsters = buildExtraMonsterData(baseMaps, officialMonsters)

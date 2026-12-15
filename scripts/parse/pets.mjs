@@ -3,7 +3,7 @@
  * 对应浏览器端 src/utils/petParser.js 的 buildPetData（同一纯函数）
  */
 import { buildPetData } from '../../src/utils/petParser.js'
-import { readJson } from './shared.mjs'
+import { readJson, listAvailableCreatureSpinePacks } from './shared.mjs'
 
 export function buildPetsFile() {
   const maps = {
@@ -12,7 +12,10 @@ export function buildPetsFile() {
     petSettingRes: readJson('pet/petSetting.json'),
     playerLevelRes: readJson('playerLevel.json'),
     skillRes: readJson('skill.json'),
-    skillTriggerRes: readJson('skillTrigger.json')
+    skillTriggerRes: readJson('skillTrigger.json'),
+    monPetRes: readJson('mon_pet.json'),
+    monRes: readJson('mon.json'),
+    spinePackIndex: listAvailableCreatureSpinePacks()
   }
   const data = buildPetData(maps)
   return { file: 'parsed/pets.json', data }

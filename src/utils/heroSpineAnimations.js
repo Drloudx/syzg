@@ -12,6 +12,9 @@ const EXACT_LABELS = {
   idle_back: { label: '背面待机', group: 'basic', loop: true },
   idle_fight_front: { label: '战斗待机（正）', group: 'basic', loop: true },
   idle_fight_back: { label: '战斗待机（背）', group: 'basic', loop: true },
+  idle_floor_front: { label: '地面待机（正）', group: 'basic', loop: true },
+  idle_floor_back: { label: '地面待机（背）', group: 'basic', loop: true },
+  wait: { label: '待机', group: 'basic', loop: true },
   idle_front_blink: { label: '眨眼待机', group: 'basic', loop: false, pauseMs: 1400 },
   idle_spec1: { label: '休闲小动作 1', group: 'basic', loop: false },
   idle_spec2: { label: '休闲小动作 2', group: 'basic', loop: false },
@@ -60,13 +63,23 @@ const EXACT_LABELS = {
   block_2: { label: '格挡（持续）', group: 'combat', loop: true },
   block_3: { label: '格挡（收）', group: 'combat', loop: false },
   recovery: { label: '恢复', group: 'combat', loop: false },
+  hurt: { label: '受击', group: 'combat', loop: false },
   hurt_front: { label: '受击（正）', group: 'combat', loop: false },
   hurt_back: { label: '受击（背）', group: 'combat', loop: false },
+  hurt_floor_front: { label: '地面受击（正）', group: 'combat', loop: false },
+  hurt_floor_back: { label: '地面受击（背）', group: 'combat', loop: false },
+  fall_hurt: { label: '坠落受击', group: 'combat', loop: false },
+  nokz: { label: '眩晕受控', group: 'combat', loop: true },
   nokz_front: { label: '眩晕受控（正）', group: 'combat', loop: true },
   nokz_back: { label: '眩晕受控（背）', group: 'combat', loop: true },
+  nokz_back_floor: { label: '地面受控（背）', group: 'combat', loop: true },
   die_start: { label: '倒地（起）', group: 'combat', loop: false },
   die_dying: { label: '濒死挣扎', group: 'combat', loop: true },
   die: { label: '阵亡', group: 'combat', loop: false },
+  die_front: { label: '阵亡（正）', group: 'combat', loop: false },
+  die_back: { label: '阵亡（背）', group: 'combat', loop: false },
+  die_floor: { label: '地面阵亡', group: 'combat', loop: false },
+  all_die: { label: '完全阵亡', group: 'combat', loop: false },
   win_start: { label: '胜利（起）', group: 'combat', loop: false },
   skill_win: { label: '胜利演出', group: 'combat', loop: false },
   win: { label: '胜利演出', group: 'combat', loop: false },
@@ -119,24 +132,36 @@ export function describeSpineAnimation(name) {
   const lower = String(name || '').toLowerCase()
   const isLoop = /(idle|walk|run|dying|flying|fainting|nokz|dance|sing|loop)/.test(lower)
 
-  let m = name.match(/^attack(\d+)_(angry|front|back)(?:_(front|back|fire|ice))?$/i)
+  let m = name.match(/^attack([0-9a-z]+)_(angry|front|back|lance|sling)(?:_(front|back|fire|ice|floor))?$/i)
   if (m) {
-    const idx = m[1]
+    const idx = m[1].toUpperCase()
     const tags = [m[2], m[3]].filter(Boolean).map(t => {
       const tl = t.toLowerCase()
       if (tl === 'front') return '正'
       if (tl === 'back') return '背'
       if (tl === 'fire') return '火'
       if (tl === 'ice') return '冰'
+      if (tl === 'floor') return '地面'
+      if (tl === 'lance') return '长矛'
+      if (tl === 'sling') return '投石'
       if (tl === 'angry') return '狂怒'
       return t
     })
     return { anim: name, label: `普攻 ${idx}（${tags.join('/')}）`, group: 'combat', loop: false }
   }
 
+  m = name.match(/^attack_(lance|sling)_(front|back)$/i)
+  if (m) {
+    const weapon = m[1].toLowerCase() === 'lance' ? '长矛' : '投石'
+    const dir = m[2].toLowerCase() === 'front' ? '正' : '背'
+    return { anim: name, label: `${weapon}攻击（${dir}）`, group: 'combat', loop: false }
+  }
+
   m = name.match(/^skill(\d+)_([0-9a-z]+)$/i)
   if (m) {
-    return { anim: name, label: `技能 ${m[1]} - ${m[2].toUpperCase()}`, group: 'combat', loop: false }
+    const suffix = m[2].toLowerCase()
+    const suffixLabel = suffix === 'front' ? '（正）' : (suffix === 'back' ? '（背）' : ` - ${m[2].toUpperCase()}`)
+    return { anim: name, label: `技能 ${m[1]}${suffixLabel}`, group: 'combat', loop: false }
   }
 
   m = name.match(/^spec_dance_(\d+)$/i)
@@ -169,7 +194,7 @@ export function buildHeroSpineActions(animNames) {
   const set = new Set(unique)
   const pick = (...names) => names.find(n => set.has(n)) || ''
 
-  const defaultIdle = pick('idle_front', 'idle', 'win_idle') || unique[0] || ''
+  const defaultIdle = pick('idle_front', 'idle', 'idle_floor_front', 'wait', 'win_idle') || unique[0] || ''
   const winIdle = pick('win_idle') || defaultIdle
 
   const quick = []
@@ -180,12 +205,15 @@ export function buildHeroSpineActions(animNames) {
 
   pushQuick('idle', '待机', defaultIdle, true, defaultIdle)
   pushQuick('walk', '行走', pick('walk_front', 'run_front', 'walk'), true, defaultIdle)
-  pushQuick('attack', '攻击', pick('attack1_front', 'attack2_front', 'attack_front', 'attack_sp'), false, defaultIdle)
-  pushQuick('skill', '技能', pick('skill1', 'skill1_all', 'skill1_1', 'skill2', 'skill_1', 'attack_sp'), false, defaultIdle)
+  pushQuick('attack', '攻击', pick('attack1_front', 'attackA_front', 'attack2_front', 'attack_front', 'attack_lance_front', 'attack_sling_front', 'attack_sp'), false, defaultIdle)
+  pushQuick('skill', '技能', pick('skill1', 'skill1_front', 'skill1_all', 'skill1_1', 'skill2', 'skill2_front', 'skill_1', 'attack_sp'), false, defaultIdle)
   pushQuick('win', '胜利', pick('skill_win', 'win'), false, winIdle)
-  // 若缺少技能或胜利，用受击补足快捷栏，保证常用交互丰满
+  // 若缺少技能或胜利（魔物/宠物骨骼多无胜利演出），依次用受击、阵亡补足快捷栏
   if (quick.length < 5) {
-    pushQuick('hurt', '受击', pick('hurt_front', 'hit_front'), false, defaultIdle)
+    pushQuick('hurt', '受击', pick('hurt_front', 'hurt', 'hurt_floor_front', 'hit_front'), false, defaultIdle)
+  }
+  if (quick.length < 5) {
+    pushQuick('die', '阵亡', pick('die', 'die_front', 'die_floor', 'all_die'), false, defaultIdle)
   }
 
   const buckets = { basic: [], combat: [], camp: [] }

@@ -9,16 +9,42 @@
       <!-- 怪物 ID 按需求隐藏（保留代码，需要时取消注释即可恢复） -->
       <!-- <div class="id-line"><UiTag tone="wood" class="copy-tag" title="点击复制 ID" @click="copyId(currentForm.id)">ID: {{ currentForm.id }}</UiTag></div> -->
 
-      <div class="portrait-section paper-panel corner-nails">
+      <div class="portrait-section paper-panel corner-nails" :class="{ 'is-model-mode': showMonsterModel && currentFormSpine }">
+        <div class="monster-stage-bar">
+          <UiTag :tone="currentForm.monRank === 3 ? 'gold' : 'accent'" class="monster-relation-pill">
+            {{ currentForm.relationType || currentForm.tabLabel || '本体' }}
+          </UiTag>
+          <UiSegmentedToggle
+            v-if="currentFormSpine"
+            v-model="showMonsterModel"
+            class="monster-visual-toggle"
+            :options="monsterVisualOptions"
+            aria-label="切换图鉴与动态模型"
+          />
+        </div>
+
+        <div v-if="showMonsterModel && currentFormSpine && !spineComponentFailed" class="monster-spine-stage-wrap">
+          <HeroSpineStage
+            :bundle-url="currentFormSpine.bundleUrl"
+            :skin-name="currentFormSpine.skinName"
+            :fallback-image="currentForm.portraitPath || ''"
+            :alt="`${currentForm.name || monster.name}动态模型`"
+            @fallback-error="handlePortraitError"
+          />
+        </div>
+
         <div
+          v-else
           class="portrait-box"
           :class="{
             'portrait-box--avatar': currentForm.imageKind === 'avatar',
             'portrait-box--atlas': currentForm.imageKind === 'portrait',
-            'portrait-box--model': currentForm.imageKind === 'model'
+            'portrait-box--model': currentForm.imageKind === 'model',
+            'is-interactive': Boolean(currentFormSpine)
           }"
+          :title="currentFormSpine ? '点击查看动态骨骼模型' : ''"
+          @click="currentFormSpine && (showMonsterModel = true)"
         >
-          <UiTag :tone="currentForm.monRank === 3 ? 'gold' : 'accent'" class="portrait-relation">{{ currentForm.relationType || currentForm.tabLabel || '本体' }}</UiTag>
           <img :src="portraitUrl" :alt="currentForm.name || monster.name" class="portrait-img" data-image-fallback="custom" @error="handlePortraitError" />
         </div>
         <div class="tags-row">
@@ -252,9 +278,9 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onErrorCaptured, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onErrorCaptured, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { UiBackToTop, UiButton, UiEmptyState, UiModal, UiSection, UiStatGrid, UiTabs, UiTag } from './ui/index.js'
+import { UiBackToTop, UiButton, UiEmptyState, UiModal, UiSection, UiSegmentedToggle, UiStatGrid, UiTabs, UiTag } from './ui/index.js'
 import RewardPools from './RewardPools.vue'
 import { openRewardDetail } from '../utils/rewardModalState.js'
 import { openMonsterDetail, monsterModalState } from '../utils/monsterModalState.js'
@@ -306,7 +332,33 @@ const renderError = ref(null)
 const portraitUrl = ref('')
 const loading = ref(false)
 const loadError = ref('')
+const showMonsterModel = ref(false)
+const spineComponentFailed = ref(false)
 let loadOperation = 0
+
+let monsterSpineStagePreload = null
+function loadHeroSpineStage() {
+  if (!monsterSpineStagePreload) {
+    monsterSpineStagePreload = import('./heroes/HeroSpineStage.vue').catch(err => {
+      monsterSpineStagePreload = null
+      throw err
+    })
+  }
+  return monsterSpineStagePreload
+}
+
+const HeroSpineStage = defineAsyncComponent({
+  loader: loadHeroSpineStage,
+  onError(error) {
+    console.warn('[MonsterDetailModal] 动态模型组件加载失败，自动回退图鉴图:', error)
+    spineComponentFailed.value = true
+  }
+})
+
+const monsterVisualOptions = [
+  { value: false, label: '图鉴', title: '查看怪物图鉴立绘' },
+  { value: true, label: '模型', title: '查看动态骨骼模型' }
+]
 /**
  * 本次打开要展示的形态 id（来自 prop 或 `?id=`）。
  *
@@ -413,8 +465,12 @@ const loadMonster = async () => {
         : '未找到该怪物，请返回列表重新选择。')
     }
     monster.value = foundMonster
+    showMonsterModel.value = false
     const resolvedIndex = allForms.value.findIndex(form => form.id === requestedFormId.value)
     currentFormIndex.value = resolvedIndex >= 0 ? resolvedIndex : 0
+    if (allForms.value.some(form => form?.spine?.bundleUrl)) {
+      loadHeroSpineStage().catch(() => {})
+    }
   } catch (error) {
     if (operation === loadOperation) loadError.value = error.message || '怪物数据暂时不可用，请重试。'
   } finally {
@@ -475,6 +531,16 @@ const shouldShowTabs = computed(() => {
   return formTabOptions.value.length > 1
 })
 const currentForm = computed(() => allForms.value[currentFormIndex.value] || null)
+const currentFormSpine = computed(() => {
+  const sp = currentForm.value?.spine
+  return sp?.bundleUrl ? sp : null
+})
+
+watch(currentFormSpine, nextSpine => {
+  if (!nextSpine && showMonsterModel.value) {
+    showMonsterModel.value = false
+  }
+})
 
 /** 讨论区归属键：`monster:<形态ID>` */
 const monsterCommentPageKey = computed(() =>
@@ -936,32 +1002,80 @@ const formatKeyTag = tag => (tag === 'boss' ? '首领' : tag)
 <style scoped>
 .id-line { display: flex; justify-content: flex-end; margin-bottom: 10px; }
 .copy-tag { cursor: pointer; user-select: none; }
-.portrait-section { display: flex; flex-direction: column; align-items: center; margin-bottom: 16px; padding: 18px 14px; }
+.portrait-section { display: flex; flex-direction: column; align-items: center; margin-bottom: 16px; padding: 16px 14px; }
+.monster-stage-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.monster-spine-stage-wrap {
+  width: 100%;
+  border-radius: 8px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
+  padding: 6px 10px 8px;
+  box-sizing: border-box;
+}
+.monster-spine-stage-wrap :deep(.hero-spine-stage) {
+  height: 296px;
+}
 .portrait-box--avatar {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 220px;
-  background: radial-gradient(circle at center, rgba(194, 154, 108, 0.22) 0%, transparent 72%);
+  min-height: 204px;
+  background: var(--paper-soft, #eadcc3);
 }
 .portrait-box--avatar .portrait-img {
-  width: 140px;
-  height: 140px;
+  width: 136px;
+  height: 136px;
   border-radius: 50%;
   object-fit: cover;
-  border: 4px solid var(--border-gold, #c89b3c);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  border: 3px solid var(--border-gold, #c89b3c);
+  box-shadow: 0 5px 16px rgba(43, 31, 21, 0.28);
   background: var(--card-bg, #f4ecd8);
 }
 
-.portrait-box { position: relative; display: grid; width: min(100%, 300px); min-height: 210px; place-items: center; padding: 14px; border: 1px dashed var(--border-color); border-radius: 6px; background: rgba(43, 31, 21, 0.08); box-shadow: inset 0 2px 8px rgba(43, 31, 21, 0.2); }
-.portrait-relation { position: absolute; top: 8px; left: 8px; z-index: 1; }
-.portrait-img { max-width: 100%; max-height: 175px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }
-.portrait-box--atlas .portrait-img { height: 148px; width: auto; max-height: 148px; }
-.portrait-box--model .portrait-img { max-height: 162px; }
-.monster-desc { box-sizing: border-box; width: 100%; margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--border-faint); border-radius: 4px; background: rgba(43, 31, 21, 0.07); color: var(--text-main); font-size: 14px; line-height: 1.75; text-align: justify; text-indent: 2em; }
-.monster-special-desc { box-sizing: border-box; width: 100%; margin: 8px 0 0; padding: 6px 12px; border-left: 3px solid var(--accent-bright); border-radius: 2px; background: rgba(43, 31, 21, 0.05); color: var(--accent-ink); font-size: 13px; line-height: 1.6; }
-.boss-identity-banner { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; margin: 10px 0 0; padding: 7px 12px; border-left: 3px solid #d49e35; border-radius: 2px; background: rgba(212, 158, 53, 0.12); color: var(--text-main); font-size: 13px; line-height: 1.5; }
+.portrait-box {
+  position: relative;
+  display: grid;
+  width: min(100%, 340px);
+  min-height: 204px;
+  place-items: center;
+  padding: 14px;
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
+  border-radius: 8px;
+  background: var(--paper-soft, #eadcc3);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 238, 0.42);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+.portrait-box.is-interactive { cursor: pointer; }
+.portrait-box.is-interactive:hover {
+  border-color: rgba(168, 125, 52, 0.78);
+  box-shadow: 0 3px 10px rgba(43, 31, 21, 0.12);
+  transform: translateY(-1px);
+}
+.portrait-img { max-width: 100%; max-height: 175px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(43, 31, 21, 0.25)); }
+.portrait-box--atlas .portrait-img { height: 152px; width: auto; max-height: 152px; }
+.portrait-box--model .portrait-img { max-height: 164px; }
+.monster-desc {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.32));
+  border-radius: 6px;
+  background: var(--paper-soft, #eadcc3);
+  color: var(--text-main);
+  font-size: 13.5px;
+  line-height: 1.75;
+  text-align: left;
+}
+.monster-special-desc { box-sizing: border-box; width: 100%; margin: 8px 0 0; padding: 7px 12px; border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.32)); border-radius: 6px; background: rgba(43, 31, 21, 0.05); color: var(--accent-ink); font-size: 13px; line-height: 1.6; }
+.boss-identity-banner { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; margin: 10px 0 0; padding: 7px 12px; border: 1px solid rgba(212, 158, 53, 0.42); border-radius: 6px; background: rgba(212, 158, 53, 0.12); color: var(--text-main); font-size: 13px; line-height: 1.5; }
 .boss-badge { display: inline-block; padding: 1px 6px; border-radius: 2px; background: #9c6e1e; color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .phase-transition-card { margin: -2px 0 14px; padding: 12px 14px; border-radius: 4px; }
 .phase-transition-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--border-color); }
@@ -1149,6 +1263,7 @@ const formatKeyTag = tag => (tag === 'boss' ? '首领' : tag)
 .trigger-condition-tag { font-weight: 700; border: 1px solid rgba(160, 48, 48, 0.35); box-shadow: 0 1px 2px rgba(160, 48, 48, 0.12); }
 .error-state { padding: 40px; color: var(--danger); text-align: center; }
 @media (max-width: 600px) {
+  .monster-spine-stage-wrap :deep(.hero-spine-stage) { height: 256px; }
   .variant-context--transform { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .variant-context--transform .variant-context__item:nth-child(3) { border-left: 0; border-top: 1px solid var(--border-faint); }
   .variant-context--transform .variant-context__item:nth-child(4) { border-top: 1px solid var(--border-faint); }

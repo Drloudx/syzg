@@ -77,4 +77,22 @@ test('getMonsterVisualPath prefers PicHandBookPanel_Atlas and falls back cleanly
   const hand = getMonsterVisualPath({ typeId: '091_LeftHand', icon: 'avatar_Mon_091_LeftHand' })
   assert.equal(hand.kind, 'portrait')
   assert.equal(hand.path, '/images/PicHandBookPanel_Atlas/colect_mon_091_LeftHand.webp')
+
+  // 042 安瑟恩单元在 mon.json 中改模为 Mon_092（default 皮肤），但 icon 仍残留旧编号 avatar_Mon_042
+  const ansien = getMonsterVisualPath({
+    typeId: '042',
+    icon: 'avatar_Mon_042',
+    viewData: { skeletonName: 'Mon_092', skinName: 'default' }
+  })
+  assert.equal(ansien.kind, 'portrait')
+  assert.equal(ansien.path, '/images/PicHandBookPanel_Atlas/colect_mon_092.webp')
+
+  // 同骨架换肤变体（非 default 皮肤）继续沿用各自的专属 icon（如 112 暗黑史莱姆剑兵共用 Mon_111+sword）
+  const swordSlime = getMonsterVisualPath({
+    typeId: '112',
+    icon: 'avatar_Mon_112',
+    viewData: { skeletonName: 'Mon_111', skinName: 'sword' }
+  })
+  assert.equal(swordSlime.kind, 'portrait')
+  assert.equal(swordSlime.path, '/images/PicHandBookPanel_Atlas/colect_mon_112.webp')
 })

@@ -139,7 +139,7 @@ async function loadPremultipliedCanvas(url) {
  */
 export function createSpineScene(canvas, layers, options = {}) {
   const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true })
-  if (!gl) return Promise.reject(new Error('WebGL 不可用'))
+  if (!gl || gl.isContextLost()) return Promise.reject(new Error('WebGL 不可用或上下文已丢失'))
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
   /**
    * 上下文丢失兜底：移动端显存紧张时浏览器会丢弃 WebGL 上下文。
@@ -246,9 +246,30 @@ export function createSpineScene(canvas, layers, options = {}) {
         data = new SkeletonJson(attachmentLoader).readSkeletonData(JSON.parse(rawText))
       }
       const skeleton = new Skeleton(data)
-      // 显式设置皮肤（构造器不会自动套用）：蛋袋 perform_bag 的实附在 `def` 皮肤里，
-      // 源码 `CreatSpineModel.BuildSpineObj(..., "def", ...)`；未指定时回落 default 皮肤。
-      const skinName = def.skin ?? data.defaultSkin?.name
+      // 显式设置皮肤（构造器不会自动套用）：优先精确匹配，其次容错匹配大小写/下划线（如 changeA ↔ change_A、nomal ↔ normal）；
+      // 若命中的 default 皮肤本身无任何附件且骨架存在 normal/def 等实附皮肤，则自动回退到首个有效实附皮肤，避免魔物/宠物透明空白。
+      const resolveSkinName = (requested) => {
+        const skins = Array.isArray(data.skins) ? data.skins : []
+        const skinHasAttachments = s => Boolean(s && typeof s.getAttachments === 'function' && s.getAttachments().length > 0)
+        const findLoose = (target) => {
+          if (!target) return null
+          const exact = data.findSkin(target)
+          if (exact) return exact
+          const norm = String(target).toLowerCase().replace(/[\s_-]+/g, '')
+          const typoFixed = norm === 'nomal' ? 'normal' : norm
+          return skins.find(s => {
+            const sn = String(s?.name || '').toLowerCase().replace(/[\s_-]+/g, '')
+            return sn === norm || sn === typoFixed
+          }) || null
+        }
+        let chosen = findLoose(requested) || data.defaultSkin || null
+        if (chosen && chosen.name === 'default' && !skinHasAttachments(chosen) && skins.length > 1) {
+          const fallback = findLoose('normal') || findLoose('def') || skins.find(s => s.name !== 'default' && skinHasAttachments(s))
+          if (fallback) chosen = fallback
+        }
+        return chosen?.name || requested || data.defaultSkin?.name || ''
+      }
+      const skinName = resolveSkinName(def.skin)
       if (skinName && data.findSkin(skinName)) skeleton.setSkin(skinName)
       skeleton.setupPose()
       skeleton.updateWorldTransform(Physics.reset)
