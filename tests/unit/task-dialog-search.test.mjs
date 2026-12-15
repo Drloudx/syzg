@@ -95,6 +95,7 @@ test('剧情搜索索引：按「步骤:剧情」分块，可定位到具体行'
   }
   const sample = { tasks: tasks.tasks.slice(0, 40) }
   const rebuilt = buildDialogSearchIndex(sample, scripts)
+  assert.equal(rebuilt.generatedAt, undefined, 'buildDialogSearchIndex 不应写入动态 generatedAt 时间戳')
   for (const t of sample.tasks) {
     assert.deepEqual(rebuilt.tasks[t.id], search.tasks[t.id], `${t.id} 的剧情块与产物不一致`)
   }
@@ -163,6 +164,7 @@ test('任务列表与详情分片、剧情搜索分片与全量产物完全对�
   assert.equal(existsSync(join(root, 'public/data/parsed/dialog-search.json')), false, '全量 dialog-search.json 已退役，不应继续生成')
   for (const t of dsIndex.types) {
     const shard = read(`public/data/parsed/dialog-search/${t}.json`)
+    assert.equal(shard.generatedAt, undefined, `dialog-search/${t}.json 不应写入动态 generatedAt 时间戳`)
     assert.ok(Object.keys(shard.tasks || {}).length > 0, `dialog-search/${t}.json 分片不应为空`)
   }
 })

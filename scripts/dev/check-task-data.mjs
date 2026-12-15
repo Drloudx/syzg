@@ -307,7 +307,6 @@ for (const t of Object.values(task)) {
 }
 
 writeJson(path.join(DATA, 'parsed', 'task-unresolved.json'), {
-  generatedAt: new Date().toISOString(),
   summary: {
     taskTotal: Object.keys(task).length,
     removedDemo: demoCount.demo,

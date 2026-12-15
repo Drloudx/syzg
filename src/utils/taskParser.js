@@ -1149,7 +1149,6 @@ export function splitDialogSearchBundle(searchData, tasksData) {
     return {
       type,
       data: {
-        generatedAt: searchData?.generatedAt || new Date().toISOString(),
         tasks,
         meta: {
           type,
@@ -1260,7 +1259,7 @@ export const cleanDialogSearchLine = (value) => cleanDialogueLine(String(value ?
  *
  * @param {object} tasksData `buildTaskData()` 的返回值
  * @param {Map<string, object>} dialogScripts dialogId -> 剧本对象（已裁剪/已回退「旧」变体）
- * @returns {{generatedAt: string, tasks: Object<string, Array<{key: string, lines: string[]}>>, meta: object}}
+ * @returns {{tasks: Object<string, Array<{key: string, lines: string[]}>>, meta: object}}
  */
 export function buildDialogSearchIndex(tasksData, dialogScripts) {
   const scripts = dialogScripts instanceof Map ? dialogScripts : new Map(Object.entries(dialogScripts || {}))
@@ -1313,7 +1312,6 @@ export function buildDialogSearchIndex(tasksData, dialogScripts) {
   }
 
   return {
-    generatedAt: new Date().toISOString(),
     tasks: out,
     meta: {
       taskCount: Object.keys(out).length,
