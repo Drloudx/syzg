@@ -8,7 +8,7 @@
     :data-sub-type="furniture.subType"
     :data-has-blueprint="hasBlueprint"
     data-image-fallback="custom"
-    :title="`${furniture.name} - 查看详情`"
+    :title="`${furniture.name} - 查看实景与详情`"
     :aria-label="`查看家具 ${furniture.name} 的详情`"
     @click="emit('click')"
   >
@@ -22,6 +22,12 @@
         @error="handlePreviewFallback"
         @load="handlePreviewLoad"
       />
+
+      <span v-if="sizeText || skinCount > 1" class="furniture-card__top-left">
+        <span v-if="sizeText" class="furniture-card__size">{{ sizeText }}</span>
+        <span v-if="skinCount > 1" class="furniture-card__skins">{{ skinCount }}款</span>
+      </span>
+
       <span v-if="hasBlueprint" class="furniture-card__blueprint">有图纸</span>
     </span>
 
@@ -29,10 +35,13 @@
       <strong class="furniture-card__name" :class="`quality-text-${quality}`">
         {{ furniture.name }}
       </strong>
-      <span class="furniture-card__category">{{ categoryText }}</span>
+      <span class="furniture-card__category">
+        <span>{{ categoryText }}</span>
+        <span v-if="primaryStyle" class="furniture-card__style">{{ primaryStyle }}</span>
+      </span>
       <span class="furniture-card__meta">
-        <span>装饰 {{ decorationText }}</span>
-        <span>{{ furniture.placeName || furniture.place || '未标注' }}</span>
+        <span class="furniture-card__dec" :class="{ 'has-value': decValue > 0 }">装饰 {{ decValue }}</span>
+        <span class="furniture-card__place">{{ placeBadgeText }}</span>
       </span>
     </span>
   </button>
@@ -79,15 +88,29 @@ const handlePreviewLoad = event => {
 }
 
 const hasBlueprint = computed(() => (props.furniture?.blueprints || []).length > 0)
+const skinCount = computed(() => (props.furniture?.skins || []).length)
+const placement = computed(() => props.furniture?.placement || null)
+
+const sizeText = computed(() => {
+  if (!placement.value) return ''
+  return `${placement.value.w}×${placement.value.h}`
+})
+
+const primaryStyle = computed(() => placement.value?.styleTags?.[0] || '')
 
 const categoryText = computed(() => {
   const labels = [props.furniture?.mainName, props.furniture?.subName].filter(Boolean)
   return labels.length ? labels.join(' / ') : '未分类'
 })
 
-const decorationText = computed(() => {
-  const value = Number(props.furniture?.dec) || 0
-  return value > 0 ? `+${value}` : '0'
+const decValue = computed(() => Number(props.furniture?.dec) || 0)
+
+const placeBadgeText = computed(() => {
+  const p = placement.value
+  if (p?.isOnWall && !p?.isOnFloor) return '挂墙'
+  if (p?.isTable) return '可作桌面'
+  if (p?.isOnTable && !p?.isOnFloor) return '桌摆'
+  return props.furniture?.placeName || props.furniture?.place || '未标注'
 })
 </script>
 
@@ -103,18 +126,18 @@ const decorationText = computed(() => {
   color: var(--text-main, #3e2a14);
   background: var(--paper-soft, #eadcc3);
   border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
-  border-radius: 6px;
-  box-shadow: 0 2px 6px rgba(43, 31, 21, 0.18);
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(43, 31, 21, 0.14), inset 0 1px 0 rgba(255, 250, 238, 0.5);
   cursor: pointer;
   font: inherit;
   letter-spacing: 0;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .furniture-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 5px 12px rgba(43, 31, 21, 0.26);
+  box-shadow: 0 6px 14px rgba(43, 31, 21, 0.22), 0 0 0 1px rgba(212, 163, 89, 0.22);
 }
 
 .furniture-card:active {
@@ -122,7 +145,7 @@ const decorationText = computed(() => {
 }
 
 .furniture-card:focus-visible {
-  outline: 2px solid var(--accent-bright, #7a9a99);
+  outline: 2px solid var(--gold-accent, #c7923e);
   outline-offset: 2px;
 }
 
@@ -140,14 +163,19 @@ const decorationText = computed(() => {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-bottom: 1px solid var(--border-faint, rgba(143, 115, 81, 0.25));
+  border-bottom: 1px solid rgba(154, 119, 71, 0.24);
 }
 
 .furniture-card__image {
-  width: 88%;
-  height: 88%;
+  width: 84%;
+  height: 84%;
   object-fit: contain;
-  filter: drop-shadow(0 5px 5px rgba(43, 31, 21, 0.28));
+  filter: drop-shadow(0 5px 6px rgba(43, 31, 21, 0.26));
+  transition: transform 0.18s ease;
+}
+
+.furniture-card:hover .furniture-card__image:not(.is-placeholder) {
+  transform: scale(1.04);
 }
 
 .furniture-card__image.is-placeholder {
@@ -160,19 +188,49 @@ const decorationText = computed(() => {
   filter: none;
 }
 
+.furniture-card__top-left {
+  position: absolute;
+  top: 7px;
+  left: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.furniture-card__size,
+.furniture-card__skins {
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.furniture-card__size {
+  background: rgba(56, 39, 23, 0.8);
+  border: 1px solid rgba(218, 173, 98, 0.35);
+  color: #f6e7c6;
+}
+
+.furniture-card__skins {
+  background: rgba(182, 122, 36, 0.9);
+  border: 1px solid rgba(247, 212, 138, 0.45);
+  color: #fff7e4;
+}
+
 .furniture-card__blueprint {
   position: absolute;
   top: 7px;
-  right: 7px;
-  padding: 3px 7px;
-  border: 1px solid rgba(85, 117, 116, 0.55);
-  border-radius: 3px;
-  background: var(--quality-label-bg, rgba(238, 231, 211, 0.93));
-  color: var(--accent-ink, #557574);
-  font-size: 11px;
+  right: 6px;
+  padding: 2px 6px;
+  border: 1px solid rgba(176, 126, 48, 0.55);
+  border-radius: 4px;
+  background: rgba(252, 243, 223, 0.94);
+  color: #825216;
+  font-size: 10.5px;
   font-weight: 700;
   line-height: 1.35;
-  box-shadow: 0 1px 3px rgba(43, 31, 21, 0.18);
+  box-shadow: 0 1px 3px rgba(43, 31, 21, 0.14);
 }
 
 .furniture-card__body {
@@ -190,19 +248,37 @@ const decorationText = computed(() => {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.5;
   word-break: break-all;
 }
 
 .furniture-card__category {
   min-height: 18px;
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   color: var(--text-muted, #6b5134);
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.furniture-card__category > span:first-child {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.furniture-card__style {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgba(154, 119, 71, 0.14);
+  color: #7c5626;
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .furniture-card__meta {
@@ -211,12 +287,19 @@ const decorationText = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding-top: 2px;
+  border-top: 1px dashed rgba(154, 119, 71, 0.22);
   color: var(--text-faint, #8a6d4d);
   font-size: 11px;
   line-height: 1.4;
 }
 
-.furniture-card__meta span:last-child {
+.furniture-card__dec.has-value {
+  color: #8f5714;
+  font-weight: 700;
+}
+
+.furniture-card__place {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -231,13 +314,17 @@ const decorationText = computed(() => {
   }
 
   .furniture-card__name {
-    min-height: 20px;
-    font-size: 13px;
+    min-height: 19px;
+    font-size: 12.5px;
   }
 
   .furniture-card__category {
-    min-height: 17px;
-    font-size: 11px;
+    min-height: 16px;
+    font-size: 10.5px;
+  }
+
+  .furniture-card__style {
+    display: none;
   }
 
   .furniture-card__meta {
@@ -245,26 +332,39 @@ const decorationText = computed(() => {
     font-size: 10px;
   }
 
+  .furniture-card__top-left {
+    top: 5px;
+    left: 5px;
+  }
+
+  .furniture-card__size,
+  .furniture-card__skins {
+    padding: 1px 4px;
+    font-size: 9.5px;
+  }
+
   .furniture-card__blueprint {
     top: 5px;
     right: 5px;
-    padding: 2px 5px;
-    font-size: 10px;
+    padding: 1px 5px;
+    font-size: 9.5px;
   }
 }
 
-/* 暗色模式下卡片与预览区：去除大面积浓绿浓色，转为沉静典雅暗木底，由名称与边框表达品质 */
-.dark-mode .furniture-card,
-.dark-theme .furniture-card,
+/* 暗色模式下卡片与预览区：沿用沉静典雅暗木底，由名称与边框表达品质 */
 .dark-mode .furniture-card,
 .dark-theme .furniture-card {
   background: var(--paper-soft);
-  border-color: rgba(143, 115, 81, 0.35);
+  border-color: var(--border-soft);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
-.dark-mode .furniture-card__preview,
-.dark-theme .furniture-card__preview,
+.dark-mode .furniture-card:hover,
+.dark-theme .furniture-card:hover {
+  border-color: rgba(226, 178, 96, 0.65);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
 .dark-mode .furniture-card__preview,
 .dark-theme .furniture-card__preview {
   background: rgba(28, 19, 12, 0.75) !important;
@@ -272,11 +372,20 @@ const decorationText = computed(() => {
 }
 
 .dark-mode .furniture-card__blueprint,
-.dark-theme .furniture-card__blueprint,
-.dark-mode .furniture-card__blueprint,
 .dark-theme .furniture-card__blueprint {
   background: rgba(45, 33, 21, 0.92);
   color: var(--gold-bright, #ffd78c);
-  border-color: rgba(212, 163, 89, 0.4);
+  border-color: rgba(212, 163, 89, 0.45);
+}
+
+.dark-mode .furniture-card__style,
+.dark-theme .furniture-card__style {
+  background: rgba(212, 163, 89, 0.14);
+  color: #e6c483;
+}
+
+.dark-mode .furniture-card__dec.has-value,
+.dark-theme .furniture-card__dec.has-value {
+  color: #f0c26b;
 }
 </style>

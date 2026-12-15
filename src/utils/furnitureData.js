@@ -24,6 +24,20 @@ const PLACE_NAMES = {
   room: '房间'
 }
 const CONSUME_CURRENCIES = ['money', 'ke', 'ti', 'speed', 'payKe']
+const VIEW_DIRECTIONS = ['1', '2', '3', '4']
+const FURNITURE_ACTION_META = {
+  openBlackSmith: { label: '锻造装备与工具', route: { path: '/facilities', query: { facility: 'camp', mode: 'building', building: 'blacksmith' } }, routeLabel: '查看锻造台升级' },
+  openAlchemy: { label: '炼制药剂与消耗品', route: { path: '/facilities', query: { facility: 'camp', mode: 'building', building: 'alchemy' } }, routeLabel: '查看制药台升级' },
+  openMill: { label: '研磨加工素材', route: { path: '/facilities', query: { facility: 'camp', mode: 'building', building: 'mill' } }, routeLabel: '查看磨坊升级' },
+  openWorkbench: { label: '制作工具与家具', route: { path: '/facilities', query: { facility: 'camp', mode: 'building', building: 'workbench' } }, routeLabel: '查看工作台升级' },
+  openCenter: { label: '升级营地核心与研究', route: { path: '/facilities', query: { facility: 'camp', mode: 'building', building: 'center' } }, routeLabel: '前往营地设施' },
+  openCook: { label: '烹饪料理与食物', route: { path: '/recipes' }, routeLabel: '前往食谱查询' },
+  openCarriage: { label: '货运交易与委托订单', route: { path: '/freight' }, routeLabel: '前往货运站' },
+  openPetHouse: { label: '安置魔物与产出收益', route: { path: '/petseggs' }, routeLabel: '查看魔物收益' },
+  openRoom: { label: '进入室内装修空间', route: null, routeLabel: '' },
+  farmland: { label: '种植农作物与采集素材', route: null, routeLabel: '' },
+  openMail: { label: '查收系统与伙伴邮件', route: null, routeLabel: '' }
+}
 
 const asRecord = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 const asArray = value => Array.isArray(value) ? value : []
@@ -395,6 +409,102 @@ function roomObjectPreviewImage(roomObj) {
   return ROOM_OBJECT_PREVIEW_IMAGES[String(roomObj || '')] || ''
 }
 
+function extractImageStem(imgPath) {
+  const raw = String(imgPath || '').trim()
+  if (!raw) return ''
+  const base = raw.split(/[\\/]/).pop() || ''
+  return base.replace(/\.[^.]+$/u, '')
+}
+
+function resolveRoomObjWebp(imgPath, availableRoomObjFiles) {
+  const stem = extractImageStem(imgPath)
+  if (!stem) return ''
+  if (availableRoomObjFiles instanceof Map) {
+    const matched = availableRoomObjFiles.get(stem.toLowerCase())
+    return matched ? `/RoomObj/${matched}` : ''
+  }
+  if (availableRoomObjFiles instanceof Set) {
+    return availableRoomObjFiles.has(stem.toLowerCase()) ? `/RoomObj/${stem}.webp` : ''
+  }
+  return `/RoomObj/${stem}.webp`
+}
+
+function buildSkinSceneViews(roomObj, availableRoomObjFiles, roomObjMetrics = {}) {
+  const viewData = asRecord(roomObj?.viewData)
+  const views = []
+  for (const dir of VIEW_DIRECTIONS) {
+    const entry = viewData[dir]
+    if (!entry || entry.enable !== true) continue
+    const stem = extractImageStem(entry.img)
+    const img = resolveRoomObjWebp(entry.img, availableRoomObjFiles)
+    const metric = stem ? roomObjMetrics[stem.toLowerCase()] : null
+    const rawScaleX = Number(entry.scaleX)
+    const rawScaleY = Number(entry.scaleY)
+    views.push({
+      dir,
+      w: Math.max(1, Number(entry.w) || 1),
+      h: Math.max(1, Number(entry.h) || 1),
+      scaleX: Number.isFinite(rawScaleX) && rawScaleX !== 0 ? rawScaleX : 1,
+      scaleY: Number.isFinite(rawScaleY) && rawScaleY !== 0 ? rawScaleY : 1,
+      anchorX: Number.isFinite(Number(entry.anchorX)) ? Number(entry.anchorX) : 0.5,
+      anchorY: Number.isFinite(Number(entry.anchorY)) ? Number(entry.anchorY) : 0.5,
+      offsetX: Number(entry.x) || 0,
+      offsetY: Number(entry.y) || 0,
+      ...(Array.isArray(metric) && metric.length === 2 ? { natW: metric[0], natH: metric[1] } : {}),
+      ...(img ? { img } : {})
+    })
+  }
+  return views
+}
+
+function extractStyleTags(roomObj) {
+  const seen = new Set()
+  const tags = []
+  for (const rawTag of asArray(roomObj?.category)) {
+    const tag = String(rawTag || '').trim()
+    // 仅提取明确的玩家可读风格系列（如 原木风 / 乡村风 / 石材风 / 研究风 / 树屋风 / 湖畔风 / 温泉风）
+    if (!tag || !tag.endsWith('风') || seen.has(tag)) continue
+    seen.add(tag)
+    tags.push(tag)
+  }
+  return tags
+}
+
+function buildFurniturePlacement(roomObj, sceneViews) {
+  if (!roomObj) return null
+  const firstView = sceneViews[0] || null
+  const w = firstView?.w || 1
+  const h = firstView?.h || 1
+  const distinctImgs = new Set(sceneViews.map(v => v.img).filter(Boolean))
+  return {
+    w,
+    h,
+    area: w * h,
+    dirs: sceneViews.length || 1,
+    hasBackView: distinctImgs.size > 1,
+    isOnFloor: roomObj.isOnFloor === true,
+    isOnWall: roomObj.isOnWall === true,
+    isOnTable: roomObj.isOnTable === true,
+    isTable: roomObj.isTable === true,
+    isCollider: roomObj.isCollider !== false,
+    hasEffect: roomObj.effectOpen === true,
+    styleTags: extractStyleTags(roomObj)
+  }
+}
+
+function buildFurnitureAction(homeItem) {
+  const type = String(homeItem?.actionType || '').trim()
+  if (!type) return null
+  const meta = FURNITURE_ACTION_META[type]
+  if (!meta) return { type, label: '', route: null, routeLabel: '' }
+  return {
+    type,
+    label: meta.label,
+    route: meta.route,
+    routeLabel: meta.routeLabel
+  }
+}
+
 function buildCraftingState(homeItem, initialNum) {
   const typeId = String(homeItem?.typeId || '')
   if (FIXED_CAMP_FACILITIES.has(typeId)) {
@@ -421,7 +531,10 @@ export function buildFurnitureData({
   rewardRes,
   levelRoomRes,
   areaRes,
-  achievementRes
+  achievementRes,
+  roomObjRes = {},
+  availableRoomObjFiles = null,
+  roomObjMetrics = {}
 }) {
   const homeItems = homeItemMapOf(homeItemRes)
   const items = itemMapOf(itemRes)
@@ -432,6 +545,7 @@ export function buildFurnitureData({
   const levelRooms = asRecord(levelRoomRes?.datas || levelRoomRes)
   const areas = asRecord(areaRes?.datas || areaRes)
   const achievements = asRecord(achievementRes?.achievement || achievementRes?.datas || achievementRes)
+  const roomObjs = asRecord(roomObjRes?.datas || roomObjRes?.roomObj || roomObjRes)
   const categories = normalizeCategories(settingRes)
   const categoryNames = categoryLookups(categories)
   const initialNums = new Map(asArray(playerInitRes?.homeItems || playerInitRes?.data?.homeItems)
@@ -477,6 +591,31 @@ export function buildFurnitureData({
     const isAcquisitionCondition = conditionId === 'rewardBox'
     const initialNum = initialNums.get(homeItem.typeId) || 0
 
+    const skins = asArray(homeItem.skin).map(skin => {
+      const skinRoomObj = skin?.roomObj ? roomObjs[String(skin.roomObj)] : null
+      const sceneViews = buildSkinSceneViews(skinRoomObj, availableRoomObjFiles, roomObjMetrics)
+      return {
+        type: skin.type || '',
+        name: skin.name || skin.type || '',
+        icon: skin.icon || '',
+        image: roomObjectPreviewImage(skin.roomObj),
+        ...(sceneViews.length ? { sceneViews } : {}),
+        desc: skin.desc || '',
+        unlock: skin.unlock === true,
+        homeLevel: skinLevel(skin),
+        isDefault: skin === defaultSkin,
+        configDefault: skin === defaultSkin
+      }
+    })
+    const primaryRoomObjId = defaultSkin?.roomObj || homeItem.roomObj || asArray(homeItem.skin)[0]?.roomObj || ''
+    const primaryRoomObj = primaryRoomObjId ? roomObjs[String(primaryRoomObjId)] : null
+    const primarySkinEntry = skins.find(s => s.isDefault && s.sceneViews?.length)
+      || skins.find(s => s.sceneViews?.length)
+    const primarySceneViews = primarySkinEntry?.sceneViews
+      || buildSkinSceneViews(primaryRoomObj, availableRoomObjFiles, roomObjMetrics)
+    const placement = buildFurniturePlacement(primaryRoomObj, primarySceneViews)
+    const action = buildFurnitureAction(homeItem)
+
     return [{
       id: homeItem.typeId,
       name: homeItem.name || homeItem.typeId,
@@ -502,17 +641,9 @@ export function buildFurnitureData({
       sellMoney: Number(homeItem.sellMoney) || 0,
       consume: buildConsume(homeItem.consume, consumes, items),
       crafting: buildCraftingState(homeItem, initialNum),
-      skins: asArray(homeItem.skin).map(skin => ({
-        type: skin.type || '',
-        name: skin.name || skin.type || '',
-        icon: skin.icon || '',
-        image: roomObjectPreviewImage(skin.roomObj),
-        desc: skin.desc || '',
-        unlock: skin.unlock === true,
-        homeLevel: skinLevel(skin),
-        isDefault: skin === defaultSkin,
-        configDefault: skin === defaultSkin
-      })),
+      ...(placement ? { placement } : {}),
+      ...(action ? { action } : {}),
+      skins,
       blueprints: blueprintsByFurniture.get(homeItem.typeId) || [],
       initialNum,
       condition: {

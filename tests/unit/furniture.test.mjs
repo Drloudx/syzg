@@ -301,3 +301,46 @@ test('current raw tables produce the formal catalog and only the four known miss
   assert.ok(sp2Furniture.every(entry => isBlacklisted({ id: entry.id, name: entry.name })))
   assert.equal(isBlacklisted({ id: 'item_50203', name: '黏糊糊友谊之像制作图' }), true)
 })
+
+test('roomObj placement metadata resolves footprint, directions, traits, style tags and existing scene WebPs', () => {
+  const data = buildFurnitureData({
+    homeItemRes: readRaw('homeItem'),
+    itemRes: readRaw('item'),
+    settingRes: readRaw('gameSetting'),
+    consumeRes: readRaw('consume'),
+    playerInitRes: readRaw('playerInit'),
+    conditionRes: readRaw('condition'),
+    taskRes: readRaw('task'),
+    rewardRes: readRaw('reward'),
+    levelRoomRes: readRaw('levelRoom'),
+    areaRes: readRaw('area'),
+    achievementRes: readRaw('achievement'),
+    roomObjRes: readRaw('roomObj')
+  })
+
+  // 所有正式家具都应具备 placement 占地信息，且不泄露 roomObj 内部字段
+  assert.ok(data.furniture.every(entry => entry.placement && entry.placement.w >= 1 && entry.placement.h >= 1))
+  assert.ok(data.furniture.flatMap(entry => entry.skins).every(skin => !Object.hasOwn(skin, 'roomObj')))
+
+  // 庭院椅子（4向可转，含背面独立贴图）
+  const chair = data.furniture.find(entry => entry.id === 'roomOutdoor_yma18_0')
+  assert.equal(chair?.placement?.dirs, 4)
+  assert.equal(chair?.placement?.hasBackView, true)
+  assert.equal(chair?.skins?.[0]?.sceneViews?.length, 4)
+  assert.notEqual(chair.skins[0].sceneViews[0].img, chair.skins[0].sceneViews[2].img)
+
+  // 锻造台（功能建筑直达链接）
+  const blacksmith = data.furniture.find(entry => entry.id === 'sysBlacksmith')
+  assert.equal(blacksmith?.action?.type, 'openBlackSmith')
+  assert.equal(blacksmith?.action?.route?.path, '/facilities')
+
+  // 产物里引用的 RoomObj 贴图应真实存在
+  const parsed = JSON.parse(readFileSync(join(projectRoot, 'public/data/parsed/furniture.json'), 'utf8'))
+  const roomObjImgs = new Set(
+    parsed.furniture.flatMap(f => (f.skins || []).flatMap(s => (s.sceneViews || []).map(v => v.img).filter(Boolean)))
+  )
+  assert.ok(roomObjImgs.size > 250, `已关联的 RoomObj 实景图数量偏少：${roomObjImgs.size}`)
+  for (const rel of roomObjImgs) {
+    assert.ok(existsSync(join(projectRoot, 'public', 'images', rel.replace(/^\/+/, ''))), `缺少实景贴图：${rel}`)
+  }
+})

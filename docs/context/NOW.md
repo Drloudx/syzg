@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-15 ｜ **最近代码提交**：随本批一并推送（含 2026-12-14 Spine 4.3/水印/页面设置 4 笔提交 + 2026-12-15 多页典籍 UI 升级与弹层修复） ｜ **分支**：`main`
+**核对时间**：2026-12-16 ｜ **最近代码提交**：本地待推送（2026-12-16 家具图鉴实景展示升级与剧情索引确定性修复；线上最近提交 `b2a84f76`） ｜ **分支**：`main`
 
 ---
 
@@ -21,9 +21,17 @@
 | 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `syzg-comments`（2026-12-13 由 `myrzg-comments` 迁移完成，旧库已留本地归档并删除） |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
 | 单测 | `npm run test:unit` 607 项全绿；`npm run test:migration` 118/118 全绿；`npx vite build` 通过 |
-| 最近重点修复 | 遗器/任务/成就/活动多页典籍 UI 升级、成就 `10803` 误拦修复（可见成就 72 条）、活动详情补齐通行证三档/伙伴试用阵容波次怪物头像与关卡直达、嵌套弹窗 `z-index` 与按钮 `visibility` 残影根治、评论区空态还原与去跳动；以及全站 Spine 4.3 升级、立绘智能水印与页面设置 |
+| 最近重点修复 | 家具图鉴实景模型展台（304 张 `RoomObj` 高清图与 4 向旋转）、系列排序与手机端筛选收口、任务剧情索引确定性构建；以及 2026-12-15 遗器/任务/成就/活动典籍 UI 升级与弹窗叠层残影根治 |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-12-10-核对)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
+
+### 本地已提交待推送（2026-12-16，详见 [2026-12-16 开发汇总](../history/dev-logs/2026-12/2026-12-16.md)）
+
+- **家具图鉴（`/furniture`）实景展示、筛选排序与详情体验升级**：
+  - 新增 [extract-room-obj-sprites.mjs](../../scripts/dev/extract-room-obj-sprites.mjs) 从 AssetBundle 与 Addressables（含 `cyyd_obj_0`）全量提取 `304 / 304` 家具实景模型图至 `public/images/RoomObj/`（净增 `303` 张、`3.57 MB`）及原生尺寸索引 `_metrics.json`；[furniture.mjs](../../scripts/parse/furniture.mjs) 与 [furnitureData.js](../../src/utils/furnitureData.js) 联结 `raw/roomObj.json` 输出 `placement`、`action` 与 `skins[].sceneViews` 并重建 [furniture.json](../../public/data/parsed/furniture.json)。
+  - 新增 [FurnitureShowcase.vue](../../src/components/FurnitureShowcase.vue)，更新 [FurnitureCard.vue](../../src/components/FurnitureCard.vue)、[FurnitureView.vue](../../src/views/FurnitureView.vue) 与 [UiImageLightbox.vue](../../src/components/ui/UiImageLightbox.vue)：支持高清实景图、2/4 向旋转（含真实背面）、多外观切换、`maxUpscale=2.2` 防小件放大发糊、默认/按系列双排序、可折叠「更多筛选」、手机端滚动提示与留白收紧、完整皮肤描述展示，并按 `BuildPanel.cs` 修正「装饰值」为摆放负荷上限占用语义。
+- **任务剧情搜索索引确定性构建**：
+  - [taskParser.js](../../src/utils/taskParser.js) 与 [check-task-data.mjs](../../scripts/dev/check-task-data.mjs) 移除 `dialog-search/{1..4}.json` 与 `task-unresolved.json` 的动态 `generatedAt` 字段，[task-dialog-search.test.mjs](../../tests/unit/task-dialog-search.test.mjs) 补充回归锁死确定性输出。
 
 ### 本次推送（2026-12-15，详见 [2026-12-15 开发汇总](../history/dev-logs/2026-12/2026-12-15.md)）
 

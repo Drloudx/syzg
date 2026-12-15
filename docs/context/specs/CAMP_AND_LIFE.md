@@ -82,19 +82,21 @@
 
 **入口** `/furniture` · **页面** `FurnitureView.vue` · **数据** `parsed/furniture.json`
 
-构建期由 `furnitureData` 联结 `homeItem/item/gameSetting/consume/playerInit/condition/task`。
+构建期由 `furnitureData` 联结 `homeItem/item/gameSetting/consume/playerInit/condition/task/roomObj` 与 `RoomObj/_metrics.json`。
 展示按图鉴规则筛出的**静态家具**，**不读取服务器解锁和库存**。
 
 | 项 | 规则 |
 | --- | --- |
-| 一级/二级分类 | 取 `homeItem.objType` |
-| `homeItem.category` | 原样保存在 `sourceTags`，表示**来源**而不是分类 |
-| 搜索 | 名称、描述、外观、图纸、材料 |
-| 筛选 | 品质、放置区域、有无图纸 |
-| 列表 | 虚拟网格；卡片和外观图消费构建期字段 |
-| 详情 | 分类、放置范围、装饰值、基础库存上限、制作消耗、默认/额外外观、图纸 |
+| 一级/二级分类 | 取 `homeItem.objType`；界面自动隐藏 0 件空二级分类（如「地毯」） |
+| `homeItem.category` | 原样保存在 `sourceTags`，表示**来源**；`*风` 条目同步归入 `placement.styleTags` |
+| 搜索 | 名称、ID、描述、外观、风格、功能说明、图纸、材料 |
+| 筛选与排序 | 品质、默认/按系列双排序（按原表 ID 前缀归组）；放置区域、摆放特性、风格系列、家具图纸收于「更多筛选」 |
+| 列表 | 虚拟网格；卡片取轻量的 `BuildItem` UI 缩略图，角标展示 `w×h`、多外观数与图纸标记 |
+| 详情展台 | `FurnitureShowcase.vue` 按需加载高清 `RoomObj` 场景图，支持 2/4 向翻转与多外观切换；大图查看传 `maxUpscale=2.2` 防小件过拉发糊 |
+| 装饰值（`dec`） | 按 `BuildPanel.cs:1099` 为场景摆放负荷占用（营地初始 `100`、随营地中心升至 `250`；房间与培育室固定 `60`；功能建筑 `0`） |
+| 详情信息 | 三宫格规格（占地 / 装饰值 / 库存上限）、摆放特性、功能设施直达、来源与条件、本体及当前外观独立描述、制作材料、外观列表、图纸 |
 | `playerInit` | 只是**初始配置量** |
-| 默认外观 | 依据 `FurnitureData.GetDefaltHomeItemSkin` |
+| 默认外观 | 依据 `FurnitureData.GetDefaltHomeItemSkin`；不在 `skin` 对象写 `roomObj` 键 |
 
 源码显式排除项与本站按「废稿」语义过滤的条目**要区分**；**不能宣称**静态全集等同客户端账号已解锁列表。
 

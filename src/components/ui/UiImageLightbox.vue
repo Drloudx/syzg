@@ -61,7 +61,11 @@ const props = defineProps({
    * 小图放大目标：最长边占视口的比例。默认 0.5（约等于用户黄框的高度比例）。
    * 传 0 关闭自动放大，纯按原尺寸 contain。
    */
-  upscaleRatio: { type: Number, default: 0.5 }
+  upscaleRatio: { type: Number, default: 0.5 },
+  /**
+   * 可选的最大放大倍率上限（如 2.2）。0 表示不限制，沿用全站默认行为。
+   */
+  maxUpscale: { type: Number, default: 0 }
 })
 const emit = defineEmits(['update:visible', 'close'])
 
@@ -97,8 +101,9 @@ const syncUpscale = () => {
     maxW = maxH = shortSide * ratio
   }
 
-  // 等比缩放到刚好装进 maxW×maxH
-  const scale = Math.min(maxW / nw, maxH / nh)
+  // 等比缩放到刚好装进 maxW×maxH，并按可选 maxUpscale 限制极小贴图的过度拉伸
+  let scale = Math.min(maxW / nw, maxH / nh)
+  if (props.maxUpscale > 0) scale = Math.min(scale, props.maxUpscale)
   upscale.value = scale > 1
   if (upscale.value) {
     upscaleW.value = Math.round(nw * scale)
