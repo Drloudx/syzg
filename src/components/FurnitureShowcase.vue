@@ -43,7 +43,7 @@
 
       <div class="furniture-portrait-section__preview stage-plain-viewport">
         <img
-          :key="`${furniture.id}-${activeSkin?.type || 'base'}-${activeView?.dir || '1'}`"
+          :key="`${furniture.id}-${activeSkin?.type || 'base'}`"
           class="showcase-sprite"
           :class="{
             'is-placeholder': isPlaceholder,
@@ -96,7 +96,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { getImageUrl, handleImageFallback } from '../utils/env.js'
 
 const props = defineProps({
@@ -179,7 +179,7 @@ const spriteMaxStyle = computed(() => {
   if (Math.max(nw, nh) >= 220) return {}
   return {
     maxWidth: `min(84%, ${Math.round(nw * 1.9)}px)`,
-    maxHeight: `min(230px, ${Math.round(nh * 1.9)}px)`
+    maxHeight: `min(100%, ${Math.round(nh * 1.9)}px)`
   }
 })
 
@@ -255,14 +255,39 @@ const handleImageLoad = event => {
   imageFailed.value = src.includes('/ui/visibility-off.svg')
 }
 
+let activePreloadRefs = []
+
+const preloadSceneImages = views => {
+  if (typeof Image === 'undefined' || !Array.isArray(views)) return
+  const seen = new Set()
+  const refs = []
+  for (const view of views) {
+    if (!view?.img) continue
+    const url = getImageUrl(view.img)
+    if (!url || seen.has(url)) continue
+    seen.add(url)
+    const img = new Image()
+    img.decoding = 'async'
+    img.src = url
+    img.decode?.().catch(() => {})
+    refs.push(img)
+  }
+  activePreloadRefs = refs
+}
+
 watch(
   () => [props.furniture?.id, props.activeSkinType],
   () => {
     directionIndex.value = 0
     imageFailed.value = false
+    preloadSceneImages(sceneViews.value)
   },
   { immediate: true }
 )
+
+onBeforeUnmount(() => {
+  activePreloadRefs = []
+})
 </script>
 
 <style scoped>
@@ -278,12 +303,12 @@ watch(
 .showcase-stage {
   position: relative;
   box-sizing: border-box;
-  min-height: 268px;
+  height: 306px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 44px 18px 42px;
+  padding: 42px 18px 42px;
   overflow: hidden;
   user-select: none;
 }
@@ -332,10 +357,10 @@ watch(
 
 .stage-plain-viewport {
   width: 100%;
+  height: 222px;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 184px;
 }
 
 .showcase-sprite {
@@ -343,10 +368,9 @@ watch(
   width: auto;
   height: auto;
   max-width: min(86%, 440px);
-  max-height: 236px;
+  max-height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 8px 12px rgba(43, 31, 21, 0.24));
-  transition: transform 0.2s ease;
 }
 
 .showcase-sprite.is-zoomable {
@@ -522,16 +546,16 @@ watch(
 
 @media (max-width: 640px) {
   .showcase-stage {
-    min-height: 236px;
-    padding: 42px 12px 40px;
+    height: 266px;
+    padding: 40px 12px 38px;
   }
 
   .stage-plain-viewport {
-    min-height: 156px;
+    height: 188px;
   }
 
   .showcase-sprite {
-    max-height: 196px;
+    max-height: 100%;
   }
 
   .showcase-action-btn {

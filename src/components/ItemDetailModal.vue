@@ -21,8 +21,10 @@
         <div class="item-tags">
           <!-- 物品 / 装备 ID 按需求隐藏（保留代码，需要时取消注释即可恢复） -->
           <!-- <UiTag class="copy-tag" @click="copyId(item.typeId)" title="点击复制 ID">ID: {{ item.typeId }}</UiTag> -->
+          <UiTag v-if="item.quality" :quality="item.quality">{{ getRarityName(item.quality) }}</UiTag>
           <UiTag v-if="categoryName">{{ categoryName }}</UiTag>
-          <UiTag v-if="item.maxNum > 1">可堆叠 ({{ item.maxNum }})</UiTag>
+          <UiTag v-if="item.maxNum > 1">堆叠 {{ item.maxNum }}</UiTag>
+          <UiTag v-if="item.sellable" tone="gold">售价 {{ item.sellPrice }} 银币</UiTag>
         </div>
       </div>
     </div>
@@ -136,14 +138,44 @@
     </UiSection>
 
     <UiSection v-if="potionInfo" title="药水毒性">
-      <UiInfoRow label="药水毒性" :value="potionInfo.toxicity" />
-      <UiInfoRow label="毒性上限" :value="potionInfo.toxicityCap" />
-      <UiInfoRow label="距毒性上限" :value="potionInfo.remainingFromZero" />
-      <UiInfoRow
-        v-if="potionInfo.toxicity > 0 && potionInfo.researchReduction > 0"
-        :label="`${potionInfo.researchName}后`"
-        :value="`${potionInfo.toxicityWithResearch} 毒性（降低 ${formatPercent(potionInfo.researchReduction)}）`"
-      />
+      <div class="potion-toxicity-card">
+        <div class="potion-meter-head">
+          <span class="potion-meter-label">单瓶毒性占比</span>
+          <strong class="potion-meter-val" :class="{ 'is-safe': potionInfo.toxicity === 0, 'is-high': potionToxicityPercent >= 40 }">
+            {{ potionInfo.toxicity }} / {{ potionInfo.toxicityCap }}
+            <em v-if="potionInfo.toxicity === 0" class="potion-safe-note">（无毒）</em>
+            <em v-else class="potion-safe-note">（{{ potionToxicityPercent }}%）</em>
+          </strong>
+        </div>
+        <div class="potion-meter-track" role="progressbar" :aria-valuenow="potionInfo.toxicity" :aria-valuemin="0" :aria-valuemax="potionInfo.toxicityCap">
+          <div
+            class="potion-meter-fill"
+            :class="{ 'is-high': potionToxicityPercent >= 40 }"
+            :style="{ width: `${potionToxicityPercent}%` }"
+          ></div>
+        </div>
+        <div v-if="potionInfo.toxicity > 0" class="potion-stat-grid">
+          <div class="potion-stat-tile">
+            <span class="potion-stat-tile__label">单瓶毒性</span>
+            <strong class="potion-stat-tile__value">{{ potionInfo.toxicity }}</strong>
+          </div>
+          <div v-if="potionInfo.researchReduction > 0" class="potion-stat-tile">
+            <span class="potion-stat-tile__label">{{ potionInfo.researchName }}后</span>
+            <strong class="potion-stat-tile__value">
+              {{ potionInfo.toxicityWithResearch }}
+              <small>（-{{ formatPercent(potionInfo.researchReduction) }}）</small>
+            </strong>
+          </div>
+          <div v-else class="potion-stat-tile">
+            <span class="potion-stat-tile__label">毒性上限</span>
+            <strong class="potion-stat-tile__value">{{ potionInfo.toxicityCap }}</strong>
+          </div>
+          <div class="potion-stat-tile">
+            <span class="potion-stat-tile__label">距上限余量</span>
+            <strong class="potion-stat-tile__value">{{ potionInfo.remainingFromZero }}</strong>
+          </div>
+        </div>
+      </div>
       <p v-if="potionInfo.toxicity > 0" class="parameter-note">当前毒性达到上限后，无法继续使用有毒药水。</p>
     </UiSection>
 
@@ -162,32 +194,78 @@
 
     <!-- 生长过程 -->
     <UiSection v-if="seedInfo?.growthStages && seedInfo.growthStages.length" title="生长过程">
-      <div class="growth-stages-panel paper-panel-solid">
-        <div
-          v-for="(stage, sIdx) in seedInfo.growthStages"
-          :key="sIdx"
-          class="growth-stage-item"
-        >
-          <div class="growth-stage-icon-wrap">
-            <img
-              :src="getImageUrl(stage.img)"
-              :alt="stage.name"
-              class="growth-stage-img"
-              loading="lazy"
-              decoding="async"
-              @error="handleImageFallback"
-            />
+      <div class="growth-stages-panel">
+        <template v-for="(stage, sIdx) in seedInfo.growthStages" :key="sIdx">
+          <div class="growth-stage-item">
+            <div class="growth-stage-icon-wrap">
+              <img
+                :src="getImageUrl(stage.img)"
+                :alt="stage.name"
+                class="growth-stage-img"
+                loading="lazy"
+                decoding="async"
+                @error="handleImageFallback"
+              />
+            </div>
+            <div class="growth-stage-name">{{ stage.name }}</div>
+            <div class="growth-stage-time">{{ stage.timeText }}</div>
           </div>
-          <div class="growth-stage-name">{{ stage.name }}</div>
-          <div class="growth-stage-time">{{ stage.timeText }}</div>
-        </div>
+          <span
+            v-if="sIdx < seedInfo.growthStages.length - 1"
+            class="growth-stage-arrow"
+            aria-hidden="true"
+          >›</span>
+        </template>
       </div>
     </UiSection>
 
     <UiSection v-if="petEggInfo" title="孵化与收益">
-      <UiInfoRow label="孵化时长" :value="petEggInfo.formattedEggTime" />
-      <UiInfoRow label="出售金币" :value="`${petEggInfo.sellPrice} 金币`" />
-      <UiInfoRow label="喂养经验" :value="`${petEggInfo.feedExp} 经验`" />
+      <div class="egg-stat-grid">
+        <div class="egg-stat-tile">
+          <span class="egg-stat-tile__label">孵化时长</span>
+          <strong class="egg-stat-tile__value">{{ petEggInfo.formattedEggTime }}</strong>
+        </div>
+        <div class="egg-stat-tile">
+          <span class="egg-stat-tile__label">出售金币</span>
+          <strong class="egg-stat-tile__value">{{ petEggInfo.sellPrice }} 金币</strong>
+        </div>
+        <div class="egg-stat-tile">
+          <span class="egg-stat-tile__label">喂养经验</span>
+          <strong class="egg-stat-tile__value">{{ petEggInfo.feedExp }} 经验</strong>
+        </div>
+      </div>
+
+      <button
+        v-if="petEggInfo.petId"
+        type="button"
+        class="egg-pet-preview-card"
+        @click="handlePetEggNavigate"
+      >
+        <span class="egg-pet-preview-thumb">
+          <img
+            v-if="petEggInfo.monImg"
+            :src="getImageUrl(`/images/PicHandBookPanel_Atlas/${petEggInfo.monImg}.webp`)"
+            :alt="petEggInfo.petName"
+            loading="lazy"
+            decoding="async"
+            @error="handleImageFallback"
+          />
+        </span>
+        <span class="egg-pet-preview-body">
+          <strong class="egg-pet-preview-name">{{ petEggInfo.petName }}</strong>
+          <span class="egg-pet-preview-tags">
+            <UiTag v-if="petEggInfo.starDisplay" :quality="petEggInfo.starDisplay">{{ petEggInfo.starDisplay }}星</UiTag>
+            <UiTag
+              v-if="petEggInfo.elementName"
+              tone="default"
+              class="egg-element-tag"
+              :class="`egg-element-tag--${petEggInfo.element}`"
+            >{{ petEggInfo.elementName }}属性</UiTag>
+            <UiTag v-if="petEggInfo.hasVariant" tone="accent">可变异</UiTag>
+          </span>
+        </span>
+        <span class="egg-pet-preview-action">查看魔物 ›</span>
+      </button>
     </UiSection>
 
     <!-- 装备属性 -->
@@ -588,30 +666,37 @@
     <!-- 用途 / 解锁内容 -->
     <UiSection v-if="unlockText || homeItemUnlocks.length" :title="usageSectionTitle">
       <div v-if="homeItemUnlocks.length" class="home-item-unlock-list">
-        <UiButton
+        <button
           v-for="unlock in homeItemUnlocks"
           :key="`${unlock.action}:${unlock.typeId}:${(unlock.skinIds || []).join(',')}`"
-          class="home-item-unlock-link"
-          variant="secondary"
+          type="button"
+          class="home-item-unlock-card"
           @click="handleHomeItemNavigate(unlock)"
         >
-          <span class="home-item-unlock-icon" :class="`quality-bg-${Number(unlock.quality) || 1}`">
+          <span class="home-item-unlock-preview" :class="`quality-bg-${Number(unlock.quality) || 1}`">
             <img
-              v-if="unlock.icon"
-              :src="getImageUrl(`/BuildItem/${unlock.icon}.webp`)"
+              v-if="unlock.previewImage || unlock.icon"
+              :src="getImageUrl(unlock.previewImage || `/BuildItem/${unlock.icon}.webp`)"
               :alt="unlock.name"
+              class="home-item-unlock-preview__img"
+              :class="{ 'is-scene': Boolean(unlock.previewImage) }"
               loading="lazy"
+              decoding="async"
+              @error="handleImageFallback"
             />
           </span>
           <span class="home-item-unlock-copy">
-            <strong>{{ unlock.name }}</strong>
+            <span class="home-item-unlock-head">
+              <strong>{{ unlock.name }}</strong>
+              <UiTag v-if="unlock.footprint" tone="default" class="home-item-unlock-size">{{ unlock.footprint }} 格</UiTag>
+            </span>
             <small v-if="unlock.skinNames?.length">
               {{ unlock.action === 'unlockHomeItemSkin' ? '解锁外观' : '同时解锁外观' }}：{{ unlock.skinNames.join('、') }}
             </small>
-            <small v-else>解锁家具</small>
+            <small v-else>解锁家具实景与制作配方</small>
           </span>
-          <span class="home-item-unlock-action">查看家具</span>
-        </UiButton>
+          <span class="home-item-unlock-action">查看家具 ›</span>
+        </button>
       </div>
       <div v-else-if="heroUnlock" class="unlock-hero-usage">
         <span>解锁角色：</span>
@@ -640,21 +725,46 @@
           <span aria-hidden="true">›</span>
         </UiButton>
       </div>
+      <button
+        v-else-if="heroStarUsage"
+        type="button"
+        class="hero-star-target-card"
+        @click="handleHeroStarNavigate"
+      >
+        <span class="hero-star-target-thumb" :class="heroStarUsage.rarity ? `quality-bg-${heroStarUsage.rarity}` : ''">
+          <img
+            :src="getImageUrl(getItemImageUrl(item))"
+            :alt="heroStarUsage.heroName"
+            loading="lazy"
+            decoding="async"
+            @error="handleImageFallback"
+          />
+        </span>
+        <span class="hero-star-target-body">
+          <strong class="hero-star-target-name">{{ heroStarUsage.heroName }}</strong>
+          <span class="hero-star-target-meta">
+            <UiTag v-if="heroStarUsage.rarity" :quality="heroStarUsage.rarity">{{ heroStarUsage.rarity }}星伙伴</UiTag>
+            <span class="hero-star-target-sub">用于角色星阶提升</span>
+          </span>
+        </span>
+        <span class="hero-star-target-action">查看角色 ›</span>
+      </button>
       <p v-else class="unlock-text">{{ unlockText }}</p>
-      <div v-if="heroStarUsage" class="star-usage-list">
+      <div v-if="heroStarUsage" class="star-usage-card">
         <div v-for="stage in heroStarUsage.stages" :key="stage.stage" class="star-usage-row">
           <span class="star-usage-label">星阶 {{ stage.stage }}</span>
-          <span class="star-usage-value">{{ stage.costs.join('、') }}</span>
+          <span class="star-usage-value">{{ stage.costs.join(' / ') }}</span>
+          <span class="star-usage-subtotal">小计 {{ stage.total }}</span>
         </div>
         <div class="star-usage-total">
-          <span>全部所需</span>
-          <strong>{{ heroStarUsage.total }}</strong>
+          <span>满星总计</span>
+          <strong>{{ heroStarUsage.total }} 碎片</strong>
         </div>
       </div>
     </UiSection>
 
-    <UiSection v-if="skinUnlock" title="皮肤立绘">
-      <template #title-end v-if="skinUnlock.modelImage">
+    <UiSection v-if="skinUnlock" title="皮肤展示">
+      <template #title-end v-if="skinSpine || skinUnlock.modelImage">
         <UiSegmentedToggle
           v-model="activeSkinTab"
           :options="skinTabOptions"
@@ -689,12 +799,19 @@
           </div>
         </div>
 
-        <!-- 战斗模型（居中展示配备地台阴影） -->
+        <!-- 战斗模型：优先播放动态 Spine 4.3 骨骼，无骨骼包或异常时自动回退静态模型图 -->
         <div
-          v-else-if="activeSkinTab === 'model' && skinUnlock.modelImage"
+          v-else-if="activeSkinTab === 'model' && (skinSpine || skinUnlock.modelImage)"
           class="skin-preview-pane skin-preview-pane--model"
         >
-          <div class="skin-model-stage">
+          <HeroSpineStage
+            v-if="skinSpine"
+            :bundle-url="skinSpine.bundleUrl"
+            :skin-name="skinSpine.skinName"
+            :fallback-image="skinUnlock.modelImage"
+            :alt="`${skinUnlock.skinName}战斗模型`"
+          />
+          <div v-else class="skin-model-stage">
             <img
               :src="getImageUrl(skinUnlock.modelImage)"
               :alt="`${skinUnlock.skinName}战斗模型`"
@@ -706,11 +823,6 @@
           </div>
         </div>
       </div>
-    </UiSection>
-
-    <!-- 基础信息 -->
-    <UiSection v-if="item.sellable" title="基础信息">
-      <UiInfoRow label="售价" :value="item.sellPrice + ' 银币'" />
     </UiSection>
 
     <!-- 伙伴赠礼偏好 -->
@@ -941,9 +1053,10 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { getImageUrl, handleImageFallback } from '../utils/env'
+import { getSkinSpineConfig } from '../utils/heroModels.js'
 import { translateJobArray, translateAttr, translateCategory, parseItemUnlocks, getItemImageUrl, getItemAcquisition, getCachedItem, getCachedItemDetail, parseRuneEffect, parseEquipGroup, parseEquipSuit, parseItemAffixes, calculateEquipAttributeRange, buildEquipAttributeItems, formatEquipAttrValue, getEquipEnhanceConfig, fetchEquipListData, fetchItemExtraData, fetchItemListData } from '../utils/itemParser'
 import { getRarityName } from '../utils/gameMappings'
 import AcquisitionRewards from './AcquisitionRewards.vue'
@@ -959,6 +1072,21 @@ import { isFacilityRecipeHidden, hasBrokenRewardPool } from '../config/blacklist
 import { resolveItemRelations, resolveSimilarItems } from '../utils/relationData.js'
 import { UiModal, UiSection, UiTag, UiInfoRow, UiButton, UiFilterPill, UiStatGrid, UiRewardCard, UiAccordion, UiBackToTop, UiItemCard, UiSegmentedToggle, UiImageLightbox } from './ui/index.js'
 import CommentsPanel from './CommentsPanel.vue'
+
+let itemSkinSpineStagePreload = null
+function loadHeroSpineStage() {
+  if (!itemSkinSpineStagePreload) {
+    itemSkinSpineStagePreload = import('./heroes/HeroSpineStage.vue').catch(err => {
+      itemSkinSpineStagePreload = null
+      throw err
+    })
+  }
+  return itemSkinSpineStagePreload
+}
+const HeroSpineStage = defineAsyncComponent({
+  loader: loadHeroSpineStage,
+  delay: 0
+})
 
 const props = defineProps({
   visible: {
@@ -1137,11 +1265,23 @@ const unlockText = computed(() => {
 const heroStarUsage = computed(() => resolvedItem.value?.heroStarUsage || null)
 const heroUnlock = computed(() => resolvedItem.value?.heroUnlock || null)
 const skinUnlock = computed(() => resolvedItem.value?.skinUnlock || null)
+const skinSpine = computed(() => {
+  const id = skinUnlock.value?.skinTypeId
+  return id ? getSkinSpineConfig(id) : null
+})
 const activeSkinTab = ref('portrait')
 const skinTabOptions = [
   { value: 'portrait', label: '完整立绘' },
   { value: 'model', label: '战斗模型' }
 ]
+
+watch(
+  () => [props.visible, skinSpine.value?.bundleUrl],
+  ([vis, bundleUrl]) => {
+    if (vis && bundleUrl) loadHeroSpineStage().catch(() => {})
+  },
+  { immediate: true }
+)
 
 const skinLightboxVisible = ref(false)
 const skinLightboxSrc = computed(() => {
@@ -1160,6 +1300,11 @@ const openSkinLightbox = () => {
 const homeItemUnlocks = computed(() => (resolvedItem.value?.homeItemUnlocks || [])
   .filter(unlock => unlock?.typeId && unlock.catalogVisible !== false))
 const potionInfo = computed(() => resolvedItem.value?.potionInfo || null)
+const potionToxicityPercent = computed(() => {
+  const info = potionInfo.value
+  if (!info || !info.toxicityCap) return 0
+  return Math.min(100, Math.max(0, Math.round((Number(info.toxicity) / Number(info.toxicityCap)) * 100)))
+})
 const seedInfo = computed(() => resolvedItem.value?.seedInfo || null)
 const petEggInfo = computed(() => resolvedItem.value?.petEggInfo || null)
 const smithingRecipes = computed(() => resolvedItem.value?.smithing?.recipes || [])
@@ -1176,10 +1321,26 @@ const handleHomeItemNavigate = unlock => {
     .finally(() => emit('update:visible', false))
 }
 
+const handlePetEggNavigate = () => {
+  const petId = petEggInfo.value?.petId
+  if (!petId) return
+  router
+    .push({ path: '/pets', query: { id: petId } })
+    .finally(() => emit('update:visible', false))
+}
+
 const handleHeroNavigate = () => {
   const heroTypeId = heroUnlock.value?.heroTypeId
   if (!heroTypeId) return
   router.push({ path: '/heroes', query: { id: heroTypeId } })
+}
+
+const handleHeroStarNavigate = () => {
+  const heroTypeId = heroStarUsage.value?.heroTypeId
+  if (!heroTypeId) return
+  router
+    .push({ path: '/heroes', query: { id: heroTypeId } })
+    .finally(() => emit('update:visible', false))
 }
 
 const handleSkinNavigate = () => {
@@ -2148,7 +2309,7 @@ onBeforeUnmount(cancelBodyScrollRestore)
   align-items: center;
   gap: 12px;
   padding: 8px 2px;
-  border-bottom: 1px dashed var(--border-soft, rgba(143, 115, 81, 0.45));
+  border-bottom: 1px solid var(--border-faint, rgba(143, 115, 81, 0.28));
 }
 .relic-shape-row__label { flex-shrink: 0; font-weight: 700; font-size: 14px; color: var(--text-muted, #6b5134); }
 .relic-shape {
@@ -2323,15 +2484,17 @@ onBeforeUnmount(cancelBodyScrollRestore)
 }
 .book-content-box {
   margin-bottom: 12px;
-  padding: 12px 14px;
+  padding: 14px 16px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.34));
+  border-radius: 6px;
 }
 .book-para {
   font-size: 14px;
-  line-height: 1.75;
+  line-height: 1.85;
   color: var(--text-main, #3e2a14);
-  margin: 0 0 8px;
-  text-indent: 2em;
-  text-align: justify;
+  margin: 0 0 10px;
+  text-align: left;
 }
 .book-para:last-child {
   margin-bottom: 0;
@@ -2344,7 +2507,7 @@ onBeforeUnmount(cancelBodyScrollRestore)
   gap: 10px;
   margin-top: 8px;
   padding: 7px 2px;
-  border-bottom: 1px dashed var(--border-soft, rgba(143, 115, 81, 0.45));
+  border-bottom: 1px solid var(--border-faint, rgba(143, 115, 81, 0.28));
   color: var(--text-muted, #6b5134);
   font-size: 14px;
   font-weight: 700;
@@ -2361,7 +2524,7 @@ onBeforeUnmount(cancelBodyScrollRestore)
   align-items: center;
   gap: 10px;
   padding: 7px 2px;
-  border-bottom: 1px dashed var(--border-soft, rgba(143, 115, 81, 0.45));
+  border-bottom: 1px solid var(--border-faint, rgba(143, 115, 81, 0.28));
   color: var(--text-muted, #6b5134);
   font-size: 14px;
   font-weight: 700;
@@ -2381,12 +2544,12 @@ onBeforeUnmount(cancelBodyScrollRestore)
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 400px;
-  overflow: hidden;
+  min-height: 360px;
+  overflow: visible;
   border-width: 1px;
   border-style: solid;
-  border-radius: 4px;
-  background: rgba(122, 154, 153, 0.08);
+  border-radius: 8px;
+  background: var(--paper-soft, #eadcc3);
   position: relative;
 }
 
@@ -2401,6 +2564,8 @@ onBeforeUnmount(cancelBodyScrollRestore)
 
 .skin-preview-pane--portrait {
   height: 440px;
+  overflow: hidden;
+  border-radius: 7px;
   cursor: zoom-in;
   user-select: none;
 }
@@ -2452,8 +2617,13 @@ onBeforeUnmount(cancelBodyScrollRestore)
 .skin-preview-pane--model {
   align-items: center;
   justify-content: center;
-  height: 440px;
-  padding: 24px;
+  height: 368px;
+  padding: 12px 16px;
+  box-sizing: border-box;
+}
+
+.skin-preview-pane--model :deep(.hero-spine-stage) {
+  height: 100%;
 }
 
 .skin-model-stage {
@@ -2506,13 +2676,13 @@ onBeforeUnmount(cancelBodyScrollRestore)
 }
 .recipe-modal-craft-note {
   margin-top: 8px;
-  padding: 5px 10px;
+  padding: 7px 12px;
   font-size: 12px;
   line-height: 1.55;
   color: var(--text-main, #3e2a14);
-  background: color-mix(in srgb, var(--text-main, #3e2a14) 6%, transparent);
-  border-left: 3px solid var(--accent, #557574);
-  border-radius: 4px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.34));
+  border-radius: 6px;
 }
 .ingredient-chip {
   display: flex;
@@ -2653,14 +2823,14 @@ onBeforeUnmount(cancelBodyScrollRestore)
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 8px 10px;
-  background: rgba(122, 154, 153, 0.07);
-  border: 1px dashed rgba(122, 154, 153, 0.35);
-  border-radius: 4px;
+  padding: 9px 11px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.34));
+  border-radius: 6px;
 }
 .dark-mode .affix-summon-card {
-  background: rgba(122, 154, 153, 0.12);
-  border-color: rgba(147, 179, 178, 0.3);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(164, 130, 86, 0.28);
 }
 .affix-summon-card .mechanics-row {
   display: grid;
@@ -3001,40 +3171,68 @@ onBeforeUnmount(cancelBodyScrollRestore)
 .home-item-unlock-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.home-item-unlock-link {
-  width: 100%;
-  min-height: 66px;
-  display: grid;
-  grid-template-columns: 50px minmax(0, 1fr) auto;
-  align-items: center;
   gap: 10px;
-  padding: 7px;
-  text-align: left;
 }
 
-.home-item-unlock-icon {
-  width: 50px;
-  aspect-ratio: 1;
+.home-item-unlock-card {
+  width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
+  background: var(--paper-soft, #eadcc3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.home-item-unlock-card:hover {
+  border-color: rgba(168, 125, 52, 0.78);
+  box-shadow: 0 3px 10px rgba(43, 31, 21, 0.12);
+  transform: translateY(-1px);
+}
+
+.home-item-unlock-preview {
+  width: 96px;
+  height: 76px;
+  border-radius: 6px;
+  border: 1px solid rgba(43, 31, 21, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  padding: 6px;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
-.home-item-unlock-icon img {
-  width: 90%;
-  height: 90%;
+.home-item-unlock-preview__img {
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
+  display: block;
+}
+
+.home-item-unlock-preview__img.is-scene {
+  filter: drop-shadow(0 3px 5px rgba(43, 31, 21, 0.25));
 }
 
 .home-item-unlock-copy {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
+}
+
+.home-item-unlock-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .home-item-unlock-copy strong,
@@ -3044,7 +3242,12 @@ onBeforeUnmount(cancelBodyScrollRestore)
 
 .home-item-unlock-copy strong {
   color: var(--text-main, #3e2a14);
-  font-size: 14px;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.home-item-unlock-size {
+  font-size: 11px;
 }
 
 .home-item-unlock-copy small {
@@ -3055,21 +3258,209 @@ onBeforeUnmount(cancelBodyScrollRestore)
 
 .home-item-unlock-action {
   color: var(--accent-ink, #557574);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   white-space: nowrap;
 }
 
+:global(.dark-mode) .home-item-unlock-action,
+:global(.dark-theme) .home-item-unlock-action {
+  color: var(--accent-bright, #9ec9c5);
+}
+
 @media (max-width: 480px) {
-  .home-item-unlock-link {
-    grid-template-columns: 46px minmax(0, 1fr);
+  .home-item-unlock-card {
+    grid-template-columns: 78px minmax(0, 1fr);
+    padding: 8px 10px 8px 8px;
   }
 
-  .home-item-unlock-icon {
-    width: 46px;
+  .home-item-unlock-preview {
+    width: 78px;
+    height: 66px;
   }
 
   .home-item-unlock-action {
+    grid-column: 2;
+  }
+}
+
+/* 魔物蛋：三宫格收益 + 孵化魔物预览卡 */
+.egg-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.egg-stat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: 6px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.34));
+  text-align: center;
+}
+
+.egg-stat-tile__label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted, #6b5134);
+}
+
+.egg-stat-tile__value {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-main, #3e2a14);
+}
+
+.egg-pet-preview-card {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
+  background: var(--paper-soft, #eadcc3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.egg-pet-preview-card:hover {
+  border-color: rgba(168, 125, 52, 0.78);
+  box-shadow: 0 3px 10px rgba(43, 31, 21, 0.12);
+  transform: translateY(-1px);
+}
+
+.egg-pet-preview-thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: 6px;
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.32));
+  background: rgba(43, 31, 21, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.egg-pet-preview-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(43, 31, 21, 0.24));
+}
+
+.egg-pet-preview-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.egg-pet-preview-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-main, #3e2a14);
+}
+
+.egg-pet-preview-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.egg-element-tag.egg-element-tag--1 {
+  color: #1c5b88;
+  background: rgba(28, 91, 136, 0.12);
+  border-color: rgba(28, 91, 136, 0.36);
+}
+.egg-element-tag.egg-element-tag--2 {
+  color: #9a2b20;
+  background: rgba(154, 43, 32, 0.11);
+  border-color: rgba(154, 43, 32, 0.35);
+}
+.egg-element-tag.egg-element-tag--3 {
+  color: #2e6938;
+  background: rgba(46, 105, 56, 0.12);
+  border-color: rgba(46, 105, 56, 0.35);
+}
+.egg-element-tag.egg-element-tag--4 {
+  color: #784c20;
+  background: rgba(120, 76, 32, 0.12);
+  border-color: rgba(120, 76, 32, 0.35);
+}
+:global(.dark-mode) .egg-element-tag.egg-element-tag--1,
+:global(.dark-theme) .egg-element-tag.egg-element-tag--1 {
+  color: #72c4f8;
+  background: rgba(114, 196, 248, 0.16);
+  border-color: rgba(114, 196, 248, 0.38);
+}
+:global(.dark-mode) .egg-element-tag.egg-element-tag--2,
+:global(.dark-theme) .egg-element-tag.egg-element-tag--2 {
+  color: #f48c84;
+  background: rgba(244, 140, 132, 0.16);
+  border-color: rgba(244, 140, 132, 0.38);
+}
+:global(.dark-mode) .egg-element-tag.egg-element-tag--3,
+:global(.dark-theme) .egg-element-tag.egg-element-tag--3 {
+  color: #85df96;
+  background: rgba(133, 223, 150, 0.16);
+  border-color: rgba(133, 223, 150, 0.38);
+}
+:global(.dark-mode) .egg-element-tag.egg-element-tag--4,
+:global(.dark-theme) .egg-element-tag.egg-element-tag--4 {
+  color: #e2b074;
+  background: rgba(226, 176, 116, 0.16);
+  border-color: rgba(226, 176, 116, 0.38);
+}
+
+.egg-pet-preview-action {
+  color: var(--accent-ink, #557574);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:global(.dark-mode) .egg-pet-preview-action,
+:global(.dark-theme) .egg-pet-preview-action {
+  color: var(--accent-bright, #9ec9c5);
+}
+
+@media (max-width: 480px) {
+  .egg-stat-grid {
+    gap: 6px;
+  }
+
+  .egg-stat-tile {
+    padding: 8px 4px;
+  }
+
+  .egg-stat-tile__value {
+    font-size: 13px;
+  }
+
+  .egg-pet-preview-card {
+    grid-template-columns: 56px minmax(0, 1fr);
+    padding: 8px 10px 8px 8px;
+  }
+
+  .egg-pet-preview-thumb {
+    width: 56px;
+    height: 56px;
+  }
+
+  .egg-pet-preview-action {
     grid-column: 2;
   }
 }
@@ -3100,34 +3491,273 @@ onBeforeUnmount(cancelBodyScrollRestore)
   text-underline-offset: 3px;
 }
 
-.star-usage-list {
-  margin-top: 10px;
-  border-top: 1px solid var(--border-faint, rgba(143, 115, 81, 0.25));
+/* 药水毒性进度条 + 三宫格 */
+.potion-toxicity-card {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.34));
 }
-.star-usage-row,
-.star-usage-total {
-  display: grid;
-  grid-template-columns: minmax(72px, auto) minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  min-height: 38px;
-  padding: 6px 2px;
-  border-bottom: 1px solid var(--border-faint, rgba(143, 115, 81, 0.2));
-  font-size: 14px;
+
+.potion-meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
 }
-.star-usage-label,
-.star-usage-total span {
-  color: var(--text-secondary, #735c42);
-}
-.star-usage-value,
-.star-usage-total strong {
-  color: var(--text-main, #3e2a14);
-  text-align: right;
+
+.potion-meter-label {
+  font-size: 12.5px;
   font-weight: 700;
+  color: var(--text-muted, #6b5134);
+}
+
+.potion-meter-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main, #3e2a14);
+}
+
+.potion-meter-val.is-safe {
+  color: #2e6938;
+}
+
+.potion-meter-val.is-high {
+  color: #9a2b20;
+}
+
+:global(.dark-mode) .potion-meter-val.is-safe,
+:global(.dark-theme) .potion-meter-val.is-safe {
+  color: #85df96;
+}
+
+:global(.dark-mode) .potion-meter-val.is-high,
+:global(.dark-theme) .potion-meter-val.is-high {
+  color: #f48c84;
+}
+
+.potion-safe-note {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted, #6b5134);
+}
+
+.potion-meter-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(43, 31, 21, 0.12);
+  overflow: hidden;
+}
+
+:global(.dark-mode) .potion-meter-track,
+:global(.dark-theme) .potion-meter-track {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.potion-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #7c5188;
+  transition: width 0.2s ease;
+}
+
+.potion-meter-fill.is-high {
+  background: #a53d34;
+}
+
+.potion-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.potion-stat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 6px;
+  border-radius: 6px;
+  background: rgba(43, 31, 21, 0.05);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.24));
+  text-align: center;
+}
+
+.potion-stat-tile__label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted, #6b5134);
+}
+
+.potion-stat-tile__value {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main, #3e2a14);
+}
+
+.potion-stat-tile__value small {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted, #6b5134);
+}
+
+@media (max-width: 480px) {
+  .potion-stat-grid {
+    gap: 6px;
+  }
+  .potion-stat-tile {
+    padding: 7px 4px;
+  }
+  .potion-stat-tile__value {
+    font-size: 12.5px;
+  }
+}
+
+/* 角色碎片：角色直达条 + 星阶消耗卡片 */
+.hero-star-target-card {
+  width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 8px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.45));
+  background: var(--paper-soft, #eadcc3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.hero-star-target-card:hover {
+  border-color: rgba(168, 125, 52, 0.78);
+  box-shadow: 0 3px 10px rgba(43, 31, 21, 0.12);
+  transform: translateY(-1px);
+}
+
+.hero-star-target-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  border: 1px solid rgba(43, 31, 21, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 3px;
+  box-sizing: border-box;
+}
+
+.hero-star-target-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.hero-star-target-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hero-star-target-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-main, #3e2a14);
+}
+
+.hero-star-target-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hero-star-target-sub {
+  font-size: 12px;
+  color: var(--text-muted, #6b5134);
+}
+
+.hero-star-target-action {
+  color: var(--accent-ink, #557574);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:global(.dark-mode) .hero-star-target-action,
+:global(.dark-theme) .hero-star-target-action {
+  color: var(--accent-bright, #9ec9c5);
+}
+
+.star-usage-card {
+  margin-top: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.34));
+  background: var(--paper-soft, #eadcc3);
+  overflow: hidden;
+}
+
+.star-usage-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-faint, rgba(143, 115, 81, 0.22));
+  font-size: 13px;
+}
+
+.star-usage-label {
+  color: var(--text-muted, #6b5134);
+  font-weight: 700;
+}
+
+.star-usage-value {
+  color: var(--text-main, #3e2a14);
+  font-weight: 600;
+  text-align: center;
   overflow-wrap: anywhere;
 }
+
+.star-usage-subtotal {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted, #6b5134);
+  white-space: nowrap;
+}
+
 .star-usage-total {
-  border-bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(43, 31, 21, 0.05);
+  font-size: 13.5px;
+}
+
+.star-usage-total span {
+  color: var(--text-muted, #6b5134);
+  font-weight: 700;
+}
+
+.star-usage-total strong {
+  color: var(--accent-ink, #557574);
+  font-weight: 700;
+}
+
+:global(.dark-mode) .star-usage-total strong,
+:global(.dark-theme) .star-usage-total strong {
+  color: var(--accent-bright, #9ec9c5);
 }
 
 /* 获取途径 */
@@ -3427,10 +4057,24 @@ onBeforeUnmount(cancelBodyScrollRestore)
 /* 种子生长过程面板 */
 .growth-stages-panel {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-around;
+  align-items: center;
+  justify-content: space-between;
   padding: 16px 14px 14px;
-  gap: 12px;
+  gap: 6px;
+  border-radius: 8px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.34));
+}
+
+.growth-stage-arrow {
+  flex-shrink: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--border-color, #8f7351);
+  opacity: 0.72;
+  margin-bottom: 18px;
+  user-select: none;
 }
 
 .growth-stage-item {
@@ -3482,7 +4126,11 @@ onBeforeUnmount(cancelBodyScrollRestore)
 @media (max-width: 640px) {
   .growth-stages-panel {
     padding: 12px 6px 10px;
-    gap: 4px;
+    gap: 2px;
+  }
+  .growth-stage-arrow {
+    font-size: 14px;
+    margin-bottom: 14px;
   }
   .growth-stage-icon-wrap {
     height: 48px;

@@ -480,7 +480,7 @@ export function buildItemData(maps) {
 
   items.forEach(item => {
     if (smithingData[item.typeId]) item.smithing = { facilityId: 'sysBlacksmith', facilityName: '锻造台', recipes: smithingData[item.typeId] }
-    item.homeItemUnlocks = resolveHomeItemUnlocks(item, homeItemRes)
+    item.homeItemUnlocks = resolveHomeItemUnlocks(item, homeItemRes, maps.roomObjRes, maps.availableRoomObjFiles)
     const category = item.category || []
     if (Number(category[0]) === 2 && item.name && item.name.includes('宝箱')) {
       item.category = [2, 25]
@@ -562,8 +562,16 @@ export function buildItemData(maps) {
 
     if (Number(category[0]) === 6 && pets[item.typeId]) {
       const pet = pets[item.typeId]
+      const elementNames = { 1: '水', 2: '火', 3: '风', 4: '地' }
+      const petElement = Number(pet.element) || 0
       item.petEggInfo = {
+        petId: pet.typeId || '',
         petName: pet.name || item.name,
+        monImg: pet.monImg || '',
+        starDisplay: (Number(pet.star) || 1) + 2,
+        element: petElement,
+        elementName: elementNames[petElement] || '',
+        hasVariant: Array.isArray(pet.variants) && pet.variants.length > 0,
         eggTime: Number(pet.eggTime) || 0,
         formattedEggTime: formatDuration(pet.eggTime),
         sellPrice: Number(pet.sellPrice) || 0,

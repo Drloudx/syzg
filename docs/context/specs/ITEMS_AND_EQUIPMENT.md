@@ -41,6 +41,16 @@
 - 来源条目**只在有真实目标时**提供跳转。
 - 正常关闭详情恢复原位置，冷链接再定位目标；**不能因追加 `itemId` 重建列表或强制回顶部**。
 
+### 详情展示约定
+
+- 顶部头卡展示品质 `UiTag`、分类、堆叠与售价，**不单拆**仅含售价一行的「基础信息」区块。
+- 皮肤解锁道具（`skinUnlock`）：「战斗模型」优先经 `getSkinSpineConfig` 异步加载 `HeroSpineStage` 动态骨骼，无骨骼或异常时回退 `skinUnlock.modelImage`。
+- 家具图纸/外观道具（`homeItemUnlocks`）：构建期联结 `roomObj.json` 写入 `previewImage`（`/RoomObj/*.webp`）与 `footprint`，仅写入 `items-extra.json`（不进 `items-list.json`）。
+- 魔物蛋（`petEggInfo`）：构建期补齐 `petId / monImg / starDisplay / element / elementName / hasVariant`（仅写入 `items-extra.json`），展示三宫格收益与直达 `/pets` 的魔物预览卡。
+- 可开启礼盒/宝箱（`AcquisitionRewards.vue`）：将 `rate=1`、`num=1` 且单项 `actualProb=1` 的确定必得组归并为同一「固定必得」区块并置顶；多组独立结算时顶部展示结算摘要并用分区卡分隔各掉落池。
+- 药水（`potionInfo`）展示毒性占比条与三宫格指标；角色碎片（`heroStarUsage`）展示可点击伙伴头像直达卡（跳转 `/heroes`）与带每阶小计的星阶消耗卡；种子生长阶段间展示流向箭头 `›`。
+- 详情内提示卡、词缀召唤物/实机机制卡与分隔线统一四周细边框平铺风格，**不新增**粗左饰条与青灰虚线框。
+
 ### 获取途径的粒度
 
 来源按 `type` 分组成折叠块。**展示粒度按「材料 / 装备」两类分**，判据是 `category` 含 `4`

@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-16 ｜ **最近代码提交**：本地待推送（2026-12-16 魔物/怪物第一期动态 Spine 展台、家具图鉴实景展示升级与剧情索引确定性修复；线上最近提交 `b2a84f76`） ｜ **分支**：`main`
+**核对时间**：2026-12-16 ｜ **最近代码提交**：已推送 `origin/main`（2026-12-16 家具实景、魔物/怪物第一期动态 Spine 与物品详情/宝箱全面升级） ｜ **分支**：`main`
 
 ---
 
@@ -21,18 +21,21 @@
 | 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `syzg-comments`（2026-12-13 由 `myrzg-comments` 迁移完成，旧库已留本地归档并删除） |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
 | 单测 | `npm run test:unit` 607 项全绿；`npm run test:migration` 118/118 全绿；`npx vite build` 通过 |
-| 最近重点修复 | 魔物/怪物图鉴第一期 Spine 4.3 动态模型展台（77 套生物 `.sbp` + 6 套复用角色包，含 WebGL 切换保活与改模立绘修正）、家具图鉴实景模型展台（304 张 `RoomObj` 高清图与 4 向旋转）、任务剧情索引确定性构建；以及 2026-12-15 遗器/任务/成就/活动典籍 UI 升级与弹窗叠层残影根治 |
+| 最近重点修复 | 物品详情与宝箱分组全面升级（皮肤动态 Spine、图纸实景卡、魔物蛋预览、药水毒性条、碎片直达、礼盒必得归并）、魔物/怪物第一期 Spine 4.3 动态展台（77 套生物 `.sbp` + 6 套复用包、WebGL 切换保活与改模立绘修正）、家具图鉴 304 实景展台与 4 向防闪烁旋转、任务剧情索引确定性构建 |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-12-10-核对)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
 
-### 本地已提交待推送（2026-12-16，详见 [2026-12-16 开发汇总](../history/dev-logs/2026-12/2026-12-16.md)）
+### 本次推送（2026-12-16，详见 [2026-12-16 开发汇总](../history/dev-logs/2026-12/2026-12-16.md)）
 
+- **物品详情（[ItemDetailModal.vue](../../src/components/ItemDetailModal.vue)）与可开启礼盒/宝箱（[AcquisitionRewards.vue](../../src/components/AcquisitionRewards.vue)）升级**：
+  - [items.mjs](../../scripts/parse/items.mjs)、[furnitureData.js](../../src/utils/furnitureData.js) 与 [itemParser.js](../../src/utils/itemParser.js) 构建期预写入家具图纸 `previewImage/footprint` 与魔物蛋预览字段至 `items-extra.json`（`+20.4 KB`，首屏 `items-list.json` `0` 增量、运行期 `0` 新增表请求）。
+  - 皮肤道具「战斗模型」接入异步 `HeroSpineStage` 动态骨骼；家具图纸展示 `96×76` 实景预览卡；魔物蛋升级为三宫格收益 + 孵化魔物直达卡；药水展示毒性进度条 + 三宫格；角色碎片新增角色头像直达卡与带每阶小计的星阶消耗卡；顶部头卡合并品质标签与售价并移除单行「基础信息」分段；清理残留粗左饰条与青灰虚线框；[AcquisitionRewards.vue](../../src/components/AcquisitionRewards.vue) 归并确定必得组为置顶「固定必得」，多组掉落池补齐结算摘要与分区卡。
 - **魔物图鉴（`/pets`）与怪物图鉴（`/monsters`）第一期动态 Spine 4.3 展台与详情 UI 升级**：
   - 新增 [pack-creature-spines.mjs](../../scripts/dev/pack-creature-spines.mjs) 跨 Addressables 清单提取并打包 `77 / 77` 套生物 `.sbp` 至 `public/images/spine/creatures/`（`24.13 MB`，按骨架名精确匹配 `.skel/.atlas` 防止召唤物覆盖），复用 `6` 套已有角色 `.sbp`；[shared.mjs](../../scripts/parse/shared.mjs)、[pets.mjs](../../scripts/parse/pets.mjs)、[petParser.js](../../src/utils/petParser.js)、[monsters.mjs](../../scripts/parse/monsters.mjs) 与 [monsterParser.js](../../src/utils/monsterParser.js) 完成全量宠物（`42` 普通 + `22` 变异）与全量首领（`46` 正式 + `17` 额外）骨骼绑定，并修正 `042` 安瑟恩单元、`021_elite` 与 `mon_094_01` 的改模旧立绘错配。
   - [PetsView.vue](../../src/views/PetsView.vue) 与 [MonsterDetailModal.vue](../../src/components/MonsterDetailModal.vue) 升级详情顶部展台为典籍卡片并接入异步 [HeroSpineStage.vue](../../src/components/heroes/HeroSpineStage.vue)（「图鉴 / 模型」及宠物「普通 / 变异」切换、去虚线框与粗左饰条、统一高对比度元素色板）；[HeroSpineStage.vue](../../src/components/heroes/HeroSpineStage.vue) 修复同画布切换形态/皮肤误调 `dropContext()` 导致的 WebGL 丢失白屏问题，[gachaSpinePlayer.js](../../src/utils/gachaSpinePlayer.js) 与 [heroSpineAnimations.js](../../src/utils/heroSpineAnimations.js) 补齐生物皮肤容错与动作映射；[hero-spine-animations.test.mjs](../../tests/unit/hero-spine-animations.test.mjs) 覆盖全部 `208` 处绑定 / `88` 个唯一 `.sbp` 真实解析校验。
 - **家具图鉴（`/furniture`）实景展示、筛选排序与详情体验升级**：
   - 新增 [extract-room-obj-sprites.mjs](../../scripts/dev/extract-room-obj-sprites.mjs) 从 AssetBundle 与 Addressables（含 `cyyd_obj_0`）全量提取 `304 / 304` 家具实景模型图至 `public/images/RoomObj/`（净增 `303` 张、`3.57 MB`）及原生尺寸索引 `_metrics.json`；[furniture.mjs](../../scripts/parse/furniture.mjs) 与 [furnitureData.js](../../src/utils/furnitureData.js) 联结 `raw/roomObj.json` 输出 `placement`、`action` 与 `skins[].sceneViews` 并重建 [furniture.json](../../public/data/parsed/furniture.json)。
-  - 新增 [FurnitureShowcase.vue](../../src/components/FurnitureShowcase.vue)，更新 [FurnitureCard.vue](../../src/components/FurnitureCard.vue)、[FurnitureView.vue](../../src/views/FurnitureView.vue) 与 [UiImageLightbox.vue](../../src/components/ui/UiImageLightbox.vue)：支持高清实景图、2/4 向旋转（含真实背面）、多外观切换、`maxUpscale=2.2` 防小件放大发糊、默认/按系列双排序、可折叠「更多筛选」、手机端滚动提示与留白收紧、完整皮肤描述展示，并按 `BuildPanel.cs` 修正「装饰值」为摆放负荷上限占用语义。
+  - 新增 [FurnitureShowcase.vue](../../src/components/FurnitureShowcase.vue)，更新 [FurnitureCard.vue](../../src/components/FurnitureCard.vue)、[FurnitureView.vue](../../src/views/FurnitureView.vue) 与 [UiImageLightbox.vue](../../src/components/ui/UiImageLightbox.vue)：支持高清实景图、2/4 向预加载防闪烁锁高旋转（含真实背面）、多外观切换、`maxUpscale=2.2` 防小件放大发糊、默认/按系列双排序、可折叠「更多筛选」、手机端滚动提示与留白收紧、完整皮肤描述展示，并按 `BuildPanel.cs` 修正「装饰值」为摆放负荷上限占用语义。
 - **任务剧情搜索索引确定性构建**：
   - [taskParser.js](../../src/utils/taskParser.js) 与 [check-task-data.mjs](../../scripts/dev/check-task-data.mjs) 移除 `dialog-search/{1..4}.json` 与 `task-unresolved.json` 的动态 `generatedAt` 字段，[task-dialog-search.test.mjs](../../tests/unit/task-dialog-search.test.mjs) 补充回归锁死确定性输出。
 

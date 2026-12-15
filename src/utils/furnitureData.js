@@ -110,9 +110,10 @@ export function isFurnitureCatalogEntry(homeItem) {
  * Resolve only the two item actions consumed by BackpackServerData. Relations
  * are keyed exclusively by useActionPara.homeItems[].typeId, never by names.
  */
-export function resolveHomeItemUnlocks(item, homeItemRes) {
+export function resolveHomeItemUnlocks(item, homeItemRes, roomObjRes = null, availableRoomObjFiles = null) {
   if (!item || !FURNITURE_ACTIONS.has(item.useAction)) return []
   const homeItems = homeItemMapOf(homeItemRes)
+  const roomObjs = roomObjRes ? asRecord(roomObjRes?.datas || roomObjRes) : null
 
   return asArray(item.useActionPara?.homeItems).flatMap(reference => {
     const typeId = String(reference?.typeId || '')
@@ -124,14 +125,30 @@ export function resolveHomeItemUnlocks(item, homeItemRes) {
       asArray(homeItem.skin).find(skin => skin?.type === skinId) || null
     )
     const firstSkin = resolvedSkins[0]
+    const defaultSkin = pickDefaultHomeItemSkin(homeItem, null, 0)
     const icon = item.useAction === 'unlockHomeItemSkin'
       ? (firstSkin?.icon || '')
       : (homeItem.icon || '')
+
+    const previewFields = {}
+    if (roomObjs) {
+      const targetRoomObjId = item.useAction === 'unlockHomeItemSkin'
+        ? (firstSkin?.roomObj || defaultSkin?.roomObj || homeItem.roomObj || '')
+        : (defaultSkin?.roomObj || homeItem.roomObj || asArray(homeItem.skin)[0]?.roomObj || '')
+      const targetRoomObj = targetRoomObjId ? roomObjs[String(targetRoomObjId)] : null
+      const views = buildSkinSceneViews(targetRoomObj, availableRoomObjFiles)
+      const previewImage = views[0]?.img || roomObjectPreviewImage(targetRoomObjId) || ''
+      const w = Number(views[0]?.w) || Number(targetRoomObj?.dir1?.size?.[0]) || 0
+      const h = Number(views[0]?.h) || Number(targetRoomObj?.dir1?.size?.[1]) || 0
+      if (previewImage) previewFields.previewImage = previewImage
+      if (w > 0 && h > 0) previewFields.footprint = `${w}×${h}`
+    }
 
     return [{
       typeId,
       name: homeItem.name || typeId,
       icon,
+      ...previewFields,
       quality: Number(homeItem.quality) || 0,
       action: item.useAction,
       skinIds,
