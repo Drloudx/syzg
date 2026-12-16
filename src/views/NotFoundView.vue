@@ -91,6 +91,7 @@
 import { useRouter } from 'vue-router'
 import { UiButton } from '../components/ui/index.js'
 import { getImageUrl } from '../utils/env.js'
+import { ENABLE_GACHA_SIMULATOR } from '../config/featureFlags.js'
 
 const router = useRouter()
 
@@ -102,7 +103,9 @@ const shortcutList = [
   { name: '怪物图鉴', path: '/monsters' },
   { name: '魔物收益', path: '/petseggs' },
   { name: '词条百科', path: '/glossary' },
-  { name: '招募模拟', path: '/gacha' }
+  ENABLE_GACHA_SIMULATOR
+    ? { name: '招募模拟', path: '/gacha' }
+    : { name: '伤害计算', path: '/damage' }
 ]
 
 const goHome = () => {

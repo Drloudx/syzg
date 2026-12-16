@@ -20,9 +20,19 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pathToFileURL } from 'node:url'
 import { parsedDir, readJson } from './shared.mjs'
+import { backupRoot } from '../dev/maintenance-paths.mjs'
 
 const file = 'gacha.json'
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
+const OFFLINE_GACHA_IMG_DIR = join(backupRoot, 'offline-assets-20261216', 'public', 'images', 'gacha')
+
+/** 解析卡池素材目录：线上目录暂下架时回退外部备份目录查存在性，避免污染 gacha.json 元数据。 */
+function resolveGachaImgDir() {
+  const publicDir = join(parsedDir, '..', '..', 'images', 'gacha')
+  if (existsSync(publicDir)) return publicDir
+  if (existsSync(OFFLINE_GACHA_IMG_DIR)) return OFFLINE_GACHA_IMG_DIR
+  return publicDir
+}
 
 /** 读取既有产物（仅用于保留 initialWallet 等未重构字段）。 */
 function readExisting(target) {
@@ -298,7 +308,7 @@ function buildHeroPool(def, meta, heroes, itemsTable) {
   const poolBg = time?.poolBg ?? ''
   const imgTitle = time?.imgTitle ?? ''
   const icon = conf.icon ?? ''
-  const gachaImgDir = join(parsedDir, '..', '..', 'images', 'gacha')
+  const gachaImgDir = resolveGachaImgDir()
   const cover = img ? `/images/gacha/${img}.webp` : '/images/gacha/gacha_p0.webp'
   const bg = poolBg && existsSync(join(gachaImgDir, `${poolBg}.webp`))
     ? `/images/gacha/${poolBg}.webp`
@@ -437,7 +447,7 @@ function buildPetPool(def, meta, pets, itemsTable) {
   const imgTitle = time?.imgTitle ?? ''
   const icon = conf.icon ?? ''
   // 封面大图若未导出，回退常规蛋池封面，避免 404
-  const gachaImgDir = join(parsedDir, '..', '..', 'images', 'gacha')
+  const gachaImgDir = resolveGachaImgDir()
   const cover = img && existsSync(join(gachaImgDir, `${img}.webp`))
     ? `/images/gacha/${img}.webp`
     : '/images/gacha/gacha_egg0.webp'

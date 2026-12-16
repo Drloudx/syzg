@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { NAV_ROUTES, getGroupedNavRoutes, navNameOf } from '../../src/config/navRoutes.js'
+import { ENABLE_GACHA_SIMULATOR } from '../../src/config/featureFlags.js'
 import { buildGlobalPageEntries } from '../../src/composables/app/useGlobalSearch.js'
 import { buildItemRelations } from '../../src/utils/relationData.js'
 import {
@@ -50,7 +51,9 @@ test('导航分组覆盖全部路由并保持原有分组结构', () => {
   const toolsGroup = groups.find(g => g.key === 'tools')
   assert.deepEqual(
     toolsGroup.items.map(i => i.path),
-    ['/gacha', '/gacha/analysis', '/damage', '/petseggs', '/monster-team']
+    ENABLE_GACHA_SIMULATOR
+      ? ['/gacha', '/gacha/analysis', '/damage', '/petseggs', '/monster-team']
+      : ['/gacha/analysis', '/damage', '/petseggs', '/monster-team']
   )
   const groupedPaths = groups.flatMap(g => g.items.map(i => i.path))
   assert.equal(groupedPaths.length, NAV_ROUTES.length)

@@ -376,7 +376,7 @@
                   共 {{ selectedActivity.trialHero.waves.length }} 波敌军
                 </span>
                 <button
-                  v-if="selectedActivity.trialHero.gachaPool"
+                  v-if="selectedActivity.trialHero.gachaPool && ENABLE_GACHA_SIMULATOR"
                   type="button"
                   class="trial-battle-chip is-link"
                   :title="`前往「${selectedActivity.trialHero.gachaPool.poolName}」卡池`"
@@ -390,6 +390,12 @@
                     </svg>
                   </span>
                 </button>
+                <span
+                  v-else-if="selectedActivity.trialHero.gachaPool"
+                  class="trial-battle-chip"
+                >
+                  关联卡池：{{ selectedActivity.trialHero.gachaPool.poolName }}
+                </span>
               </div>
               <div class="trial-wave-list">
                 <div v-for="w in selectedActivity.trialHero.waves" :key="w.wave" class="trial-wave-row">
@@ -701,6 +707,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getImageUrl, handleImageFallback } from '../utils/env.js'
+import { ENABLE_GACHA_SIMULATOR } from '../config/featureFlags.js'
 import { openMonsterDetail } from '../utils/monsterModalState.js'
 import { fetchWithFallback } from '../utils/request.js'
 import UiBackToTop from '../components/ui/UiBackToTop.vue'

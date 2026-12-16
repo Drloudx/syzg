@@ -276,9 +276,9 @@
             <!-- Regular Portrait -->
             <div
               class="pet-portrait-box"
-              :class="{ 'is-interactive': Boolean(selectedPet.spine) }"
-              :title="selectedPet.spine ? '点击查看普通形态动态模型' : ''"
-              @click="selectedPet.spine && openPetModel('normal')"
+              :class="{ 'is-interactive': hasNormalSpine }"
+              :title="hasNormalSpine ? '点击查看普通形态动态模型' : ''"
+              @click="hasNormalSpine && openPetModel('normal')"
             >
               <div class="portrait-label-pos"><UiTag tone="wood">普通形态</UiTag></div>
 
@@ -911,6 +911,7 @@ import {
   UiSegmentedToggle
 } from '../components/ui/index.js'
 import { isBlacklisted } from '../config/blacklist.js'
+import { ENABLE_ENTITY_SPINE } from '../config/featureFlags.js'
 import { ELEMENT_SLUGS, ELEMENT_NAMES, formatHighlightedText, BASE_REWARD_PATHS } from '../utils/gameMappings'
 import { resolvePetTraitNotes } from '../utils/petTraitMechanics'
 import { useLazyList } from '../composables/useLazyList'
@@ -1168,7 +1169,7 @@ const openPetDetail = (pet) => {
   selectedSkillLevel.value = 1
 
   // 打开带骨骼的魔物时静默预热动态舞台 JS（不提前下载 .sbp），切换「模型」零白闪
-  if (pet?.spine || pet?.variants?.[0]?.spine) {
+  if (ENABLE_ENTITY_SPINE && (pet?.spine || pet?.variants?.[0]?.spine)) {
     loadHeroSpineStage().catch(() => {})
   }
 
@@ -1194,10 +1195,11 @@ const primaryVariant = computed(() => selectedPet.value?.variants?.[0] || null)
 const hasVariantDes = computed(() => Boolean(primaryVariant.value?.des?.trim()))
 const variantExtraEffects = computed(() => getPetVariantExtraEffects(primaryVariant.value))
 
-const hasVariantSpine = computed(() => Boolean(selectedPet.value?.hasVariant && primaryVariant.value?.spine?.bundleUrl))
-const hasPetSpine = computed(() => Boolean(selectedPet.value?.spine?.bundleUrl || hasVariantSpine.value))
+const hasNormalSpine = computed(() => Boolean(ENABLE_ENTITY_SPINE && selectedPet.value?.spine?.bundleUrl))
+const hasVariantSpine = computed(() => Boolean(ENABLE_ENTITY_SPINE && selectedPet.value?.hasVariant && primaryVariant.value?.spine?.bundleUrl))
+const hasPetSpine = computed(() => Boolean(hasNormalSpine.value || hasVariantSpine.value))
 const activePetSpine = computed(() => {
-  if (!selectedPet.value) return null
+  if (!ENABLE_ENTITY_SPINE || !selectedPet.value) return null
   if (petModelVariant.value === 'variant' && primaryVariant.value?.spine?.bundleUrl) {
     return primaryVariant.value.spine
   }

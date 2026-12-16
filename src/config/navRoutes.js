@@ -5,7 +5,9 @@
  * 与 AdminHomePanel.vue（后台首页管理）统一读取。
  * 🔴 严禁在业务组件中私自硬编码路由分组或路径。
  */
-export const NAV_ROUTES = [
+import { ENABLE_GACHA_SIMULATOR } from './featureFlags.js'
+
+const ALL_NAV_ROUTES = [
   { name: '物品图鉴', path: '/items', icon: '/ui/item_00002.webp' },
   { name: '家具图鉴', path: '/furniture', icon: '/ui/build_roomFlower_yma9_0.webp' },
   { name: '设施功能', path: '/facilities', icon: '/ui/build_cyyd_yingdizhongxing002.webp' },
@@ -41,6 +43,10 @@ export const NAV_ROUTES = [
   { name: '其他', path: '/misc', icon: '/ui/map_r_fb_12.webp' }
 ]
 
+export const NAV_ROUTES = ALL_NAV_ROUTES.filter(
+  (r) => ENABLE_GACHA_SIMULATOR || r.path !== '/gacha'
+)
+
 export const NAV_CATEGORY_DEFINITIONS = [
   {
     key: 'encyclopedia',
@@ -63,7 +69,9 @@ export const NAV_CATEGORY_DEFINITIONS = [
     key: 'tools',
     title: '实用工具',
     adminTitle: '实用工具',
-    paths: ['/gacha', '/gacha/analysis', '/damage', '/petseggs', '/monster-team']
+    paths: ENABLE_GACHA_SIMULATOR
+      ? ['/gacha', '/gacha/analysis', '/damage', '/petseggs', '/monster-team']
+      : ['/gacha/analysis', '/damage', '/petseggs', '/monster-team']
   },
   {
     key: 'misc',

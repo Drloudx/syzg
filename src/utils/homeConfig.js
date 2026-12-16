@@ -17,6 +17,7 @@
  */
 
 import { getApiBaseUrl } from './env.js'
+import { ENABLE_GACHA_SIMULATOR, isDisabledFeatureRoute } from '../config/featureFlags.js'
 
 /** 海报默认值（生产 D1 `home_banners` 快照，按 sortOrder） */
 export const DEFAULT_BANNERS = [
@@ -163,8 +164,20 @@ export const DEFAULT_CORE_LINKS = [
 ]
 
 /** 实用工具默认值（生产 D1 `home_links` 快照，section = tool） */
+const FALLBACK_DAMAGE_TOOL_LINK = {
+  slot: 1,
+  title: '伤害计算',
+  description: '八步伤害公式、实战覆盖率与木桩 DPS',
+  route: '/damage',
+  iconSource: 'nav',
+  badgeText: 'NEW',
+  badgeColor: 'green'
+}
+
 export const DEFAULT_TOOL_LINKS = [
-  { slot: 1, title: '模拟招募', description: '欢迎游戏抽卡概率、欧非鉴定器', route: '/gacha', iconSource: 'nav', badgeText: 'HOT', badgeColor: 'red' },
+  ENABLE_GACHA_SIMULATOR
+    ? { slot: 1, title: '模拟招募', description: '欢迎游戏抽卡概率、欧非鉴定器', route: '/gacha', iconSource: 'nav', badgeText: 'HOT', badgeColor: 'red' }
+    : FALLBACK_DAMAGE_TOOL_LINK,
   { slot: 2, title: '魔物出战推荐', description: '实现属性收益最大化', route: '/monster-team', iconSource: 'nav', badgeText: 'NEW', badgeColor: 'green' },
   { slot: 3, title: '魔物收益速查', description: '各魔物蛋孵化时间、银币收益与经验收益全览', route: '/petseggs', iconSource: 'nav', badgeText: '111' },
   { slot: 4, title: '食谱查询', description: '食材组合、战斗增益 Buff', route: '/recipes', iconSource: 'nav' }
@@ -347,7 +360,7 @@ async function requestHomeConfig(opts = {}) {
   } catch (err) {
     console.warn('[home] 配置接口不可用，使用内置默认值：', err?.message || err)
     result.degraded = true
-    return result
+    return sanitizeHomeConfig(result)
   }
 
   // ① 海报：空数组也算「无内容」，用默认值兜底避免首页没有焦点区
@@ -437,7 +450,36 @@ async function requestHomeConfig(opts = {}) {
     }
   }
 
-  return result
+  return sanitizeHomeConfig(result)
+}
+
+/**
+ * 按当前特性开关过滤已屏蔽的首页入口（覆盖默认快照与线上 D1 配置）。
+ * 实用工具区为 2×2 卡片：若过滤掉 `/gacha` 后不足 4 项，则用未出现的「伤害计算」补位保持满格。
+ */
+export function sanitizeHomeConfig(config) {
+  if (!config || ENABLE_GACHA_SIMULATOR) return config
+
+  const filteredBanners = Array.isArray(config.banners)
+    ? config.banners.filter((b) => !(b?.actionType === 'route' && isDisabledFeatureRoute(b?.actionValue)))
+    : config.banners
+  const coreLinks = Array.isArray(config.coreLinks)
+    ? config.coreLinks.filter((l) => !isDisabledFeatureRoute(l?.route))
+    : config.coreLinks
+  let toolLinks = Array.isArray(config.toolLinks)
+    ? config.toolLinks.filter((l) => !isDisabledFeatureRoute(l?.route))
+    : config.toolLinks
+
+  if (Array.isArray(toolLinks) && toolLinks.length < 4 && !toolLinks.some((l) => l?.route === '/damage')) {
+    toolLinks = [FALLBACK_DAMAGE_TOOL_LINK, ...toolLinks]
+  }
+
+  return {
+    ...config,
+    banners: filteredBanners?.length ? filteredBanners : config.banners,
+    coreLinks,
+    toolLinks
+  }
 }
 
 /**

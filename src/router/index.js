@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { closeItemDetail } from '../utils/itemModalState'
 import HomeView from '../views/HomeView.vue'
+import { ENABLE_GACHA_SIMULATOR } from '../config/featureFlags.js'
 
 /**
  * 路由切换加载态（跨页面共享）。
@@ -340,11 +341,23 @@ const routes = [
     component: () => import('../views/ActivitiesView.vue'),
     meta: { title: '活动汇总' }
   },
-  {
-    path: '/gacha',
-    name: 'gacha',
-    component: () => import('../views/GachaView.vue')
-  },
+  ENABLE_GACHA_SIMULATOR
+    ? {
+        path: '/gacha',
+        name: 'gacha',
+        component: () => import('../views/GachaView.vue')
+      }
+    : {
+        path: '/gacha',
+        name: 'gacha',
+        component: () => import('../views/FeatureUnavailableView.vue'),
+        meta: {
+          title: '暂未开放',
+          unavailableBadge: '暂未开放',
+          unavailableTitle: '模拟招募暂未开放',
+          unavailableDesc: '模拟招募功能当前暂未开放，将在公测后重新开放，敬请期待。'
+        }
+      },
   {
     path: '/gacha/analysis',
     alias: '/gacha-analysis',
@@ -536,7 +549,7 @@ const DEFERRED_PREFETCH_PATHS = new Set([
 ])
 
 const NAV_INTENT_PREFETCH_PATHS = new Set([
-  '/gacha',
+  ...(ENABLE_GACHA_SIMULATOR ? ['/gacha'] : []),
   '/gacha/analysis',
   '/damage',
   '/monster-team',

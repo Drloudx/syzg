@@ -12,8 +12,9 @@
  * 为什么用静态 import 而不是 fetch：数据是构建期固定的元数据（22 KB），
  * 静态 import 让 Vite 直接打进产物，避免首屏多一次请求与「未加载时按钮闪烁」。
  */
-import heroModels from '../../public/images/chara/Q/hero-models.json'
-import skinModels from '../../public/images/skin-models/manifest.json'
+import heroModels from '../../public/images/chara/Q/hero-models.json' with { type: 'json' }
+import skinModels from '../../public/images/skin-models/manifest.json' with { type: 'json' }
+import { ENABLE_ENTITY_SPINE } from '../config/featureFlags.js'
 
 /** heroId → 模型图 URL（已带 /images 前缀，交给 getImageUrl 处理版本号） */
 export const HERO_MODEL_IMAGES = Object.fromEntries(
@@ -62,7 +63,7 @@ export const HERO_MODEL_COUNT = Object.keys(HERO_MODEL_IMAGES).length
  * 主角男主显式映射到 `Npc_001_boy`（皮肤 `skill_off`），与静态图 `hero_001_male.webp` 同源。
  */
 export function getHeroSpineConfig(heroId, gender) {
-  if (!heroId) return null
+  if (!ENABLE_ENTITY_SPINE || !heroId) return null
   if (heroId === 'hero_001' && gender === 'male') {
     return {
       skeletonName: 'Npc_001_boy',
@@ -83,7 +84,7 @@ export function getHeroSpineConfig(heroId, gender) {
  * 取皮肤动态 Spine 4.3 混淆包（.sbp）配置；无可用动态骨骼时返回 null（调用方自动回退静态模型图）。
  */
 export function getSkinSpineConfig(skinId) {
-  if (!skinId) return null
+  if (!ENABLE_ENTITY_SPINE || !skinId) return null
   const meta = skinModels[skinId]
   if (!meta?.skeletonName) return null
   return {

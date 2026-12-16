@@ -11,6 +11,8 @@ import {
 } from '@esotericsoftware/spine-webgl'
 import { buildHeroSpineActions, describeSpineAnimation } from '../../src/utils/heroSpineAnimations.js'
 import { decodeSpineBundle } from '../../src/utils/spineBundleCodec.js'
+import { ENABLE_ENTITY_SPINE } from '../../src/config/featureFlags.js'
+import { getHeroSpineConfig, getSkinSpineConfig } from '../../src/utils/heroModels.js'
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -61,9 +63,39 @@ test('魔物/宠物骨架动作命名映射与无胜利动作时的受击/阵亡
   assert.deepEqual(monsterCatalog.quick.map(x => x.label), ['待机', '行走', '攻击', '受击', '阵亡'])
 })
 
-test('pets.json 与 monsters.json 绑定的全部第一期生物 Spine .sbp 均在磁盘真实存在', () => {
+test('pets.json 与 monsters.json 的生物 Spine 绑定状态与 ENABLE_ENTITY_SPINE 开关一致', () => {
   const petsData = JSON.parse(fs.readFileSync(path.join(repoRoot, 'public/data/parsed/pets.json'), 'utf8'))
   const monstersData = JSON.parse(fs.readFileSync(path.join(repoRoot, 'public/data/parsed/monsters.json'), 'utf8'))
+
+  if (!ENABLE_ENTITY_SPINE) {
+    assert.equal(getHeroSpineConfig('hero_001', 'female'), null)
+    assert.equal(getHeroSpineConfig('hero_001', 'male'), null)
+    assert.equal(getSkinSpineConfig('skin_001'), null)
+
+    for (const dir of ['public/images/spine/creatures', 'public/images/gacha/spine/packs']) {
+      const fullDir = path.join(repoRoot, dir)
+      if (!fs.existsSync(fullDir)) continue
+      const remaining = fs.readdirSync(fullDir).filter(name => name.toLowerCase().endsWith('.sbp'))
+      assert.equal(remaining.length, 0, `${dir} 在下架状态不应残留 .sbp 文件`)
+    }
+
+    assert.equal(petsData.pets.length, 42)
+    for (const pet of petsData.pets) {
+      assert.equal(pet.spine ?? null, null, `pet:${pet.id} 下架态不应含 spine 绑定`)
+      for (const variant of (pet.variants || [])) {
+        assert.equal(variant.spine ?? null, null, `pet_variant:${pet.id}:${variant.type} 下架态不应含 spine 绑定`)
+      }
+    }
+    for (const mon of monstersData.monsters) {
+      for (const form of (mon.forms || [])) {
+        assert.equal(form.spine ?? null, null, `mon:${form.id} 下架态不应含 spine 绑定`)
+      }
+    }
+    for (const form of Object.values(monstersData.extraMonsters || {})) {
+      assert.equal(form.spine ?? null, null, `extra_mon:${form.id} 下架态不应含 spine 绑定`)
+    }
+    return
+  }
 
   const verifiedBundles = new Set()
   const assertBundleExists = (spine, label) => {

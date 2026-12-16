@@ -1138,8 +1138,8 @@ function openFromQueryId(id) {
     protagonistGender.value = 'female'
     showHeroModel.value = false
     detailVisible.value = true
-    // 打开带模型的角色详情时静默预热动态组件 JS（不下载 .sbp），切换「模型」时零白闪
-    if (hasHeroModelFor(found.id)) {
+    // 打开带动态骨骼的角色详情时静默预热动态组件 JS（不下载 .sbp），切换「模型」时零白闪
+    if (getHeroSpineConfig(found.id, 'female')) {
       loadHeroSpineStage().catch(() => {})
     }
     // Reset tabs

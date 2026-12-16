@@ -1069,6 +1069,7 @@ import { formatHighlightedText, EQUIP_QUALITY_LABELS, translateStatName } from '
 import { parseRequirementParts, getElementSlug } from '../utils/relicSolver.js'
 import { compareExchangeSources } from '../utils/exchangeData.js'
 import { isFacilityRecipeHidden, hasBrokenRewardPool } from '../config/blacklist.js'
+import { ENABLE_GACHA_SIMULATOR } from '../config/featureFlags.js'
 import { resolveItemRelations, resolveSimilarItems } from '../utils/relationData.js'
 import { UiModal, UiSection, UiTag, UiInfoRow, UiButton, UiFilterPill, UiStatGrid, UiRewardCard, UiAccordion, UiBackToTop, UiItemCard, UiSegmentedToggle, UiImageLightbox } from './ui/index.js'
 import CommentsPanel from './CommentsPanel.vue'
@@ -1989,7 +1990,10 @@ const canNavigateToSource = (src) => {
   if (src.type === 'shop') {
     return Boolean(src.category || src.sub)
   }
-  return ['monster', 'achievement', 'recipe', 'pvp', 'hidden', 'task', 'exchange', 'dungeon', 'stage', 'smithing', 'facility', 'event', 'explore', 'plant', 'camp', 'container', 'gacha', 'relicFirst', 'relicClear', 'relicExplore', 'relicEvent'].includes(src.type)
+  if (src.type === 'gacha') {
+    return ENABLE_GACHA_SIMULATOR
+  }
+  return ['monster', 'achievement', 'recipe', 'pvp', 'hidden', 'task', 'exchange', 'dungeon', 'stage', 'smithing', 'facility', 'event', 'explore', 'plant', 'camp', 'container', 'relicFirst', 'relicClear', 'relicExplore', 'relicEvent'].includes(src.type)
 }
 
 const handleSourceClick = (src) => {

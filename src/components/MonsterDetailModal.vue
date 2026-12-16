@@ -289,6 +289,7 @@ import { getImageUrl, handleImageFallback } from '../utils/env'
 import { fetchMonsterData, fetchExtraMonsterMap, fetchMonsterLevelStrength } from '../utils/monsterParser'
 import { resolveModelPreviewPath } from '../utils/monsterModelMap.js'
 import { formatHighlightedText, translateStatName } from '../utils/gameMappings'
+import { ENABLE_ENTITY_SPINE } from '../config/featureFlags.js'
 import CommentsPanel from './CommentsPanel.vue'
 import { buildPageKey, COMMENT_PAGE_PREFIX } from '../utils/commentApi.js'
 
@@ -468,7 +469,7 @@ const loadMonster = async () => {
     showMonsterModel.value = false
     const resolvedIndex = allForms.value.findIndex(form => form.id === requestedFormId.value)
     currentFormIndex.value = resolvedIndex >= 0 ? resolvedIndex : 0
-    if (allForms.value.some(form => form?.spine?.bundleUrl)) {
+    if (ENABLE_ENTITY_SPINE && allForms.value.some(form => form?.spine?.bundleUrl)) {
       loadHeroSpineStage().catch(() => {})
     }
   } catch (error) {
@@ -532,6 +533,7 @@ const shouldShowTabs = computed(() => {
 })
 const currentForm = computed(() => allForms.value[currentFormIndex.value] || null)
 const currentFormSpine = computed(() => {
+  if (!ENABLE_ENTITY_SPINE) return null
   const sp = currentForm.value?.spine
   return sp?.bundleUrl ? sp : null
 })

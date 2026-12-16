@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-16 ｜ **最近代码提交**：已推送 `origin/main`（2026-12-16 家具实景、魔物/怪物第一期动态 Spine 与物品详情/宝箱全面升级） ｜ **分支**：`main`
+**核对时间**：2026-12-16 ｜ **最近代码提交**：已推送 `origin/main`（2026-12-16 晚 角色/魔物/怪物动态动作下架归档与模拟招募暂闭） ｜ **分支**：`main`
 
 ---
 
@@ -21,9 +21,16 @@
 | 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `syzg-comments`（2026-12-13 由 `myrzg-comments` 迁移完成，旧库已留本地归档并删除） |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
 | 单测 | `npm run test:unit` 607 项全绿；`npm run test:migration` 118/118 全绿；`npx vite build` 通过 |
-| 最近重点修复 | 物品详情与宝箱分组全面升级（皮肤动态 Spine、图纸实景卡、魔物蛋预览、药水毒性条、碎片直达、礼盒必得归并）、魔物/怪物第一期 Spine 4.3 动态展台（77 套生物 `.sbp` + 6 套复用包、WebGL 切换保活与改模立绘修正）、家具图鉴 304 实景展台与 4 向防闪烁旋转、任务剧情索引确定性构建 |
+| 最近重点修复 | 角色/皮肤/魔物/怪物动态 Spine（127 套 `.sbp` / 50.01 MB）与模拟招募专属素材（61 文件 / 9.16 MB）已带 SHA-256 清单归档至项目同级备份目录并从 `public/` 移出；新增集中开关 `featureFlags.js` 与一键归档/还原脚本 `manage-offline-assets.mjs`；模拟招募 `/gacha` 暂闭并展示暂未开放占位页（保留 `/gacha/analysis` 抽卡分析），角色/魔物/怪物回退静态模型与图鉴立绘 |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-12-10-核对)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
+
+### 本次推送（2026-12-16 晚，详见 [2026-12-16 开发汇总](../history/dev-logs/2026-12/2026-12-16.md)）
+
+- **角色/魔物/怪物动态动作下架与模拟招募暂闭（可按需分别一键恢复）**：
+  - 新增 [manage-offline-assets.mjs](../../scripts/dev/manage-offline-assets.mjs) 将 `188` 个外放素材（`59.17 MB`：`spine` 组 `127` 套 `.sbp` + `gacha` 组 `61` 个抽卡专属文件）带 SHA-256 校验清单归档至 `../vue-myrzg备份-资源/offline-assets-20261216/` 并移出 `public/`；重建 [pets.json](../../public/data/parsed/pets.json) 与 [monsters.json](../../public/data/parsed/monsters.json) 清空 `spine` 绑定，[gacha.mjs](../../scripts/parse/gacha.mjs) 回退备份目录查存在性保持 `gacha.json` 不变。
+  - 新增 [featureFlags.js](../../src/config/featureFlags.js)（`ENABLE_ENTITY_SPINE = false`、`ENABLE_GACHA_SIMULATOR = false`）与 [FeatureUnavailableView.vue](../../src/views/FeatureUnavailableView.vue)，统一屏蔽 `/gacha` 全站入口（含首页默认及线上 D1 卡片自动过滤并以「伤害计算」补位、全局搜索、导航、活动页、物品详情跳转、404 快捷入口），保留 `/gacha/analysis`；直链 `/#/gacha` 显示「模拟招募暂未开放」占位页；角色/皮肤/魔物/怪物无缝回退静态模型图与图鉴立绘。
+  - 新增 [feature-flags.test.mjs](../../tests/unit/feature-flags.test.mjs)，适配 [hero-spine-animations.test.mjs](../../tests/unit/hero-spine-animations.test.mjs) 与 [tier1-ux-enhancements.test.mjs](../../tests/unit/tier1-ux-enhancements.test.mjs)；10 组直接相关单测 55/55 通过，`npx vite build` 通过（`dist/images/gacha`、`dist/images/spine` 不存在且 `.sbp` 计数为 `0`）。
 
 ### 本次推送（2026-12-16，详见 [2026-12-16 开发汇总](../history/dev-logs/2026-12/2026-12-16.md)）
 
