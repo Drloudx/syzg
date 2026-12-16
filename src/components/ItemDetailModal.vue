@@ -988,25 +988,19 @@
 
     <!-- 获取途径 -->
     <UiSection title="获取途径">
-      <div v-if="sharedResourcesLoading" class="empty-tip" role="status">来源与配方加载中...</div>
+      <div v-if="sharedResourcesLoading" class="source-status-tip" role="status">来源与配方加载中...</div>
       <div v-else-if="sharedResourcesError" class="resource-load-error" role="alert">
         <p>{{ sharedResourcesError }}</p>
         <UiButton variant="secondary" size="sm" @click="loadSharedResources">重新加载</UiButton>
       </div>
-      <div v-if="hasItemSources" class="source-list">
-        <UiAccordion
-          v-for="group in groupedSources"
-          :key="group.name"
-          :model-value="!!expandedSourceGroups[group.name]"
-          @update:model-value="(v) => expandedSourceGroups[group.name] = v"
-        >
-          <template #title>
-            <span class="source-group-name">{{ group.name }}</span>
-          </template>
+      <div v-else-if="hasItemSources" class="source-section-body">
+        <!-- 全局通用资源（如营地经验值）：仅平铺大类途径，不展开细目 -->
+        <div v-if="summarySources.length" class="source-summary-wrap">
+          <p class="source-summary-note">以下为主要获取途径分类：</p>
           <div class="source-drawer-grid">
             <div
-              v-for="(src, idx) in group.sources"
-              :key="idx"
+              v-for="(src, idx) in summarySources"
+              :key="src.id || idx"
               class="drawer-chip"
               :class="{ clickable: canNavigateToSource(src) }"
               @click="handleSourceClick(src)"
@@ -1015,21 +1009,73 @@
                 <span class="source-name">{{ src.name }}</span>
                 <span class="source-des" v-if="src.des">{{ src.des }}</span>
               </div>
-              <span class="source-action-text" v-if="canNavigateToSource(src)">前往 ▸</span>
+              <span class="source-action-pill" v-if="canNavigateToSource(src)">前往 ▸</span>
             </div>
           </div>
-        </UiAccordion>
-      </div>
-
-      <div v-else-if="itemOrigin.length > 0">
-        <div v-for="(org, idx) in itemOrigin" :key="idx" class="origin-item ui-list-row">
-          <span class="origin-val">{{ org.value || org }}</span>
-          <UiButton v-if="org.battleId" variant="secondary" size="sm">前往</UiButton>
         </div>
+
+        <!-- 常规分组来源：概览栏 + 折叠手风琴 + 桌面双列网格 -->
+        <template v-if="groupedSources.length">
+          <div class="source-toolbar">
+            <span class="source-toolbar__meta">
+              <template v-if="groupedSources.length > 1">共 {{ groupedSources.length }} 类 · </template>{{ totalRegularSourceCount }} 条来源
+            </span>
+            <button
+              v-if="groupedSources.length >= 2"
+              type="button"
+              class="source-toolbar__toggle"
+              @click="toggleAllSourceGroups"
+            >
+              {{ areAllSourceGroupsExpanded ? '全部收起' : '全部展开' }}
+            </button>
+          </div>
+          <div class="source-list">
+            <UiAccordion
+              v-for="group in groupedSources"
+              :key="group.name"
+              :model-value="!!expandedSourceGroups[group.name]"
+              @update:model-value="(v) => expandedSourceGroups[group.name] = v"
+            >
+              <template #title>
+                <span class="source-group-title">
+                  <span class="source-group-name">{{ group.name }}</span>
+                  <span class="source-group-count">{{ group.sources.length }}</span>
+                </span>
+              </template>
+              <div class="source-drawer-grid">
+                <div
+                  v-for="(src, idx) in getVisibleGroupSources(group)"
+                  :key="idx"
+                  class="drawer-chip"
+                  :class="{ clickable: canNavigateToSource(src) }"
+                  @click="handleSourceClick(src)"
+                >
+                  <div class="source-info">
+                    <span class="source-name">{{ src.name }}</span>
+                    <span class="source-des" v-if="src.des">{{ src.des }}</span>
+                  </div>
+                  <span class="source-action-pill" v-if="canNavigateToSource(src)">前往 ▸</span>
+                </div>
+              </div>
+              <button
+                v-if="group.sources.length > SOURCE_GROUP_PREVIEW_LIMIT"
+                type="button"
+                class="source-more-btn"
+                @click="toggleSourceGroupOverflow(group.name)"
+              >
+                {{
+                  expandedSourceGroupOverflow[group.name]
+                    ? `收起至前 ${SOURCE_GROUP_PREVIEW_LIMIT} 条`
+                    : `展开剩余 ${group.sources.length - SOURCE_GROUP_PREVIEW_LIMIT} 条`
+                }}
+              </button>
+            </UiAccordion>
+          </div>
+        </template>
       </div>
 
-      <div v-else-if="!sharedResourcesLoading && !sharedResourcesError" class="origin-placeholder">
-        <p class="empty-tip">数据未补充...</p>
+      <div v-else class="origin-placeholder">
+        <p class="empty-tip">暂无已知获取途径</p>
       </div>
     </UiSection>
 
@@ -1310,7 +1356,6 @@ const seedInfo = computed(() => resolvedItem.value?.seedInfo || null)
 const petEggInfo = computed(() => resolvedItem.value?.petEggInfo || null)
 const smithingRecipes = computed(() => resolvedItem.value?.smithing?.recipes || [])
 const facilityCraftingRecipes = computed(() => resolvedItem.value?.facilityCrafting || [])
-const itemOrigin = computed(() => Array.isArray(resolvedItem.value?.origin) ? resolvedItem.value.origin : [])
 const usageSectionTitle = computed(() =>
   heroStarUsage.value || heroUnlock.value ? '用途' : '解锁内容'
 )
@@ -1893,6 +1938,18 @@ const currentItemSources = computed(() => {
   return sources
 })
 
+const SOURCE_GROUP_PREVIEW_LIMIT = 12
+
+const summarySources = computed(() =>
+  currentItemSources.value.filter(src => src.type === 'summary')
+)
+
+const regularSources = computed(() =>
+  currentItemSources.value.filter(src => src.type !== 'summary')
+)
+
+const totalRegularSourceCount = computed(() => regularSources.value.length)
+
 const groupedSources = computed(() => {
   const groups = {
     achievement: { name: '成就', sources: [] },
@@ -1937,7 +1994,7 @@ const groupedSources = computed(() => {
     other: { name: '其他', sources: [] }
   }
   
-  currentItemSources.value.forEach(src => {
+  regularSources.value.forEach(src => {
     if (groups[src.type]) {
       groups[src.type].sources.push(src)
     } else {
@@ -1965,18 +2022,76 @@ const groupedSources = computed(() => {
 })
 
 const expandedSourceGroups = ref({})
+const expandedSourceGroupOverflow = ref({})
 
 watch(currentItemSources, () => {
   expandedSourceGroups.value = {}
+  expandedSourceGroupOverflow.value = {}
   groupedSources.value.forEach(g => {
-    expandedSourceGroups.value[g.name] = false // Closed by default
+    expandedSourceGroups.value[g.name] = false // 保持默认全部折叠
   })
 }, { immediate: true })
 
+const areAllSourceGroupsExpanded = computed(() =>
+  groupedSources.value.length > 0 && groupedSources.value.every(g => !!expandedSourceGroups.value[g.name])
+)
+
+const toggleAllSourceGroups = () => {
+  const next = !areAllSourceGroupsExpanded.value
+  const updated = {}
+  groupedSources.value.forEach(g => {
+    updated[g.name] = next
+  })
+  expandedSourceGroups.value = updated
+}
+
+const getVisibleGroupSources = (group) => {
+  if (!group?.sources) return []
+  if (expandedSourceGroupOverflow.value[group.name] || group.sources.length <= SOURCE_GROUP_PREVIEW_LIMIT) {
+    return group.sources
+  }
+  return group.sources.slice(0, SOURCE_GROUP_PREVIEW_LIMIT)
+}
+
+const toggleSourceGroupOverflow = (groupName) => {
+  expandedSourceGroupOverflow.value = {
+    ...expandedSourceGroupOverflow.value,
+    [groupName]: !expandedSourceGroupOverflow.value[groupName]
+  }
+}
+
 const hasItemSources = computed(() => currentItemSources.value.length > 0)
+
+const resolveActivityTargetId = (src) => {
+  if (!src) return ''
+  const rawId = String(src.id || '')
+  if (src.type === 'activity') {
+    const prefix = rawId.split(':')[0]
+    if (['battleRewardList', 'battlePass', 'gachaHero', 'largeOrder', 'sp1', 'dailySupply', 'socialMedia', 'rechargeRebate'].includes(prefix)) {
+      return prefix
+    }
+    return ''
+  }
+  if (src.type === 'signIn') {
+    const prefix = rawId.split(':')[0]
+    if (prefix === '7dayCheck') return '7dayCheck'
+    return ''
+  }
+  if (src.type === 'pack') {
+    if (['98battlePass', '68battlePass', '30battlePassUp'].includes(rawId)) return 'battlePass'
+    if (rawId === 'payDayCheck_newPlayer') return 'payDayCheck_newPlayer'
+    return ''
+  }
+  return ''
+}
 
 const canNavigateToSource = (src) => {
   if (getRuneSourceTarget(src)) return true
+  if (src.type === 'summary') return Boolean(src.route)
+  if (src.type === 'tower') return true
+  if (src.type === 'activity' || src.type === 'signIn' || src.type === 'pack') {
+    return Boolean(resolveActivityTargetId(src))
+  }
   // 设施/锻造来源：配方被设施页隐藏时（黑名单产出物或材料、4/5 阶装备）不提供「前往」，
   // 否则点过去是一个空列表。来源文案保留——它本身是真实的获取途径，只是没有可达的详情页。
   if (src.type === 'smithing') {
@@ -2006,6 +2121,23 @@ const handleSourceClick = (src) => {
   if (runeTarget) {
     targetPath = runeTarget.path
     targetQuery = runeTarget.query
+  }
+  else if (src.type === 'summary' && src.route) {
+    targetPath = src.route
+  }
+  else if (src.type === 'tower') {
+    targetPath = '/tower'
+    const desText = String(src.des || '')
+    if (!desText.includes('～') && !desText.includes('、')) {
+      const m = desText.match(/第\s*(\d+)\s*层/)
+      if (m) targetQuery = { layer: m[1] }
+    }
+  }
+  else if (src.type === 'activity' || src.type === 'signIn' || src.type === 'pack') {
+    const actId = resolveActivityTargetId(src)
+    if (!actId) return
+    targetPath = '/activities'
+    targetQuery = { id: actId }
   }
   else if (src.type === 'monster') {
     targetPath = '/monsters'
@@ -2691,14 +2823,13 @@ onBeforeUnmount(cancelBodyScrollRestore)
 .ingredient-chip {
   display: flex;
   align-items: center;
-  gap: 5px;
-  background: rgba(43, 31, 21, 0.08);
-  padding: 5px 10px;
-  border-radius: 4px;
-  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.25));
+  gap: 6px;
+  background: var(--paper-soft, #eadcc3);
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.34));
   cursor: pointer;
   transition: all 0.18s;
-  box-shadow: inset 0 1px 2px rgba(43, 31, 21, 0.1);
 }
 .ingredient-chip:hover {
   background: var(--hover-bg, rgba(85, 117, 116, 0.14));
@@ -3765,50 +3896,130 @@ onBeforeUnmount(cancelBodyScrollRestore)
 }
 
 /* 获取途径 */
+.source-status-tip {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.28));
+  font-size: 13px;
+  color: var(--text-muted, #6b5134);
+}
+.source-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.source-summary-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.source-summary-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted, #6b5134);
+}
+.source-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 0;
+}
+.source-toolbar__meta {
+  font-size: 12.5px;
+  color: var(--text-muted, #6b5134);
+  font-weight: 600;
+}
+.source-toolbar__toggle {
+  appearance: none;
+  border: 1px solid var(--border-soft, rgba(143, 115, 81, 0.42));
+  background: var(--paper-soft, #eadcc3);
+  color: var(--text-main, #3e2a14);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.source-toolbar__toggle:hover {
+  border-color: var(--accent-ink, #557574);
+  color: var(--accent-ink, #557574);
+  background: var(--hover-bg, rgba(85, 117, 116, 0.12));
+}
 .source-list {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+.source-group-title {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
 }
 .source-group-name {
   display: inline-flex;
   align-items: center;
 }
+.source-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-muted, #6b5134);
+  background: rgba(143, 115, 81, 0.16);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.28));
+}
 .source-drawer-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .source-drawer-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
 }
 .drawer-chip {
   display: flex;
   align-items: center;
-  background: rgba(233, 220, 195, 0.75);
-  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.25));
-  border-radius: 4px;
-  padding: 8px 12px;
-  transition: all 0.15s;
-}
-.dark-mode .drawer-chip {
-  background: rgba(63, 48, 32, 0.55);
+  gap: 10px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.28));
+  border-radius: 6px;
+  padding: 9px 11px;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 .drawer-chip.clickable {
   cursor: pointer;
+  border-color: var(--border-soft, rgba(143, 115, 81, 0.42));
 }
 .drawer-chip.clickable:hover {
-  border-color: var(--accent-bright, #7a9a99);
+  border-color: var(--accent-ink, #557574);
   transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 3px 10px rgba(43, 31, 21, 0.14);
 }
 .source-info {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  gap: 2px;
 }
 .source-name {
   font-size: 13px;
   font-weight: 700;
   color: var(--text-main, #3e2a14);
+  line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3816,27 +4027,55 @@ onBeforeUnmount(cancelBodyScrollRestore)
 .source-des {
   font-size: 12px;
   color: var(--text-muted, #6b5134);
-  margin-top: 1px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
-.source-action-text {
-  font-size: 12px;
-  color: var(--accent-ink, #557574);
+.source-action-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 700;
+  line-height: 1.2;
+  color: var(--accent-ink, #557574);
+  background: rgba(85, 117, 116, 0.12);
+  border: 1px solid rgba(85, 117, 116, 0.3);
   white-space: nowrap;
   flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
-.dark-mode .source-action-text {
-  color: var(--accent-bright, #93b3b2);
+.drawer-chip.clickable:hover .source-action-pill {
+  background: rgba(85, 117, 116, 0.22);
+  border-color: var(--accent-ink, #557574);
 }
-.origin-item {
-  margin-bottom: 8px;
+.source-more-btn {
+  margin-top: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: 1px dashed var(--border-soft, rgba(143, 115, 81, 0.48));
+  background: transparent;
+  color: var(--text-muted, #6b5134);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.origin-val {
-  font-size: 14px;
+.source-more-btn:hover {
+  background: var(--hover-bg, rgba(85, 117, 116, 0.1));
   color: var(--text-main, #3e2a14);
+  border-color: var(--accent-ink, #557574);
 }
 .origin-placeholder {
-  padding: 8px 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--paper-soft, #eadcc3);
+  border: 1px solid var(--border-faint, rgba(143, 115, 81, 0.24));
+}
+.origin-placeholder .empty-tip {
+  margin: 0;
 }
 
 /* === 关联信息卡片：电脑端换行平铺，手机端横向滚动 === */
@@ -4147,5 +4386,30 @@ onBeforeUnmount(cancelBodyScrollRestore)
     font-size: 10px;
     letter-spacing: -0.2px;
   }
+}
+</style>
+
+<style>
+.dark-mode .source-action-pill,
+.dark-theme .source-action-pill {
+  color: var(--accent-bright, #9ec9c5);
+  background: rgba(158, 201, 197, 0.14);
+  border-color: rgba(158, 201, 197, 0.32);
+}
+.dark-mode .drawer-chip.clickable:hover .source-action-pill,
+.dark-theme .drawer-chip.clickable:hover .source-action-pill {
+  background: rgba(158, 201, 197, 0.24);
+  border-color: var(--accent-bright, #9ec9c5);
+}
+.dark-mode .source-group-count,
+.dark-theme .source-group-count {
+  color: var(--text-muted, #cbb496);
+  background: rgba(203, 180, 150, 0.14);
+  border-color: rgba(203, 180, 150, 0.26);
+}
+.dark-mode .source-toolbar__toggle:hover,
+.dark-theme .source-toolbar__toggle:hover {
+  border-color: var(--accent-bright, #9ec9c5);
+  color: var(--accent-bright, #9ec9c5);
 }
 </style>

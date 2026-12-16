@@ -1277,5 +1277,139 @@ export function buildSearchData(maps) {
     if (kept.length) filteredItemSources[itemId] = kept
   }
 
+  // 银币（item_00001）与营地经验值（item_00004）均遍布全游戏系统，全量展开会膨胀数百条且噪音极高；
+  // 统一收口为基于实际配置命中的大类汇总（type: 'summary'），前端直接平铺展示大类途径，不展开细目。
+  const isOpenActiveTask = t => {
+    if (t.close) return false
+    const cat = t.category || []
+    const isDemo = cat.includes('demo') || cat.includes('demo支线') || String(t.typeId || '').startsWith('demo_')
+    const isPartnerArchive = cat.length === 1 && cat[0] === '伙伴档案'
+    return !isDemo && !isPartnerArchive
+  }
+
+  if (rawItemData.datas?.item_00001) {
+    const existingMoneyTypes = new Set((filteredItemSources.item_00001 || []).map(src => src.type))
+    const rewardGrantsMoney = rid => {
+      const r = rawRewardData.datas?.[rid]
+      if (!r) return false
+      if (Number(r.money) > 0) return true
+      return (r.items || []).some(g => (g.rules || []).some(rule => rule.mode === 'randomMoney' || rule.typeId === 'item_00001'))
+    }
+    const hasTaskMoney = parsedTasks.some(t =>
+      isOpenActiveTask(t) && (rewardGrantsMoney(t.reward) || (t.steps || []).some(s => rewardGrantsMoney(s.stepReward)))
+    )
+
+    const silverSummary = []
+    if (hasTaskMoney || existingMoneyTypes.has('task')) {
+      silverSummary.push({ type: 'summary', id: 'silver_task', name: '任务奖励', des: '主线、支线与委托任务结算获得', route: '/tasks' })
+    }
+    if (existingMoneyTypes.has('stage')) {
+      silverSummary.push({ type: 'summary', id: 'silver_stage', name: '关卡掉落', des: '主线各章战斗关卡结算获得', route: '/chapters' })
+    }
+    if (existingMoneyTypes.has('dungeon')) {
+      silverSummary.push({ type: 'summary', id: 'silver_dungeon', name: '副本掉落', des: '区域副本通关结算获得', route: '/dungeons' })
+    }
+    if (existingMoneyTypes.has('dailyPlan')) {
+      silverSummary.push({ type: 'summary', id: 'silver_daily', name: '日常计划', des: '战斗训练、元素石采集等日常关卡结算' })
+    }
+    silverSummary.push({ type: 'summary', id: 'silver_freight', name: '货运站订单', des: '完成营地货运站订单与每日目标获得', route: '/freight' })
+    if (existingMoneyTypes.has('container')) {
+      silverSummary.push({ type: 'summary', id: 'silver_container', name: '钱袋与礼包', des: '使用钱袋、开启宝箱与补给礼包获得' })
+    }
+    if (existingMoneyTypes.has('activity') || existingMoneyTypes.has('signIn') || existingMoneyTypes.has('pack')) {
+      silverSummary.push({ type: 'summary', id: 'silver_activity', name: '活动与签到', des: '签到、每日活跃、通行手册与礼包等活动奖励', route: '/activities' })
+    }
+    if (existingMoneyTypes.has('relicClear') || existingMoneyTypes.has('relicEvent') || existingMoneyTypes.has('relicFirst') || existingMoneyTypes.has('relicExplore')) {
+      silverSummary.push({ type: 'summary', id: 'silver_relic', name: '秘境与事件', des: '亚空回廊·特异次元通关结算与秘境事件获得', route: '/activity-dungeons' })
+    }
+    silverSummary.push({ type: 'summary', id: 'silver_sell', name: '出售道具', des: '在背包或商店出售多余材料、装备与物品获得' })
+    if (silverSummary.length) {
+      filteredItemSources.item_00001 = silverSummary
+    }
+  }
+
+  if (rawItemData.datas?.item_00004) {
+    const existingExpTypes = new Set((filteredItemSources.item_00004 || []).map(src => src.type))
+    const hasTaskCampExp = parsedTasks.some(t => {
+      if (!isOpenActiveTask(t)) return false
+      if (Number(rawRewardData.datas?.[t.reward]?.exp) > 0) return true
+      return (t.steps || []).some(s => Number(rawRewardData.datas?.[s.stepReward]?.exp) > 0)
+    })
+
+    const campExpSummary = []
+    if (hasTaskCampExp || existingExpTypes.has('task')) {
+      campExpSummary.push({ type: 'summary', id: 'camp_exp_task', name: '任务奖励', des: '主线与支线任务结算获得', route: '/tasks' })
+    }
+    if (existingExpTypes.has('stage')) {
+      campExpSummary.push({ type: 'summary', id: 'camp_exp_stage', name: '关卡掉落', des: '主线各章战斗关卡结算获得', route: '/chapters' })
+    }
+    if (existingExpTypes.has('dungeon')) {
+      campExpSummary.push({ type: 'summary', id: 'camp_exp_dungeon', name: '副本掉落', des: '区域副本通关结算获得', route: '/dungeons' })
+    }
+    if (existingExpTypes.has('dailyPlan')) {
+      campExpSummary.push({ type: 'summary', id: 'camp_exp_daily', name: '日常计划', des: '战斗训练、元素石采集等日常关卡结算' })
+    }
+    if (existingExpTypes.has('collect')) {
+      campExpSummary.push({ type: 'summary', id: 'camp_exp_collect', name: '区域采集', des: '大地图与副本内资源点采集获得' })
+    }
+    if (existingExpTypes.has('monster')) {
+      campExpSummary.push({ type: 'summary', id: 'camp_exp_monster', name: '怪物掉落', des: '击败魔物与首领结算获得', route: '/monsters' })
+    }
+    if (existingExpTypes.has('relicClear') || existingExpTypes.has('relicFirst') || existingExpTypes.has('relicExplore')) {
+      campExpSummary.push({ type: 'summary', id: 'camp_exp_relic', name: '秘境通关', des: '亚空回廊·特异次元通关结算获得', route: '/activity-dungeons' })
+    }
+    if (campExpSummary.length) {
+      filteredItemSources.item_00004 = campExpSummary
+    }
+  }
+
+  // 通用育成消耗品（经验手记与铸晶石）同样遍布全系统 8~13 类 / 70~93 条，
+  // 统一按实际命中的来源类型收口为大类汇总（type: 'summary'），减轻 JSON 体积并提升阅读体验。
+  const BROAD_CONSUMABLE_IDS = ['item_20016', 'item_20017', 'item_19207', 'item_19208']
+  for (const broadId of BROAD_CONSUMABLE_IDS) {
+    if (!rawItemData.datas?.[broadId] || !filteredItemSources[broadId]?.length) continue
+    const types = new Set(filteredItemSources[broadId].map(src => src.type))
+    const summary = []
+    if (types.has('task')) {
+      summary.push({ type: 'summary', id: `${broadId}_task`, name: '任务奖励', des: '主线、支线与委托任务结算获得', route: '/tasks' })
+    }
+    if (types.has('achievement')) {
+      summary.push({ type: 'summary', id: `${broadId}_achievement`, name: '成就奖励', des: '达成冒险成就里程碑领取', route: '/achievement' })
+    }
+    if (types.has('stage')) {
+      summary.push({ type: 'summary', id: `${broadId}_stage`, name: '关卡掉落', des: '主线各章战斗关卡结算获得', route: '/chapters' })
+    }
+    if (types.has('dungeon')) {
+      summary.push({ type: 'summary', id: `${broadId}_dungeon`, name: '副本掉落', des: '区域副本通关结算获得', route: '/dungeons' })
+    }
+    if (types.has('dailyPlan')) {
+      summary.push({ type: 'summary', id: `${broadId}_daily`, name: '日常计划', des: '战斗训练、元素石采集等日常关卡结算' })
+    }
+    if (types.has('explore') || types.has('event')) {
+      summary.push({ type: 'summary', id: `${broadId}_explore`, name: '探索与事件', des: '大地图探索点与随机事件获得', route: '/events' })
+    }
+    if (types.has('hidden')) {
+      summary.push({ type: 'summary', id: `${broadId}_hidden`, name: '场景宝箱', des: '大地图隐藏宝箱拾取获得', route: '/hidden' })
+    }
+    if (types.has('exchange')) {
+      summary.push({ type: 'summary', id: `${broadId}_exchange`, name: '商店兑换', des: '各类兑换商店消耗货币兑换获得', route: '/exchange' })
+    }
+    if (types.has('container')) {
+      summary.push({ type: 'summary', id: `${broadId}_container`, name: '宝箱与礼包', des: '开启各类宝箱与补给礼包获得' })
+    }
+    if (types.has('activity') || types.has('signIn') || types.has('pack') || types.has('shop')) {
+      summary.push({ type: 'summary', id: `${broadId}_activity`, name: '活动与商城', des: '活动奖励、通行手册与礼包等获得', route: '/activities' })
+    }
+    if (types.has('relicClear') || types.has('relicFirst') || types.has('relicExplore') || types.has('relicEvent')) {
+      summary.push({ type: 'summary', id: `${broadId}_relic`, name: '秘境与事件', des: '亚空回廊·特异次元通关与秘境事件获得', route: '/activity-dungeons' })
+    }
+    if (types.has('guide')) {
+      summary.push({ type: 'summary', id: `${broadId}_guide`, name: '新手引导', des: '序章新手引导战斗奖励' })
+    }
+    if (summary.length) {
+      filteredItemSources[broadId] = summary
+    }
+  }
+
   return { searchIndex: filteredSearchIndex, itemSources: filteredItemSources }
 }

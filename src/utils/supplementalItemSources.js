@@ -1,7 +1,19 @@
 import { isBlacklisted } from '../config/blacklist.js'
+import { ENABLE_SP2_DUNGEON_CONTENT } from '../config/featureFlags.js'
 import { buildOfficialExchangeIndex, getExchangeSourceMeta, isVisibleExchange } from './exchangeData.js'
 import { getMapName } from './gameMappings.js'
 import { parseRewardGroups, getObtainableRewardRules } from './acquisitionRules.js'
+
+const formatLayerRanges = values => {
+  const sorted = [...new Set(values)].sort((a, b) => a - b)
+  const parts = []
+  for (let i = 0; i < sorted.length; i++) {
+    const first = sorted[i]
+    while (sorted[i + 1] === sorted[i] + 1) i++
+    parts.push(first === sorted[i] ? `${first}` : `${first}～${sorted[i]}`)
+  }
+  return parts.join('、')
+}
 
 const table = value => value?.datas || value || {}
 /** 文案字段可能是字符串，也可能是 {text: '...'} / 多语言键值结构，统一取可读文本。 */
@@ -400,7 +412,7 @@ export function buildSupplementalItemSources(maps) {
           type: meta.type,
           id: `${dungeonId}:${field}:${rid}`,
           name: dungeonName,
-          des: `${dungeonName} · 第 ${layerNums.join('、')} 层 · ${meta.label}`
+          des: `${dungeonName} · 第 ${formatLayerRanges(layerNums)} 层 · ${meta.label}`
         })
       }
     }
@@ -413,10 +425,15 @@ export function buildSupplementalItemSources(maps) {
    * node 级 reward（如 sp1_strange_altar_node_6 → 含 sp1_yiwu_core 核心遗器）。
    * 此前从未被解析，导致这些遗器「获取途径」为空。
    * 链路：relicDungeonEvents.<event>.eventRewards{<nodeId>: 权重} → reward.<nodeId>。
+   * 未开放秘境事件随 isRelicOpen / ENABLE_SP2_DUNGEON_CONTENT 一并过滤，避免指向空态。
    */
   const relicEvents = maps.relicDungeonEventsJson?.datas || maps.relicDungeonEventsJson || {}
   for (const [eventId, event] of Object.entries(relicEvents)) {
     if (!event || typeof event !== 'object') continue
+    const prefixMatch = /^([a-z]+\d+)_/i.exec(eventId)
+    const dungeonPrefix = prefixMatch ? prefixMatch[1].toLowerCase() : ''
+    if (!ENABLE_SP2_DUNGEON_CONTENT && dungeonPrefix === 'sp2') continue
+    if (dungeonPrefix && !isRelicOpen(dungeonPrefix)) continue
     const eventTitle = text(event.title) || eventId
     const nodeIds = Object.keys(event.eventRewards || {})
     for (const nodeId of nodeIds) {

@@ -168,3 +168,45 @@ test('任务列表与详情分片、剧情搜索分片与全量产物完全对�
     assert.ok(Object.keys(shard.tasks || {}).length > 0, `dialog-search/${t}.json 分片不应为空`)
   }
 })
+
+test('tasks-list.json 完整保留奖励总数与溢出/步骤奖励索引，支持搜体力与面包等全部奖励', () => {
+  const list = read('public/data/parsed/tasks-list.json')
+  const slimById = Object.fromEntries(list.tasks.map(t => [t.id, t]))
+
+  let checkedOverflow = 0
+  let checkedStepReward = 0
+  for (const full of tasks.tasks) {
+    const slim = slimById[full.id]
+    assert.ok(slim, `tasks-list 缺少任务 ${full.id}`)
+    const mainEntries = full.reward?.entries || []
+    assert.equal(slim.reward?.totalCount, mainEntries.length, `${full.id} 缺少完整 reward.totalCount`)
+    const searchableNames = new Set([
+      ...(slim.reward?.entries || []).map(e => e.name),
+      ...(slim.reward?.text || []),
+      ...(slim.rewardExtra || []).map(e => e.name)
+    ])
+    for (const e of mainEntries) {
+      assert.ok(searchableNames.has(e.name), `${full.id} 漏掉主奖励索引：${e.name}`)
+    }
+    if (mainEntries.length > 4) checkedOverflow += 1
+    for (const st of full.steps || []) {
+      for (const e of st.reward?.entries || []) {
+        assert.ok(searchableNames.has(e.name), `${full.id} 漏掉步骤奖励索引：${e.name}`)
+        checkedStepReward += 1
+      }
+    }
+  }
+  assert.ok(checkedOverflow > 0, '应覆盖含 >4 项主奖励的任务')
+  assert.ok(checkedStepReward > 0, '应覆盖含步骤奖励的任务')
+
+  const matchReward = (kw) => list.tasks.filter(t => {
+    const names = [
+      ...(t.reward?.entries || []).map(e => e.name),
+      ...(t.reward?.text || []),
+      ...(t.rewardExtra || []).map(e => e.name)
+    ]
+    return names.some(n => String(n || '').includes(kw))
+  })
+  assert.ok(matchReward('体力').length >= 10, '应能按奖励搜出赠送体力的任务')
+  assert.ok(matchReward('面包').length >= 5, '应能按奖励搜出赠送面包的任务')
+})

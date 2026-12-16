@@ -1088,29 +1088,86 @@ export function buildTaskData(maps) {
   return { tasks: rawTasks, subOptions, stats, TYPE_LABELS: TASK_TYPE_LABELS }
 }
 
+function formatListRewardCount(entry) {
+  const min = Number(entry?.countMin ?? entry?.count ?? 0)
+  const max = Number(entry?.countMax ?? min)
+  if (!max || min === max) return min > 0 ? `×${min}` : ''
+  return `${min}~${max}`
+}
+
+function buildListRewardExtra(task, previewEntries) {
+  const seen = new Set(
+    previewEntries.map(e => `${e?.name || ''}|${formatListRewardCount(e)}`)
+  )
+  const extra = []
+  const pushEntry = (entry, fromStep = false) => {
+    const name = String(entry?.name || '').trim()
+    if (!name) return
+    const countText = formatListRewardCount(entry)
+    const key = `${name}|${countText}`
+    if (seen.has(key)) return
+    seen.add(key)
+    const item = { name }
+    if (countText) item.countText = countText
+    if (fromStep) item.fromStep = true
+    extra.push(item)
+  }
+  const pushText = (txt, fromStep = false) => {
+    const name = String(txt || '').trim()
+    if (!name) return
+    const key = `${name}|`
+    if (seen.has(key)) return
+    seen.add(key)
+    const item = { name }
+    if (fromStep) item.fromStep = true
+    extra.push(item)
+  }
+
+  for (const entry of arr(task?.reward?.entries).slice(4)) {
+    pushEntry(entry, false)
+  }
+  for (const step of arr(task?.steps)) {
+    for (const entry of arr(step?.reward?.entries)) {
+      pushEntry(entry, true)
+    }
+    for (const txt of arr(step?.reward?.text)) {
+      pushText(txt, true)
+    }
+  }
+  return extra
+}
+
 /**
  * 将全量 `tasks.json` 拆分为列表轻量版与按任务按需加载的详情分片：
- *   - `listData`（`tasks-list.json`）：仅保留列表筛选、搜索与卡片前 4 项奖励预览字段（~526 KB / Gzip ~46 KB）
+ *   - `listData`（`tasks-list.json`）：仅保留列表筛选、搜索、卡片前 4 项奖励预览与溢出/步骤奖励索引
  *   - `detailFiles`（`tasks/<id>.json`）：单个任务的完整步骤、奖励、接取背景与任务链关联
  */
 export function splitTaskDataBundle(data) {
   const tasks = arr(data?.tasks)
-  const listTasks = tasks.map(t => ({
-    id: t.id,
-    name: t.name,
-    type: t.type,
-    typeOrder: t.typeOrder,
-    typeLabel: t.typeLabel,
-    subKey: t.subKey,
-    subRaw: t.subRaw,
-    subLabel: t.subLabel,
-    close: t.close,
-    des: t.des,
-    reward: {
-      entries: arr(t.reward?.entries).slice(0, 4),
-      text: []
+  const listTasks = tasks.map(t => {
+    const allMainEntries = arr(t.reward?.entries)
+    const previewEntries = allMainEntries.slice(0, 4)
+    const rewardExtra = buildListRewardExtra(t, previewEntries)
+    const slim = {
+      id: t.id,
+      name: t.name,
+      type: t.type,
+      typeOrder: t.typeOrder,
+      typeLabel: t.typeLabel,
+      subKey: t.subKey,
+      subRaw: t.subRaw,
+      subLabel: t.subLabel,
+      close: t.close,
+      des: t.des,
+      reward: {
+        entries: previewEntries,
+        totalCount: allMainEntries.length,
+        text: arr(t.reward?.text)
+      }
     }
-  }))
+    if (rewardExtra.length) slim.rewardExtra = rewardExtra
+    return slim
+  })
 
   const detailFiles = tasks.map(t => ({
     id: t.id,

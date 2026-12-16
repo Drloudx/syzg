@@ -4,7 +4,7 @@
     <!-- 顶部筛选面板：与物品图鉴一致的 UiSearchInput + UiFilterRow + UiFilterPill -->
     <UiFilterPanel class="filter-panel paper-panel">
       <template #search>
-        <UiSearchInput v-model="searchQuery" placeholder="搜索任务名称、描述、ID..." />
+        <UiSearchInput v-model="searchQuery" placeholder="搜索任务名称、奖励、描述、剧情台词..." />
       </template>
 
       <!-- 主分类筛选行 -->
@@ -17,12 +17,6 @@
         >
           {{ o.label }}
         </UiFilterPill>
-
-        <template v-if="!currentSubOptions.length" #right>
-          <div class="tasks-counter">
-            共 <span class="count-num">{{ filteredTasks.length }}</span> / {{ tasks.length }} 项
-          </div>
-        </template>
       </UiFilterRow>
 
       <!-- 子分类筛选行（二级） -->
@@ -35,6 +29,18 @@
         >
           {{ so.label }}
         </UiFilterPill>
+      </UiFilterRow>
+
+      <!-- 搜索范围行：可快速锁定「仅奖励」查产出任务，避免剧情台词提及干扰 -->
+      <UiFilterRow label="搜索范围：">
+        <UiFilterPill
+          v-for="sc in SEARCH_SCOPE_OPTIONS"
+          :key="sc.key"
+          :active="searchScope === sc.key"
+          @click="searchScope = sc.key"
+        >
+          {{ sc.label }}
+        </UiFilterPill>
 
         <template #right>
           <div class="tasks-counter">
@@ -46,10 +52,11 @@
       <!--
         剧情搜索索引的加载/失败状态。索引约 0.84 MB（gzip），首次搜索才拉，
         所以必须让用户知道「正在找剧情」，否则打字后结果迟迟不更新会像卡住。
+        「仅奖励」模式下无需加载剧情索引，不展示此提示。
       -->
-      <div v-if="searchQuery.trim() && (dialogSearchLoading || dialogSearchError)" class="dialog-search-note">
+      <div v-if="searchQuery.trim() && searchScope !== 'reward' && (dialogSearchLoading || dialogSearchError)" class="dialog-search-note">
         <span v-if="dialogSearchLoading">正在加载剧情文本，稍后会自动把剧情命中的任务一并列出…</span>
-        <span v-else>{{ dialogSearchError }}（仍可按任务名与描述搜索）</span>
+        <span v-else>{{ dialogSearchError }}（仍可按任务名、奖励与描述搜索）</span>
       </div>
     </UiFilterPanel>
 
@@ -82,12 +89,30 @@
               <UiTag v-if="item.close" tone="danger">已下架</UiTag>
             </div>
             <div class="task-card-des">{{ item.des || '（无描述）' }}</div>
+            <!-- 奖励命中提示：直接亮出命中的奖励项与数量（含第 5 项以后及步骤奖励） -->
+            <div v-if="searchScope !== 'dialog' && rewardHits[item.id]?.length" class="task-card-reward-hit">
+              <span class="task-card-reward-hit-label">奖励命中</span>
+              <span class="task-card-reward-hit-list">
+                <span
+                  v-for="(rh, rhIdx) in rewardHits[item.id].slice(0, 3)"
+                  :key="rhIdx"
+                  class="task-card-reward-hit-item"
+                >
+                  <span class="task-card-reward-hit-name">{{ rh.name }}</span>
+                  <span v-if="rh.countText" class="task-card-reward-hit-count">{{ rh.countText }}</span>
+                  <em v-if="rh.fromStep" class="task-card-reward-hit-step">（步骤）</em>
+                </span>
+                <span v-if="rewardHits[item.id].length > 3" class="task-card-reward-hit-more">
+                  +{{ rewardHits[item.id].length - 3 }}
+                </span>
+              </span>
+            </div>
             <!--
               剧情命中提示：显示命中片段，让用户知道「这条是因为剧情台词被搜到的」。
               片段在 `dialogHits` 里**预先算好**（每次搜索只算一遍），
               不在模板里重复调用 —— 虚拟网格会反复渲染可见行。
             -->
-            <div v-if="dialogHits[item.id]" class="task-card-dialog-hit">
+            <div v-if="searchScope !== 'reward' && dialogHits[item.id]" class="task-card-dialog-hit">
               <span class="task-card-dialog-hit-label">剧情命中</span>
               <span class="task-card-dialog-hit-text">{{ dialogHits[item.id].snippet }}</span>
             </div>
@@ -100,13 +125,18 @@
               v-for="(rw, rIdx) in item.reward.entries.slice(0, 4)"
               :key="rIdx"
               class="task-card-reward"
+              :class="{ 'is-hit': isRewardPreviewHit(rw) }"
               :title="`${rw.name} ${countText(rw)}`"
             >
               <img :src="getImageUrl(rw.icon)" :alt="rw.name" class="task-card-reward-icon" loading="lazy" @error="handleImgError" />
               <span class="task-card-reward-count">{{ countText(rw) }}</span>
             </div>
-            <span v-if="item.reward.entries.length > 4" class="task-card-reward-more" :title="`共 ${item.reward.entries.length} 项奖励`">
-              +{{ item.reward.entries.length - 4 }}
+            <span
+              v-if="(item.reward.totalCount || item.reward.entries.length) > 4"
+              class="task-card-reward-more"
+              :title="`共 ${item.reward.totalCount || item.reward.entries.length} 项奖励`"
+            >
+              +{{ (item.reward.totalCount || item.reward.entries.length) - 4 }}
             </span>
           </div>
           <span class="task-card-arrow" aria-hidden="true">
@@ -408,7 +438,11 @@
                     </div>
                     <span v-else class="dialog-raw">{{ dg.meta.raw }}</span>
                   </div>
-                  <DialogLines v-if="dialogOpen[sIdx + ':' + dgIdx] && dialogContent[sIdx + ':' + dgIdx]" :lines="dialogContent[sIdx + ':' + dgIdx]" />
+                  <DialogLines
+                    v-if="dialogOpen[sIdx + ':' + dgIdx] && dialogContent[sIdx + ':' + dgIdx]"
+                    :lines="dialogContent[sIdx + ':' + dgIdx]"
+                    :highlight-line="getHighlightLineForBlock(sIdx + ':' + dgIdx)"
+                  />
                 </div>
               </div>
             </UiAccordion>
@@ -485,9 +519,17 @@ const errorMessage = ref('')
 const taskGrid = ref(null)
 let loadOperation = 0
 
+const SEARCH_SCOPE_OPTIONS = [
+  { key: 'all', label: '全部' },
+  { key: 'reward', label: '仅奖励' },
+  { key: 'dialog', label: '仅剧情' }
+]
+const VALID_SEARCH_SCOPES = new Set(SEARCH_SCOPE_OPTIONS.map(o => o.key))
+
 const filterType = ref(route.query.type || 'all')
 const filterSub = ref(route.query.sub || null)
 const searchQuery = ref(route.query.q || '')
+const searchScope = ref(VALID_SEARCH_SCOPES.has(String(route.query.scope || '')) ? String(route.query.scope) : 'all')
 
 /*
  * ─────────── 剧情全文搜索 ───────────
@@ -694,8 +736,52 @@ const npcText = (npc) => {
   return npc.name
 }
 
+/**
+ * 当前搜索词的**奖励命中**：taskId -> `[{ name, countText, fromStep }]`。
+ * 只匹配奖励名称（不匹配数量数字），同时覆盖主奖励前 4 项、文本奖励以及 `rewardExtra`（第 5 项以后 + 步骤奖励）。
+ */
+const rewardHits = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const hits = {}
+  if (!q || searchScope.value === 'dialog') return hits
+  for (const item of tasks.value) {
+    const matched = []
+    const seen = new Set()
+    const check = (name, cText = '', fromStep = false) => {
+      const cleanName = String(name || '').trim()
+      if (!cleanName || !cleanName.toLowerCase().includes(q)) return
+      const key = `${cleanName}|${cText}|${fromStep ? 1 : 0}`
+      if (seen.has(key)) return
+      seen.add(key)
+      matched.push({ name: cleanName, countText: cText, fromStep })
+    }
+    for (const rw of item.reward?.entries || []) {
+      check(rw.name, countText(rw), false)
+    }
+    for (const txt of item.reward?.text || []) {
+      check(txt, '', false)
+    }
+    for (const ex of item.rewardExtra || []) {
+      check(ex.name, ex.countText || '', Boolean(ex.fromStep))
+    }
+    if (matched.length) hits[item.id] = matched
+  }
+  return hits
+})
+
+const isRewardPreviewHit = (rw) => {
+  if (searchScope.value === 'dialog') return false
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q || !rw?.name) return false
+  return String(rw.name).toLowerCase().includes(q)
+}
+
 const filteredTasks = computed(() => {
-  return tasks.value.filter((item) => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const scope = searchScope.value
+  const matched = []
+
+  for (const item of tasks.value) {
     /*
      * 黑名单：命中关键字即隐藏。
      *
@@ -735,24 +821,48 @@ const filteredTasks = computed(() => {
         place: [resolveRegionName(item.subLabel), SP_SUBKEY_REGION[item.subKey]].filter(Boolean)
       })
     ) {
-      return false
+      continue
     }
     /*
      * 隐藏角色的好感度事件（fav_hero_047_1 这类）不出现在任务图鉴。
      * 判据统一走 `belongsToHiddenHero`，名单见 blacklist.js HIDDEN_HERO_IDS ——
      * 与角色图鉴、伙伴邮件是同一份，不各自维护。
      */
-    if (belongsToHiddenHero(item)) return false
-    if (filterType.value !== 'all' && String(item.type) !== filterType.value) return false
-    if (filterSub.value && item.subKey !== filterSub.value) return false
-    if (searchQuery.value.trim()) {
-      const q = searchQuery.value.trim().toLowerCase()
-      const hit = [item.name, item.id, item.des, item.typeLabel, item.subLabel].some((x) => x && x.toLowerCase().includes(q))
-      // 剧情正文命中：索引还没加载完时先按「未命中」处理，加载完会自动重算
-      if (!hit && !dialogHits.value[item.id]) return false
+    if (belongsToHiddenHero(item)) continue
+    if (filterType.value !== 'all' && String(item.type) !== filterType.value) continue
+    if (filterSub.value && item.subKey !== filterSub.value) continue
+
+    if (!q) {
+      matched.push({ item, rank: 0 })
+      continue
     }
-    return true
-  })
+
+    const hitReward = Boolean(rewardHits.value[item.id]?.length)
+    const hitDialog = Boolean(dialogHits.value[item.id])
+
+    if (scope === 'reward') {
+      if (!hitReward) continue
+      matched.push({ item, rank: 0 })
+      continue
+    }
+    if (scope === 'dialog') {
+      if (!hitDialog) continue
+      matched.push({ item, rank: 0 })
+      continue
+    }
+
+    // 全部模式：任务名 > 奖励 > 描述/ID/分类 > 剧情台词（让真实产出任务排在纯台词提及前面）
+    const hitName = Boolean(item.name && item.name.toLowerCase().includes(q))
+    const hitMeta = [item.id, item.des, item.typeLabel, item.subLabel].some((x) => x && x.toLowerCase().includes(q))
+    if (!hitName && !hitReward && !hitMeta && !hitDialog) continue
+    const rank = hitName ? 0 : hitReward ? 1 : hitMeta ? 2 : 3
+    matched.push({ item, rank })
+  }
+
+  if (q && scope === 'all') {
+    matched.sort((a, b) => a.rank - b.rank)
+  }
+  return matched.map(entry => entry.item)
 })
 
 /**
@@ -760,14 +870,14 @@ const filteredTasks = computed(() => {
  *
  * 放在 watch 里而不是 `filteredTasks` 计算属性里：计算属性必须保持纯函数，
  * 在里面发请求会造成「渲染触发副作用」。用 `flush:'post'` 让首帧先渲染
- * 已有的任务名/描述结果，剧情命中随后补上（避免搜索框打字时卡一下）。
+ * 已有的任务名/奖励/描述结果，剧情命中随后补上（避免搜索框打字时卡一下）。
  *
  * 🔴 **`immediate: true` 是必需的**：搜索词可能来自 URL（`?q=记忆` 的分享/刷新），
  * 那种情况下 `searchQuery` 在初始化时就已有值、不会触发 change 事件，
  * 不加 immediate 索引永远不加载 —— 表现为"分享出去的搜索链接点开没有剧情命中"。
  */
-watch([searchQuery, filterType], ([q, type]) => {
-  if (String(q || '').trim()) ensureDialogSearch(type)
+watch([searchQuery, filterType, searchScope], ([q, type, scope]) => {
+  if (scope !== 'reward' && String(q || '').trim()) ensureDialogSearch(type)
 }, { flush: 'post', immediate: true })
 
 
@@ -847,7 +957,15 @@ const openDetail = async (item) => {
  *     不是页面 —— 用 `scrollIntoView` 会把外层页面一起滚（项目已知坑）；
  *  3. 只在**用户从搜索结果进入**时定位；正常浏览点开任务时不该乱跳。
  */
+const getHighlightLineForBlock = (blockKey) => {
+  if (searchScope.value === 'reward' || !selectedTask.value?.id) return -1
+  const hit = dialogHits.value[selectedTask.value.id]
+  if (!hit || hit.blockKey !== blockKey) return -1
+  return Number.isFinite(hit.lineIndex) ? hit.lineIndex : -1
+}
+
 const revealDialogHit = async (taskId) => {
+  if (searchScope.value === 'reward') return
   /*
    * 冷链接（`?task=...&q=...`）下索引可能**还在下载**：`openDetail` 由数据加载
    * 完成触发，而索引是并行发起的。这时 `dialogHits` 还是空的，直接返回就会
@@ -870,24 +988,10 @@ const revealDialogHit = async (taskId) => {
     await toggleDialog(hit.blockKey, dg.meta.raw)
   }
 
-  // 3) 等布局稳定后，把命中行滚进弹窗可视区
+  // 3) 等布局稳定后，先滚内层剧情框（.dialog-lines），再滚外层弹窗（#taskModalScroll）
   await nextTick()
   const scroller = document.getElementById('taskModalScroll')
   if (!scroller) return
-  /*
-   * 🔴 两个必须避开的坑（都实测过）：
-   *
-   * 1. **偏移量用 `getBoundingClientRect()` 相减，不能用 `offsetTop`**。
-   *    `offsetTop` 相对 `offsetParent`，而命中行与滚动容器中间隔着
-   *    `.step-accordion` / `.dialog-lines` 等定位元素，相减会偏出可视区。
-   *
-   * 2. **要等布局稳定再滚**。剧情展开后内容会二次增长 ——
-   *    实测 `scrollHeight` 从 1377 涨到 2191（先展开步骤，随后剧情正文把高度撑开）。
-   *    若在涨的过程中滚，算出的目标位置在布局稳定后已经不对，
-   *    表现为"滚到中间某处、命中行仍在屏幕外"。
-   *
-   * 因此：逐帧等到 `scrollHeight` 连续两帧不变（布局已稳定），再滚一次。
-   */
   const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
   let lastHeight = -1
   for (let i = 0; i < 20; i++) {
@@ -900,9 +1004,23 @@ const revealDialogHit = async (taskId) => {
     `[data-dialog-block="${hit.blockKey}"] [data-dialog-line="${hit.lineIndex}"]`
   )
   if (!target) return
+
+  // 3a) 剧情文本容器本身有 max-height: 60vh + overflow-y: auto，必须先将其内部滚到命中行居中
+  const innerScroller = target.closest('.dialog-lines')
+  if (innerScroller && innerScroller.scrollHeight > innerScroller.clientHeight + 2) {
+    const innerRect = innerScroller.getBoundingClientRect()
+    const targetRectBefore = target.getBoundingClientRect()
+    const innerTop =
+      innerScroller.scrollTop +
+      targetRectBefore.top -
+      innerRect.top -
+      (innerScroller.clientHeight - targetRectBefore.height) / 2
+    innerScroller.scrollTop = Math.max(0, innerTop)
+  }
+
+  // 3b) 内层已即时对齐后再测一次坐标，将命中行居中滚入外层弹窗可视区
   const targetRect = target.getBoundingClientRect()
   const rootRect = scroller.getBoundingClientRect()
-  // 居中摆放，留出上下文；与 utils/scrollTarget.alignElementInScrollTarget 同一算法
   const top = scroller.scrollTop + targetRect.top - rootRect.top - (scroller.clientHeight - targetRect.height) / 2
   scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
 }
@@ -935,13 +1053,14 @@ const toggleStep = (idx) => {
 }
 
 const hasActiveTaskFilter = computed(() => (
-  Boolean(searchQuery.value.trim()) || filterType.value !== 'all' || filterSub.value !== 'all'
+  Boolean(searchQuery.value.trim()) || searchScope.value !== 'all' || filterType.value !== 'all' || Boolean(filterSub.value)
 ))
 
 const resetTaskFilters = () => {
   searchQuery.value = ''
+  searchScope.value = 'all'
   filterType.value = 'all'
-  filterSub.value = 'all'
+  filterSub.value = null
 }
 
 const allStepsExpanded = computed(() => {
@@ -1060,7 +1179,7 @@ onBeforeUnmount(() => { loadOperation += 1 })
  * 与其它页面共享的参数。原实现新建空 `query` 对象只写本页字段，会把这些键丢掉 ——
  * 表现为「点物品再返回，筛选条件还在 URL 里但 itemId 没了」（U5）。
  */
-watch([filterType, filterSub, searchQuery], () => {
+watch([filterType, filterSub, searchQuery, searchScope], () => {
   const query = { ...route.query }
   if (filterType.value !== 'all') query.type = filterType.value
   else delete query.type
@@ -1068,26 +1187,28 @@ watch([filterType, filterSub, searchQuery], () => {
   else delete query.sub
   if (searchQuery.value.trim()) query.q = searchQuery.value.trim()
   else delete query.q
+  if (searchScope.value !== 'all') query.scope = searchScope.value
+  else delete query.scope
   // `task` 由 openDetail/关闭逻辑维护，这里只透传，不主动删
   router.replace({ query })
 })
 
 /**
- * 外部修改 `q`（分享链接、浏览器前进/后退）时同步搜索框。
- *
- * 🔴 **必须监听，不能只在 setup 里读一次**：本站是 hash 路由，站内跳转
- * （`#/tasks?task=x` → `#/tasks?task=x&q=记忆`）**不会重建组件**，
- * setup 只跑一次，于是 URL 里的新 `q` 永远进不来 ——
- * 表现为"分享出去的搜索链接，对方点开看不到搜索结果"。
- *
- * 只做「URL → 状态」单向同步：反向（状态 → URL）已由下面那个
- * `watch([filterType, filterSub, searchQuery])` 负责，两边都写会打架。
+ * 外部修改 `q` / `scope`（分享链接、浏览器前进/后退）时同步搜索框。
  */
 watch(
   () => route.query.q,
   (val) => {
     const next = String(val || '')
     if (next !== searchQuery.value) searchQuery.value = next
+  }
+)
+
+watch(
+  () => route.query.scope,
+  (val) => {
+    const next = VALID_SEARCH_SCOPES.has(String(val || '')) ? String(val) : 'all'
+    if (next !== searchScope.value) searchScope.value = next
   }
 )
 
@@ -1302,6 +1423,66 @@ watch(
 /*
  * 剧情命中行：用暖金便签底与标签，与「任务描述」清晰区分。
  */
+.task-card-reward-hit {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin-top: 2px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(168, 125, 52, 0.1);
+  border: 1px solid rgba(168, 125, 52, 0.22);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-main);
+  word-break: break-word;
+}
+.task-card-reward-hit-label {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b4310;
+  background: rgba(185, 122, 38, 0.18);
+}
+.task-card-reward-hit-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.task-card-reward-hit-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+.task-card-reward-hit-name {
+  font-weight: 600;
+  color: var(--text-main);
+}
+.task-card-reward-hit-count {
+  font-weight: 700;
+  color: #6b4310;
+  font-variant-numeric: tabular-nums;
+}
+.task-card-reward-hit-step {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.task-card-reward-hit-more {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.task-card-reward.is-hit {
+  border-color: rgba(185, 122, 38, 0.58);
+  background: rgba(185, 122, 38, 0.14);
+  box-shadow: 0 0 0 1px rgba(185, 122, 38, 0.2);
+}
 .task-card-dialog-hit {
   display: flex;
   gap: 6px;
@@ -1317,7 +1498,67 @@ watch(
   word-break: break-word;
 }
 .dark-mode .task-card-dialog-hit,
-.dark-theme .task-card-dialog-hit {
+.dark-theme .task-card-reward-hit {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin-top: 2px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(168, 125, 52, 0.1);
+  border: 1px solid rgba(168, 125, 52, 0.22);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-main);
+  word-break: break-word;
+}
+.task-card-reward-hit-label {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b4310;
+  background: rgba(185, 122, 38, 0.18);
+}
+.task-card-reward-hit-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.task-card-reward-hit-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+.task-card-reward-hit-name {
+  font-weight: 600;
+  color: var(--text-main);
+}
+.task-card-reward-hit-count {
+  font-weight: 700;
+  color: #6b4310;
+  font-variant-numeric: tabular-nums;
+}
+.task-card-reward-hit-step {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.task-card-reward-hit-more {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.task-card-reward.is-hit {
+  border-color: rgba(185, 122, 38, 0.58);
+  background: rgba(185, 122, 38, 0.14);
+  box-shadow: 0 0 0 1px rgba(185, 122, 38, 0.2);
+}
+.task-card-dialog-hit {
   background: rgba(212, 168, 86, 0.12);
   border-color: rgba(212, 168, 86, 0.26);
 }
@@ -1905,5 +2146,28 @@ watch(
     flex-wrap: wrap;
     row-gap: 4px;
   }
+}
+</style>
+
+<style>
+.dark-mode .task-card-reward-hit,
+.dark-theme .task-card-reward-hit {
+  background: rgba(212, 168, 86, 0.12);
+  border-color: rgba(212, 168, 86, 0.26);
+}
+.dark-mode .task-card-reward-hit-label,
+.dark-theme .task-card-reward-hit-label {
+  color: #f3ce8d;
+  background: rgba(212, 160, 74, 0.22);
+}
+.dark-mode .task-card-reward-hit-count,
+.dark-theme .task-card-reward-hit-count {
+  color: #f3ce8d;
+}
+.dark-mode .task-card-reward.is-hit,
+.dark-theme .task-card-reward.is-hit {
+  border-color: rgba(212, 168, 86, 0.56);
+  background: rgba(212, 168, 86, 0.18);
+  box-shadow: 0 0 0 1px rgba(212, 168, 86, 0.24);
 }
 </style>

@@ -6,7 +6,8 @@
       class="dialog-line"
       :class="{
         'option-row': line.isOption,
-        'narration-row': !line.isOption && !line.speaker
+        'narration-row': !line.isOption && !line.speaker,
+        'is-hit-line': idx === highlightLine
       }"
       :data-dialog-line="idx"
     >
@@ -35,6 +36,10 @@ defineProps({
   lines: {
     type: Array,
     default: () => []
+  },
+  highlightLine: {
+    type: Number,
+    default: -1
   }
 })
 </script>
@@ -80,6 +85,14 @@ defineProps({
   background: rgba(143, 115, 81, 0.08);
   color: var(--text-muted, #6b5134);
   font-style: italic;
+}
+.dialog-line.is-hit-line {
+  padding: 5px 9px;
+  margin: 0 -4px;
+  border-radius: 6px;
+  background: rgba(212, 160, 74, 0.22);
+  border: 1px solid rgba(185, 122, 38, 0.45);
+  box-shadow: 0 1px 6px rgba(185, 122, 38, 0.14);
 }
 .dark-mode .dialog-line.narration-row,
 .dark-theme .dialog-line.narration-row {
@@ -171,5 +184,14 @@ defineProps({
   min-width: 0;
   word-break: break-word;
   overflow-wrap: break-word;
+}
+</style>
+
+<style>
+.dark-mode .dialog-line.is-hit-line,
+.dark-theme .dialog-line.is-hit-line {
+  background: rgba(212, 168, 86, 0.22);
+  border-color: rgba(212, 168, 86, 0.52);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.28);
 }
 </style>

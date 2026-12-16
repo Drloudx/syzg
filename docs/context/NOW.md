@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-17 ｜ **最近代码提交**：已推送 `origin/main`（取消部分公式展示、词条百科方案 A 重构、隐藏未开放内容与活动秘境事件弹窗升级） ｜ **分支**：`main`
+**核对时间**：2026-12-17 ｜ **最近代码提交**：已推送 `origin/main`（物品详情获取途径升级与通用资源汇总瘦身、任务图鉴奖励搜索与剧情命中滚动定位修复） ｜ **分支**：`main`
 
 ---
 
@@ -21,9 +21,19 @@
 | 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `syzg-comments`（2026-12-13 由 `myrzg-comments` 迁移完成，旧库已留本地归档并删除） |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
 | 单测 | `npm run test:unit` 607 项全绿；`npm run test:migration` 118/118 全绿；`npx vite build` 通过 |
-| 最近重点修复 | 角色/皮肤/魔物/怪物动态 Spine（127 套 `.sbp` / 50.01 MB）与模拟招募专属素材（61 文件 / 9.16 MB）已归档移出并由 `featureFlags.js` 暂闭 `/gacha`（保留 `/gacha/analysis`）；取消词条与货运站部分公式展示并隐藏未开放「噩梦试炼」与 `sp2` 异变「自愈」；词条百科重构为四大板块（66 条，含「职业被动」与「重伤」），补齐 11 张缺失 Buff 图标并按 C# 源码校准 `buffParser.js` 与 7 条精英怪物异变；升级活动秘境事件弹窗节点命名、底部操作栏与局内选项高亮样式；核查冒险日记 47 条词条与 14 本书籍全部可在序章～第三章正常解锁 |
+| 最近重点修复 | 物品详情「获取途径」移除原表 `origin` 兜底闪现并升级为双列网格 + 数量徽标 + 一键展开/收起 + 站内直达跳转，剔除 24 条未开放 `sp2` 秘境事件泄露并合并 16 处连续楼层区间，将银币/营地经验值/2 种经验手记/2 种铸晶石共 6 种通用资源收口为大类汇总（`item-sources.json` `475.9 KB → 405.2 KB`）；任务图鉴新增全量奖励搜索（含第 5 项及步骤奖励）、`搜索范围：全部 / 仅奖励 / 仅剧情`、命中分层排序与暖金高亮，并修复剧情命中只展开不滚动内层 `.dialog-lines` 的定位 Bug 及补充命中行高亮 |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-12-10-核对)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
+
+### 本次推送（2026-12-17，详见 [2026-12-17 开发汇总](../history/dev-logs/2026-12/2026-12-17.md)）
+
+- **物品详情「获取途径」修复、数据瘦身与 UI 升级**：
+  - [ItemDetailModal.vue](../../src/components/ItemDetailModal.vue) 改为严格互斥四态并移除 `itemOrigin` 兜底块与无效死按钮，根治加载期闪现未翻译内部 ID；常规分组保持默认折叠，新增顶部概览与「全部展开/收起」、手风琴数量徽标、桌面端 2 列网格、单组超 12 条溢出折叠及胶囊式 `前往 ▸`（补齐 `tower` / `activity` / `signIn` / `pack` 站内直达）。
+  - [supplementalItemSources.js](../../src/utils/supplementalItemSources.js) 剔除 24 条未开放 `sp2` 秘境事件泄露并将 16 处长楼层串合并为连续区间（如 `第 2～15 层`）；[searchData.js](../../src/utils/searchData.js) 将银币、营地经验值、前辈/精英冒险家手记、破碎/稳定铸晶石共 6 种通用资源收口为 `type: 'summary'` 大类汇总（补齐任务奖励与货运站订单，前端 2 列平铺不展开），[item-sources.json](../../public/data/parsed/item-sources.json) 降至 `405.2 KB`（`-70.7 KB`）。
+- **任务图鉴奖励搜索、范围切换与剧情命中滚动定位修复**：
+  - [taskParser.js](../../src/utils/taskParser.js) 为 [tasks-list.json](../../public/data/parsed/tasks-list.json) 补全 `reward.totalCount` 与溢出/步骤奖励索引 `rewardExtra`（Gzip 仅 `+1.7 KB`）；[TasksView.vue](../../src/views/TasksView.vue) 支持搜索全部任务奖励，新增 `搜索范围：全部 / 仅奖励 / 仅剧情`（同步 `?scope=`）、按命中相关性置顶排序与暖金琥珀色「奖励命中」展示条。
+  - 修复 `revealDialogHit()` 未滚动内层 `.dialog-lines` 容器导致命中台词停在顶部的缺陷，并在 [TaskDialogLines.vue](../../src/components/TaskDialogLines.vue) 新增 `highlightLine` 暖金高亮命中台词行。
+- **验证**：5 组相关单测 `52 / 52` 通过、`npx vite build` 通过（`17.01s`）、`git diff --check` 通过。
 
 ### 本次推送（2026-12-16 晚 ~ 12-17 凌晨，详见 [2026-12-16 开发汇总](../history/dev-logs/2026-12/2026-12-16.md)）
 
