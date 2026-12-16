@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { ENABLE_GLOSSARY_FORMULA_DIAGRAMS } from '../../src/config/featureFlags.js'
 import { enableDarkMode } from '../helpers/theme.mjs'
 
 /**
@@ -127,6 +128,15 @@ test('伤害结算流水线八步均支持展开纯数学公式卡片与精确�
   await expect(modal).toBeVisible({ timeout: 20_000 })
 
   const toggleButtons = modal.locator('.rule-toggle-btn')
+  if (!ENABLE_GLOSSARY_FORMULA_DIAGRAMS) {
+    await expect(toggleButtons).toHaveCount(0)
+    await expect(modal.locator('.step-inline-diagram')).toHaveCount(0)
+    await page.goto('/#/glossary?id=mech_level_suppression&section=mechanics')
+    await dismissGlobalModals(page)
+    await enableDarkMode(page)
+    await expect(modal.locator('.level-sup-table__red').nth(1)).toHaveCSS('color', 'rgb(241, 148, 138)')
+    return
+  }
   await expect(toggleButtons).toHaveCount(8)
 
   // 展开第三步：验证分式公式、X₂ 衔接公式及精确 K(L) 系数均已渲染且无旧四舍五入值

@@ -17,6 +17,9 @@ export const ENABLE_ENTITY_SPINE = false
 /** 是否开放模拟招募页面（`/gacha`）；关闭时保留抽卡分析（`/gacha/analysis`） */
 export const ENABLE_GACHA_SIMULATOR = false
 
+/** 是否在词条百科「伤害计算流程与结算顺序」中展示可展开的图示公式与解析卡片 */
+export const ENABLE_GLOSSARY_FORMULA_DIAGRAMS = false
+
 /**
  * 判断某个站内路径/链接是否指向当前已屏蔽的功能路由。
  * 精准匹配 `/gacha`（含 `?query` / `#hash`），避免误伤 `/gacha/analysis`。

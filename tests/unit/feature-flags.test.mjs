@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import {
   ENABLE_ENTITY_SPINE,
   ENABLE_GACHA_SIMULATOR,
+  ENABLE_GLOSSARY_FORMULA_DIAGRAMS,
   isDisabledFeatureRoute
 } from '../../src/config/featureFlags.js'
 import { NAV_ROUTES } from '../../src/config/navRoutes.js'
@@ -75,4 +76,10 @@ test('动态骨骼开关关闭时 public/images/spine 不残留外放文件', ()
     fs.existsSync(path.join(repoRoot, 'public/images/spine/creatures')),
     false
   )
+})
+
+test('词条图示公式开关已接入 GlossaryView 并处于关闭状态', () => {
+  assert.equal(ENABLE_GLOSSARY_FORMULA_DIAGRAMS, false)
+  const glossarySrc = fs.readFileSync(path.join(repoRoot, 'src/views/GlossaryView.vue'), 'utf8')
+  assert.ok(glossarySrc.includes('ENABLE_GLOSSARY_FORMULA_DIAGRAMS'))
 })

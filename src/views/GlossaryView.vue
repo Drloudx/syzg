@@ -333,6 +333,7 @@ import {
   UiButton, UiEmptyState, UiBackToTop, UiSection, UiInfoRow, UiModal
 } from '../components/ui/index.js'
 import { isBlacklisted } from '../config/blacklist.js'
+import { ENABLE_GLOSSARY_FORMULA_DIAGRAMS } from '../config/featureFlags.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -534,7 +535,7 @@ const DAMAGE_FLOW_DIAGRAMS = [
 const expandedStepDiagrams = ref({})
 
 function getStepDiagram(label) {
-  if (!label) return null
+  if (!ENABLE_GLOSSARY_FORMULA_DIAGRAMS || !label) return null
   return DAMAGE_FLOW_DIAGRAMS.find(item => label.startsWith(item.step)) || null
 }
 

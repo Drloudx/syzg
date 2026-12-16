@@ -29,7 +29,7 @@
 
 - **角色/魔物/怪物动态动作下架与模拟招募暂闭（可按需分别一键恢复）**：
   - 新增 [manage-offline-assets.mjs](../../scripts/dev/manage-offline-assets.mjs) 将 `188` 个外放素材（`59.17 MB`：`spine` 组 `127` 套 `.sbp` + `gacha` 组 `61` 个抽卡专属文件）带 SHA-256 校验清单归档至 `../vue-myrzg备份-资源/offline-assets-20261216/` 并移出 `public/`；重建 [pets.json](../../public/data/parsed/pets.json) 与 [monsters.json](../../public/data/parsed/monsters.json) 清空 `spine` 绑定，[gacha.mjs](../../scripts/parse/gacha.mjs) 回退备份目录查存在性保持 `gacha.json` 不变。
-  - 新增 [featureFlags.js](../../src/config/featureFlags.js)（`ENABLE_ENTITY_SPINE = false`、`ENABLE_GACHA_SIMULATOR = false`）与 [FeatureUnavailableView.vue](../../src/views/FeatureUnavailableView.vue)，统一屏蔽 `/gacha` 全站入口（含首页默认及线上 D1 卡片自动过滤并以「伤害计算」补位、全局搜索、导航、活动页、物品详情跳转、404 快捷入口），保留 `/gacha/analysis`；直链 `/#/gacha` 显示「模拟招募暂未开放」占位页；角色/皮肤/魔物/怪物无缝回退静态模型图与图鉴立绘。
+  - 新增 [featureFlags.js](../../src/config/featureFlags.js)（`ENABLE_ENTITY_SPINE = false`、`ENABLE_GACHA_SIMULATOR = false`、`ENABLE_GLOSSARY_FORMULA_DIAGRAMS = false`）与 [FeatureUnavailableView.vue](../../src/views/FeatureUnavailableView.vue)，统一屏蔽 `/gacha` 全站入口（含首页默认及线上 D1 卡片自动过滤并以「伤害计算」补位、全局搜索、导航、活动页、物品详情跳转、404 快捷入口），保留 `/gacha/analysis`；直链 `/#/gacha` 显示「模拟招募暂未开放」占位页；角色/皮肤/魔物/怪物无缝回退静态模型图与图鉴立绘；[GlossaryView.vue](../../src/views/GlossaryView.vue) 隐藏伤害计算流水线各步的「展开公式与解析」图示公式卡片。
   - 新增 [feature-flags.test.mjs](../../tests/unit/feature-flags.test.mjs)，适配 [hero-spine-animations.test.mjs](../../tests/unit/hero-spine-animations.test.mjs) 与 [tier1-ux-enhancements.test.mjs](../../tests/unit/tier1-ux-enhancements.test.mjs)；10 组直接相关单测 55/55 通过，`npx vite build` 通过（`dist/images/gacha`、`dist/images/spine` 不存在且 `.sbp` 计数为 `0`）。
 
 ### 本次推送（2026-12-16，详见 [2026-12-16 开发汇总](../history/dev-logs/2026-12/2026-12-16.md)）
