@@ -1,5 +1,6 @@
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { isBlacklisted } from '../../config/blacklist.js'
+import { ENABLE_DESIGNER_FORMULAS } from '../../config/featureFlags.js'
 import { getGroupedNavRoutes } from '../../config/navRoutes.js'
 import { fetchWithFallback } from '../../utils/request.js'
 
@@ -42,7 +43,9 @@ const PAGE_SEARCH_ALIASES = {
   '/gacha/analysis': '抽卡分析 招募记录 欧非 保底 统计 导入',
   '/damage': '伤害计算 伤害计算器 dps 打桩 爆发轴 伤害公式 词条收益',
   '/monster-team': '魔物出战 配队模拟 队伍被动 魔物搭配 智能推荐 排除词条',
-  '/glossary': '词条 词条百科 战斗规则 伤害公式 buff 异常状态 机制',
+  '/glossary': ENABLE_DESIGNER_FORMULAS
+    ? '词条 词条百科 战斗规则 伤害公式 职业被动 异常状态 机制'
+    : '词条 词条百科 战斗规则 职业被动 异常状态 机制',
   '/misc': '其他 培育室 育室 槽位 扩建 扩张 消耗 费用'
 }
 

@@ -363,15 +363,16 @@
 单一百科列表（**没有页签**），由 `glossaryData.buildGlossaryData` 在构建期生成。
 原「名词解释 + 状态词条库」双页签已并入三个板块。
 
-### 三大板块
+### 四大板块
 
-`GLOSSARY_SECTIONS` 分三组，共 **62 条**（`meta.entries`，随原表变动）：
+`GLOSSARY_SECTIONS` 分四组，共 **66 条**（`meta.entries`，随原表与 `src/config/featureFlags.js` 开关变动）：
 
 | 板块 | 条数 | 说明 |
 | --- | --- | --- |
-| 异常与状态 | 40 | **默认视图**；标准状态 31 条按 `STATUS_RULES` 自动聚合，怪物异变 9 条（7 条常规精英异变 + 2 条秘境异变嗜血与自愈） |
-| 战斗属性 | 10 | 静态百科骨架 `STATS_ENCYCLOPEDIA`，含硬性上限（攻速 +300%、冷却缩减 50%） |
-| 核心机制 | 12 | 静态百科骨架 `MECHANICS_ENCYCLOPEDIA`，含伤害结算、等级压制、仇恨与霸体 |
+| 异常与状态 | 40 | **默认视图**；标准状态 31 条按 `STATUS_RULES` 自动聚合 + 战斗核心状态「重伤」（`hardNearDead`，移除当前版本不触发的「轻伤」）+ 怪物异变 8 条（7 条常规精英异变按 `MonSpecialBuff.cs` 校准 + 秘境异变「嗜血」；未开放 `sp2` 异变「自愈」由 `ENABLE_SP2_DUNGEON_CONTENT` 控制） |
+| 战斗属性 | 10 | 静态百科骨架 `STATS_ENCYCLOPEDIA`，含硬性上限（攻速 +300%、冷却缩减 50%、穿透 100%） |
+| 核心机制 | 7 | 静态百科骨架 `MECHANICS_ENCYCLOPEDIA`（受 `ENABLE_DESIGNER_FORMULAS` 控制收起 5 条纯公式词条；现行保留 7 条玩法机制） |
+| 职业被动 | 9 | 由 `raw/general.json` `jobPaBuffConfDes` 动态构建，覆盖六大职业全部 9 条官方被动，配职业纹章图标并关联对应职业图鉴可见角色 |
 
 - 分类维度按**当前板块内**统计（`facetCountsForGroup`），与列表展示同一口径。
 - **搜索是跨板块的**：命中项在卡片上**标出所属板块**。

@@ -143,12 +143,13 @@ function collectBuffIds(node, out, depth = 0) {
 /** 级联收集 Buff 触发器/被动在 `para` 中派生附加的子 Buff ID（如被动触发护盾 Buff） */
 function getCascadedBuffIds(buffIds, buffData, visited = new Set()) {
   const result = new Set()
-  const walk = (node, depth = 0) => {
+  const walk = (node, depth = 0, parentKey = '') => {
     if (depth > 6 || node == null) return
     if (Array.isArray(node)) {
+      const isBuffKey = /buff/i.test(parentKey)
       for (const item of node) {
-        if (typeof item === 'string' && buffData[item]) result.add(item)
-        else walk(item, depth + 1)
+        if (isBuffKey && typeof item === 'string' && buffData[item]) result.add(item)
+        else if (item && typeof item === 'object') walk(item, depth + 1, parentKey)
       }
       return
     }
@@ -156,8 +157,9 @@ function getCascadedBuffIds(buffIds, buffData, visited = new Set()) {
     for (const [key, value] of Object.entries(node)) {
       if (typeof value === 'string' && (/buff/i.test(key) || key === 'newBuffBaseId') && buffData[value]) {
         result.add(value)
+      } else if (value && typeof value === 'object') {
+        walk(value, depth + 1, key)
       }
-      walk(value, depth + 1)
     }
   }
 
@@ -641,6 +643,7 @@ export function buildBuffSourceIndex({
   for (const card of Object.values(towerCardDatas)) {
     const bId = card?.buffId
     if (!card?.name || !bId || !buffData[bId]) continue
+    if (/^用于副本|测试/.test(String(card.name).trim())) continue
     const cascaded = getCascadedBuffIds([bId], buffData)
     link(index, [...new Set([bId, ...cascaded])], {
       kind: '副本',

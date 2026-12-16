@@ -4,9 +4,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import {
+  ENABLE_DESIGNER_FORMULAS,
   ENABLE_ENTITY_SPINE,
   ENABLE_GACHA_SIMULATOR,
   ENABLE_GLOSSARY_FORMULA_DIAGRAMS,
+  ENABLE_NIGHTMARE_TRIAL,
+  ENABLE_SP2_DUNGEON_CONTENT,
   isDisabledFeatureRoute
 } from '../../src/config/featureFlags.js'
 import { NAV_ROUTES } from '../../src/config/navRoutes.js'
@@ -78,8 +81,40 @@ test('动态骨骼开关关闭时 public/images/spine 不残留外放文件', ()
   )
 })
 
-test('词条图示公式开关已接入 GlossaryView 并处于关闭状态', () => {
+test('词条与货运站部分公式开关及未开放噩梦试炼开关已生效，且保留常用属性上限', () => {
   assert.equal(ENABLE_GLOSSARY_FORMULA_DIAGRAMS, false)
+  assert.equal(ENABLE_DESIGNER_FORMULAS, false)
+  assert.equal(ENABLE_NIGHTMARE_TRIAL, false)
+  assert.equal(ENABLE_SP2_DUNGEON_CONTENT, false)
+
   const glossarySrc = fs.readFileSync(path.join(repoRoot, 'src/views/GlossaryView.vue'), 'utf8')
   assert.ok(glossarySrc.includes('ENABLE_GLOSSARY_FORMULA_DIAGRAMS'))
+
+  const freightSrc = fs.readFileSync(path.join(repoRoot, 'src/views/FreightView.vue'), 'utf8')
+  assert.ok(freightSrc.includes('ENABLE_DESIGNER_FORMULAS'))
+
+  const glossaryData = JSON.parse(fs.readFileSync(path.join(repoRoot, 'public/data/parsed/glossary.json'), 'utf8'))
+  const ids = new Set(glossaryData.entries.map(e => e.id))
+  for (const hiddenId of ['mech_damage_flow', 'mech_level_suppression', 'mech_growth_attribute', 'mech_pet_stat_rules', 'mech_icd_trigger']) {
+    assert.equal(ids.has(hiddenId), false, `glossary.json 不应包含已隐藏的公式词条 ${hiddenId}`)
+  }
+  assert.equal(ids.has('stat_atk_speed'), true, '应保留攻击速度上限词条')
+  assert.equal(ids.has('stat_cd_reduce'), true, '应保留冷却缩减上限词条')
+
+  const rawText = JSON.stringify(glossaryData)
+  for (const forbidden of ['0.6125', '0.5011', 'K(L)', '0.008', '噩梦试炼', '瓦希什塔']) {
+    assert.equal(rawText.includes(forbidden), false, `glossary.json 不应残留已隐藏内容 ${forbidden}`)
+  }
+
+  const searchIndex = JSON.parse(fs.readFileSync(path.join(repoRoot, 'public/data/parsed/search-index.json'), 'utf8'))
+  assert.equal(
+    searchIndex.some(item => item.type === 'glossary' && ['mech_damage_flow', 'mech_level_suppression', 'mech_growth_attribute', 'mech_pet_stat_rules', 'mech_icd_trigger'].includes(item.id)),
+    false,
+    'search-index.json 不应包含已隐藏的公式词条'
+  )
+  assert.equal(
+    searchIndex.some(item => /噩梦试炼/.test(item.name || '')),
+    false,
+    'search-index.json 不应包含未开放的噩梦试炼词条'
+  )
 })

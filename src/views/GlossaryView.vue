@@ -180,7 +180,7 @@
         </UiSection>
 
         <!-- 等级压制伤害全量对照表 -->
-        <UiSection v-if="currentEntry.id === 'mech_level_suppression'" title="等级差减免与实际造成伤害对照表（0~16+级）">
+        <UiSection v-if="ENABLE_DESIGNER_FORMULAS && currentEntry.id === 'mech_level_suppression'" title="等级差减免与实际造成伤害对照表（0~16+级）">
           <div class="level-sup-table-wrapper">
             <table class="level-sup-table">
               <thead>
@@ -210,16 +210,18 @@
           </div>
         </UiSection>
 
-        <!-- 施加来源：角色 -->
+        <!-- 施加来源 / 所属职业角色 -->
         <UiSection v-if="currentHeroSources.length"
-          :title="`施加角色（${currentHeroSources.length} 位）`">
+          :title="currentEntry.group === 'jobs'
+            ? `所属职业角色（${currentHeroSources.length} 位）`
+            : `施加角色（${currentHeroSources.length} 位）`">
           <div class="source-chips">
             <button v-for="hero in currentHeroSources" :key="hero.name"
               type="button" class="source-chip source-chip--hero"
               :title="`前往查看角色「${hero.name}」`"
               @click="navigateToHero(hero)">
               <span class="source-chip__name">{{ hero.name }}</span>
-              <span v-if="hero.skillName" class="source-chip__skill">「{{ hero.skillName }}」</span>
+              <span v-if="hero.skillName && currentEntry.group !== 'jobs'" class="source-chip__skill">「{{ hero.skillName }}」</span>
               <span class="source-chip__arrow">➔</span>
             </button>
           </div>
@@ -333,7 +335,7 @@ import {
   UiButton, UiEmptyState, UiBackToTop, UiSection, UiInfoRow, UiModal
 } from '../components/ui/index.js'
 import { isBlacklisted } from '../config/blacklist.js'
-import { ENABLE_GLOSSARY_FORMULA_DIAGRAMS } from '../config/featureFlags.js'
+import { ENABLE_DESIGNER_FORMULAS, ENABLE_GLOSSARY_FORMULA_DIAGRAMS } from '../config/featureFlags.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -343,7 +345,7 @@ const sectionTabs = [
   { value: 'status', label: '异常与状态' },
   { value: 'stats', label: '战斗属性' },
   { value: 'mechanics', label: '核心机制' },
-  { value: 'buffs', label: 'Buff 效果' }
+  { value: 'jobs', label: '职业被动' }
 ]
 
 const LEVEL_SUPPRESSION_ROWS = [
@@ -662,6 +664,9 @@ function hasSources(entry) {
 
 function sourceSummaryText(entry) {
   const c = countEntrySources(entry)
+  if (entry.group === 'jobs') {
+    return c.heroes ? `适用：${c.heroes} 位${entry.category || ''}角色` : ''
+  }
   const parts = []
   if (c.heroes) parts.push(`${c.heroes} 位角色`)
   if (c.pets) parts.push(`${c.pets} 种魔物`)

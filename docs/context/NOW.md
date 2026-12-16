@@ -7,7 +7,7 @@
 > **何时读**：接续任务、排期或需要知道"现在做到哪了"时。
 > **何时更新**：状态实质变化时（完成一项、新增阻塞、改变下一步）。**不写"本轮又做了什么"。**
 
-**核对时间**：2026-12-16 ｜ **最近代码提交**：已推送 `origin/main`（2026-12-16 晚 角色/魔物/怪物动态动作下架归档与模拟招募暂闭） ｜ **分支**：`main`
+**核对时间**：2026-12-17 ｜ **最近代码提交**：已推送 `origin/main`（取消部分公式展示、词条百科方案 A 重构、隐藏未开放内容与活动秘境事件弹窗升级） ｜ **分支**：`main`
 
 ---
 
@@ -21,16 +21,24 @@
 | 后端 | `functions/api/[[path]].js`（总入口）+ `server/api/`（6 模块）+ D1 `syzg-comments`（2026-12-13 由 `myrzg-comments` 迁移完成，旧库已留本地归档并删除） |
 | 数据源版本 | **1.7.15 付费测 (cdnVer 38)**；热更配置表（63 张）、剧情（675 条清单 / 新增 376 + 变更 51 已解密）、源码（2681 .cs，匹配 CDN `A0A4112C`）、Addressables/图片（`2026-11-24` CDN 258 个变更包已拉取）已同步 |
 | 单测 | `npm run test:unit` 607 项全绿；`npm run test:migration` 118/118 全绿；`npx vite build` 通过 |
-| 最近重点修复 | 角色/皮肤/魔物/怪物动态 Spine（127 套 `.sbp` / 50.01 MB）与模拟招募专属素材（61 文件 / 9.16 MB）已带 SHA-256 清单归档至项目同级备份目录并从 `public/` 移出；新增集中开关 `featureFlags.js` 与一键归档/还原脚本 `manage-offline-assets.mjs`；模拟招募 `/gacha` 暂闭并展示暂未开放占位页（保留 `/gacha/analysis` 抽卡分析），角色/魔物/怪物回退静态模型与图鉴立绘 |
+| 最近重点修复 | 角色/皮肤/魔物/怪物动态 Spine（127 套 `.sbp` / 50.01 MB）与模拟招募专属素材（61 文件 / 9.16 MB）已归档移出并由 `featureFlags.js` 暂闭 `/gacha`（保留 `/gacha/analysis`）；取消词条与货运站部分公式展示并隐藏未开放「噩梦试炼」与 `sp2` 异变「自愈」；词条百科重构为四大板块（66 条，含「职业被动」与「重伤」），补齐 11 张缺失 Buff 图标并按 C# 源码校准 `buffParser.js` 与 7 条精英怪物异变；升级活动秘境事件弹窗节点命名、底部操作栏与局内选项高亮样式；核查冒险日记 47 条词条与 14 本书籍全部可在序章～第三章正常解锁 |
 | 已知未修 | 6 项，见 [HANDOVER 十、当前遗留](HANDOVER.md#十当前遗留2026-12-10-核对)；蜘蛛头冠幼体数量异常等反馈已提交 |
 | 本轮新增遗留 | 家具图标缺 125 个（沿袭 11-09）；`pet_101` 青铜迷迷可变异模型官方缺失（非本项目可修）；`item_10122/10123/30055/30056` 2026-11-24 图集暂无 |
 
-### 本次推送（2026-12-16 晚，详见 [2026-12-16 开发汇总](../history/dev-logs/2026-12/2026-12-16.md)）
+### 本次推送（2026-12-16 晚 ~ 12-17 凌晨，详见 [2026-12-16 开发汇总](../history/dev-logs/2026-12/2026-12-16.md)）
 
 - **角色/魔物/怪物动态动作下架与模拟招募暂闭（可按需分别一键恢复）**：
   - 新增 [manage-offline-assets.mjs](../../scripts/dev/manage-offline-assets.mjs) 将 `188` 个外放素材（`59.17 MB`：`spine` 组 `127` 套 `.sbp` + `gacha` 组 `61` 个抽卡专属文件）带 SHA-256 校验清单归档至 `../vue-myrzg备份-资源/offline-assets-20261216/` 并移出 `public/`；重建 [pets.json](../../public/data/parsed/pets.json) 与 [monsters.json](../../public/data/parsed/monsters.json) 清空 `spine` 绑定，[gacha.mjs](../../scripts/parse/gacha.mjs) 回退备份目录查存在性保持 `gacha.json` 不变。
-  - 新增 [featureFlags.js](../../src/config/featureFlags.js)（`ENABLE_ENTITY_SPINE = false`、`ENABLE_GACHA_SIMULATOR = false`、`ENABLE_GLOSSARY_FORMULA_DIAGRAMS = false`）与 [FeatureUnavailableView.vue](../../src/views/FeatureUnavailableView.vue)，统一屏蔽 `/gacha` 全站入口（含首页默认及线上 D1 卡片自动过滤并以「伤害计算」补位、全局搜索、导航、活动页、物品详情跳转、404 快捷入口），保留 `/gacha/analysis`；直链 `/#/gacha` 显示「模拟招募暂未开放」占位页；角色/皮肤/魔物/怪物无缝回退静态模型图与图鉴立绘；[GlossaryView.vue](../../src/views/GlossaryView.vue) 隐藏伤害计算流水线各步的「展开公式与解析」图示公式卡片。
-  - 新增 [feature-flags.test.mjs](../../tests/unit/feature-flags.test.mjs)，适配 [hero-spine-animations.test.mjs](../../tests/unit/hero-spine-animations.test.mjs) 与 [tier1-ux-enhancements.test.mjs](../../tests/unit/tier1-ux-enhancements.test.mjs)；10 组直接相关单测 55/55 通过，`npx vite build` 通过（`dist/images/gacha`、`dist/images/spine` 不存在且 `.sbp` 计数为 `0`）。
+  - 新增 [featureFlags.js](../../src/config/featureFlags.js)（`ENABLE_ENTITY_SPINE = false`、`ENABLE_GACHA_SIMULATOR = false`、`ENABLE_DESIGNER_FORMULAS = false`、`ENABLE_GLOSSARY_FORMULA_DIAGRAMS = false`、`ENABLE_NIGHTMARE_TRIAL = false`、`ENABLE_SP2_DUNGEON_CONTENT = false`）与 [FeatureUnavailableView.vue](../../src/views/FeatureUnavailableView.vue)，统一屏蔽 `/gacha` 全站入口（含首页默认及线上 D1 卡片自动过滤并以「伤害计算」补位、全局搜索、导航、活动页、物品详情跳转、404 快捷入口），保留 `/gacha/analysis`；直链 `/#/gacha` 显示「模拟招募暂未开放」占位页；角色/皮肤/魔物/怪物无缝回退静态模型图与图鉴立绘。
+- **取消部分公式展示、隐藏未开放内容与词条百科方案 A 重构**：
+  - [glossaryEncyclopedia.js](../../src/config/glossaryEncyclopedia.js)、[GlossaryView.vue](../../src/views/GlossaryView.vue) 与 [FreightView.vue](../../src/views/FreightView.vue) 取消部分公式展示（收起 5 条纯公式条目、去公式化保留攻速 `+300%` / 冷却 `50%` / 穿透 `100%` 等实用上限、隐藏货运站报酬公式；`/damage` 伤害计算器不动），并隐藏未开放的「噩梦试炼」19 条词条（57 条 `nt_*` 原表 Buff）与 `sp2` 瓦希什塔秘境异变「自愈」。
+  - 补齐 `public/images/CombatPanel_Atlas/` 缺失的 `11` 张 `28×28` Buff 图标（`7.72 KB`）；按方案 A 重构词条百科为四大精炼板块（`异常与状态 40` 含「重伤」与 8 条怪物异变 + `战斗属性 10` + `核心机制 7` + `职业被动 9` 源自 `raw/general.json` `jobPaBuffConfDes` 并配职业纹章与角色直达，总计 `66` 条，`glossary.json` `514 KB → 187 KB`，`search-index.json` `1241 KB → 1137 KB`），移除当前 `onlyHelpOnce=true` 下不触发的「轻伤」，并按 `MonSpecialBuff.cs` 校准 7 条精英怪物异变数值（活性 10 秒 / 地刺每 3 次攻击 / 震颤 1 秒眩晕 / 电涌 5 秒 / 灼热 3 次普攻与燃烧 / 风暴 4 秒冷却）；[buffParser.js](../../src/utils/buffParser.js) 与 [buffSourceIndex.js](../../src/utils/buffSourceIndex.js) 按 C# 源码校准护盾比例、伤害转化生命、受击承伤、双防削减及触发时机文案（同步刷新 8 位近卫角色与 `heroes.json` / `heroes-list.json` / `monsters.json`）。
+- **活动秘境事件弹窗升级与冒险日记词条核查**：
+  - [ActivityDungeonEventModal.vue](../../src/components/activity/ActivityDungeonEventModal.vue) 将内部节点 ID（`node_*`）映射为「起点 / 节点 2 / 节点 3…」，顶栏改为可点击路径面包屑并将「返回上一步」「重置到起点」移至交互推演底部操作栏，全分支总览支持点击「前往 节点 N →」平滑滚动高亮，将局内选项说明（`buttonDesc`）提升至选项标题正下方独立高亮羊皮纸说明条（去「局内描述」徽标）；全量核查 10 个秘境事件 Buff（15/16 参数完全一致，「祝福：嗜血」依约保留官方原文不额外加注）。
+  - 只读核查 `/diary?tab=word` 全部 47 条词条（`CT001~CT028`）与 14 本书籍（36 张书页）：经 `raw/condition.json`、`raw/task.json` 主线链（`m_00_0 → m_3_13`）及 `ExtentionMethod.cs` 核实，全部可在序章～第三章正常解锁（含 `CT004` 经序章支线 `s_0_6` 解锁、`CT028` 随 `m_3_12` 完成解锁），无第四、五章剧透。
+- **验证与待核实**：
+  - 词条/开关/货运站/动态动作 5 组单测 `35 / 35` 通过、`activity-dungeons.test.mjs` `3 / 3` 通过；`npx vite build` 通过（`24.47s`，`resource-manifests` 图片版本 `4,440` 条，验证 `dist/images/gacha`、`dist/images/spine` 不存在且 `.sbp` 计数为 `0`）；`git diff --check` 通过。
+  - 待核实项：`tests/ui/combat-rules.spec.js` 与 [ActivityDungeonEventModal.vue](../../src/components/activity/ActivityDungeonEventModal.vue) 的 Playwright 浏览器端交互回归尚未执行。
 
 ### 本次推送（2026-12-16，详见 [2026-12-16 开发汇总](../history/dev-logs/2026-12/2026-12-16.md)）
 

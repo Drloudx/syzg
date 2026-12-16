@@ -248,7 +248,7 @@
             <p>订单上限 <strong>{{ data.order.orderNumMax }}</strong> 个，超过后不再刷新新订单。</p>
             <p>空位每 <strong>{{ formatDuration(data.order.orderTimeSeconds) }}</strong> 刷新 1 个订单。</p>
             <p>每日完成 <strong>{{ dailyTarget }}</strong> 个订单可领 <strong>{{ data.order.dailyRewardMoney }}</strong> 银币。</p>
-            <p>报酬公式：<strong>Σ(货品售价 × 数量) × 委托倍率 + 300（基础值保底）</strong>，向下取整。</p>
+            <p v-if="ENABLE_DESIGNER_FORMULAS">报酬公式：<strong>Σ(货品售价 × 数量) × 委托倍率 + 300（基础值保底）</strong>，向下取整。</p>
           </div>
         </UiSection>
 
@@ -280,6 +280,7 @@ import { fetchWithFallback } from '../utils/request.js'
 import { getImageUrl, handleImageFallback } from '../utils/env.js'
 import { getRarityName } from '../utils/gameMappings.js'
 import { useLazyList } from '../composables/useLazyList.js'
+import { ENABLE_DESIGNER_FORMULAS } from '../config/featureFlags.js'
 import { UiTabs, UiFilterPanel, UiSearchInput, UiFilterRow, UiFilterPill, UiCardGrid, UiItemCard, UiTag,
   UiEmptyState, UiBackToTop, UiSection } from '../components/ui/index.js'
 

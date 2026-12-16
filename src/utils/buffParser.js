@@ -46,6 +46,7 @@ export const ATTR_STAT_META = {
   // 只读 baseValue，且是比例（源码走 GetPercent）
   hitDam: { name: '受到的伤害', base: 'ratio', percent: null },
   atkDamAdd: { name: '造成的伤害', base: 'ratio', percent: null },
+  unitDamAdd: { name: '造成的伤害', base: 'ratio', percent: null },
   earth: { name: '地属性伤害提升', base: 'ratio', percent: null },
   water: { name: '水属性伤害提升', base: 'ratio', percent: null },
   fire: { name: '火属性伤害提升', base: 'ratio', percent: null },
@@ -67,9 +68,11 @@ export const ATTR_STAT_META = {
 const DAMAGE_TYPE_LABELS = {
   phyAtk: '物理攻击',
   magicAtk: '魔法攻击',
+  auto: '自适应攻击力',
   realAtk: '真实伤害',
   maxHp: '最大生命值',
   curHp: '当前生命值',
+  lostHp: '已损失生命值',
   atk: '攻击力'
 }
 const ELEMENT_LABELS = { fire: '火', water: '水', wind: '风', earth: '地' }
@@ -278,10 +281,10 @@ export const STATUS_RULES = [
   { id: 'confuse', name: '混乱', group: 'status', category: '控制', buffEffects: ['confusion'] },
   { id: 'baTi', name: '霸体', group: 'status', category: '控制', buffTypes: ['baTi', 'baTiBuff01'], desPattern: /霸体|免疫控制/ },
   // —— 削弱 ——
-  { id: 'defDown', name: '防御下降', group: 'status', category: '削弱', attrNegative: ['phyDef', 'magicDef'] },
+  { id: 'defDown', name: '防御下降', group: 'status', category: '削弱', buffEffects: ['Reduced_Defence'], attrNegative: ['phyDef', 'magicDef'] },
   // Thick 就是「攻速与移速变化」，减速、粘稠、麻痹等都挂它
   { id: 'weaken', name: '弱化', group: 'status', category: '削弱', buffEffects: ['Thick'], attrNegative: ['runSpeed', 'atkSpeed'] },
-  { id: 'vuln', name: '易伤', group: 'status', category: '削弱', buffTypes: ['damageDeep', 'buff_damageDeep02'], buffEffects: ['Reduced_Defence', 'damAddHitAdd'], buffIds: ['buff_damageDeep01', 'buff_damageDeep02', '036Star4MonBuff', 'damAddAndHitAddBuff01'] },
+  { id: 'vuln', name: '易伤', group: 'status', category: '削弱', buffTypes: ['damageDeep', 'buff_damageDeep02'], buffEffects: ['beHitDamAdd', 'damAddHitAdd'], buffIds: ['buff_damageDeep01', 'buff_damageDeep02', '036Star4MonBuff', 'damAddAndHitAddBuff01', 'hero059Star1AddBuff'] },
   { id: 'jidong', name: '急冻', group: 'status', category: '削弱', buffTypes: ['jidongBuff'], buffEffects: ['jidongBuff'], buffTags: ['急冻'], desPattern: /急冻/ },
   // —— 护盾与恢复 ——
   { id: 'shield', name: '护盾', group: 'status', category: '护盾恢复', buffTypes: ['shield'], buffEffects: ['Shield', 'maxHpShield', 'PhAtkShield', '051Skill1Buff'], buffTags: ['Shield'] },
@@ -543,17 +546,17 @@ function describeAttr(attr) {
 }
 
 /** `damage.*` → 伤害行。 */
-function describeDamage(damage) {
+function describeDamage(damage, { labelPrefix = '' } = {}) {
   if (!isPlainObject(damage)) return []
   const rows = []
   const typeLabel = DAMAGE_TYPE_LABELS[damage.muAddType] || DAMAGE_TYPE_LABELS[damage.damageType] || ''
   const element = ELEMENT_LABELS[damage.elementType]
   const prefix = [element ? `${element}属性` : '', typeLabel].filter(Boolean).join('')
   if (isMeaningful(damage.muPower)) {
-    rows.push({ label: '伤害倍率', value: `${formatRatio(damage.muPower)}${prefix ? ` ${prefix}` : ''}` })
+    rows.push({ label: `${labelPrefix}伤害倍率`, value: `${formatRatio(damage.muPower)}${prefix ? ` ${prefix}` : ''}` })
   }
   if (isMeaningful(damage.baseDamage)) {
-    rows.push({ label: '固定伤害', value: formatNumber(damage.baseDamage) })
+    rows.push({ label: `${labelPrefix}固定伤害`, value: formatNumber(damage.baseDamage) })
   }
   if (isMeaningful(damage.repelForce)) {
     rows.push({ label: '击退力度', value: formatNumber(damage.repelForce) })
@@ -565,6 +568,16 @@ function describeDamage(damage) {
     rows.push({ label: '击退距离', value: `${formatNumber(damage.repelDis)} 格` })
   }
   return rows
+}
+
+/** 识别双分支自适应伤害（damage 为 phyAtk、damage2 为 magicAtk 且倍率一致，如玉珑）。 */
+function isAdaptiveDualDamage(damage, damage2) {
+  if (!isPlainObject(damage) || !isPlainObject(damage2)) return false
+  const pair = new Set([damage.muAddType, damage2.muAddType])
+  if (!(pair.has('phyAtk') && pair.has('magicAtk'))) return false
+  return Number(damage.muPower) === Number(damage2.muPower)
+    && Number(damage.baseDamage || 0) === Number(damage2.baseDamage || 0)
+    && String(damage.elementType || '') === String(damage2.elementType || '')
 }
 
 /** `rectRange` / `radius` / `range` → 范围行。 */
@@ -598,22 +611,48 @@ function describeRecovery(para) {
   }
   if (para.hotType) {
     const hotLabel = para.hotType === 'hp' ? '生命' : para.hotType === 'sp' ? '法力' : DAMAGE_TYPE_LABELS[para.hotType] || para.hotType
+    if (isMeaningful(para.muPower)) {
+      const base = DAMAGE_TYPE_LABELS[para.muAddType] || ''
+      rows.push({ label: `每次回复${hotLabel}`, value: `${formatRatio(para.muPower)}${base ? ` ${base}` : ''}` })
+    }
     if (isMeaningful(para.hotBase)) rows.push({ label: `每次回复${hotLabel}`, value: formatNumber(para.hotBase) })
   }
   if (isMeaningful(para.replyRate)) rows.push({ label: '回复比例', value: formatRatio(para.replyRate) })
   return rows
 }
 
+// 这些护盾模板的 `shieldValue: 200` 仅为默认占位值，实际护盾量由技能/星阶在运行时动态计算
+const DYNAMIC_SHIELD_TEMPLATE_IDS = new Set([
+  'pet_09604ShieldBaseBuff',
+  'hero046Star3ShieldBaseBuff',
+  '033Star1Shield01'
+])
+
+function isShieldBuff(buff) {
+  if (!buff) return false
+  const effect = String(buff.buffEffect || '')
+  const id = String(buff.buffID || '')
+  const name = String(buff.buffName || '')
+  const tags = Array.isArray(buff.buffTags) ? buff.buffTags : []
+  return effect === 'maxHpShield'
+    || /shield/i.test(effect)
+    || /shield|shiled/i.test(id)
+    || tags.includes('Shield')
+    || /护盾|盾/.test(name)
+}
+
 /**
  * 护盾类。`shieldValue` 的单位随 `buffEffect` 变化，必须分支：
- * - `Shield`（`Buff_Shield.cs:17`）→ 固定护盾点数
+ * - `Shield`（`Buff_Shield.cs:17`）→ 固定护盾点数（动态公式模板忽略占位 200）
  * - `PhAtkShield`（`Buff_Xier_LevelStar1_Shield.cs:30-40`）→ `shieldValue × baseType 属性` 的比例，另有 `baseShieldValue` 固定加成
+ * - `maxHpShield`（`BuffShieldMaxHp.cs:22`）→ `maxHpRate × 最大生命值`
  */
 function describeShield(para, buff) {
   const rows = []
   const effect = String(buff?.buffEffect || '')
+  const id = String(buff?.buffID || '')
   const isRatioShield = effect === 'PhAtkShield'
-  if (isMeaningful(para.shieldValue)) {
+  if (isMeaningful(para.shieldValue) && !DYNAMIC_SHIELD_TEMPLATE_IDS.has(id)) {
     if (isRatioShield) {
       const base = DAMAGE_TYPE_LABELS[para.baseType] || para.baseType || '攻击力'
       rows.push({ label: `护盾（按${base}比例）`, value: formatRatio(para.shieldValue) })
@@ -626,6 +665,9 @@ function describeShield(para, buff) {
   if (isMeaningful(para.shieldValueRate)) rows.push({ label: '护盾（按魔法攻击比例）', value: formatRatio(para.shieldValueRate) })
   // Pet07502SkillBuff.cs:38 → shieldHpValueRate 是最大生命的比例
   if (isMeaningful(para.shieldHpValueRate)) rows.push({ label: '护盾（按最大生命比例）', value: formatRatio(para.shieldHpValueRate) })
+  // BuffShieldMaxHp.cs:22 & Mon080ShiledBuff.cs:27 → 最大生命比例护盾
+  if (isMeaningful(para.shieldValueMaxHpRate)) rows.push({ label: '护盾（按最大生命比例）', value: formatRatio(para.shieldValueMaxHpRate) })
+  if (isMeaningful(para.maxHpRate) && isShieldBuff(buff)) rows.push({ label: '护盾（按最大生命比例）', value: formatRatio(para.maxHpRate) })
   return rows
 }
 
@@ -657,40 +699,94 @@ function describeTopLevelAttrs(para) {
 // （属性类键走 describeTopLevelAttrs / describeAttr，不在此重复）
 const RATE_KEYS = [
   ['damAddRate', '伤害提升', 'ratio'],
+  ['damageAddRate', '造成的伤害', 'ratio'],
   ['skillDamAddRate', '技能伤害提升', 'ratio'],
   ['skill1DamAddRate', '一技能伤害提升', 'ratio'],
   ['skill2DamAddRate', '二技能伤害提升', 'ratio'],
   ['skill_1DamAddRate', '技能伤害提升', 'ratio'],
-  ['damAddValue', '伤害提升', 'ratio'],
+  // Buff_DamAddWhenHurt.cs:23 → target.unitDamageAddValue += damAddValue（负值减伤，正值易伤）
+  ['damAddValue', '受到的伤害', 'ratio'],
   ['damRate', '伤害倍率', 'ratio'],
-  ['damReplyRate', '反伤比例', 'ratio'],
+  // Buff_Hero026Star3Buff.cs:34 → replyValue = damageTemp * damReplyRate（伤害转化生命）
+  ['damReplyRate', '伤害转化生命', 'ratio'],
+  ['reflectDamageRate', '反伤百分比', 'pct'],
   ['buffDamAddRate', '持续伤害提升', 'ratio'],
-  ['hitDamAddRate', '受到伤害变化', 'ratio'],
-  ['reduceDamRate', '受到伤害降低', 'ratio'],
-  ['hitReduceRate', '受到伤害降低', 'ratio'],
+  ['hitDamAddRate', '受到的伤害', 'ratio'],
+  ['reduceDamRate', '受到的伤害', 'negRatio'],
+  ['hitReduceRate', '受到的伤害', 'negRatio'],
+  ['damageReduceRate', '受到的伤害', 'negRatio'],
   ['posionReduceRate', '中毒伤害降低', 'ratio'],
   ['damHpRate', '按生命值造成伤害', 'ratio'],
   ['hpRate', '生命值比例', 'ratio'],
   ['hpAddRate', '生命提升', 'ratio'],
   ['maxHpRate', '最大生命提升', 'ratio'],
   ['atkAddRate', '攻击提升', 'ratio'],
+  ['attackAddRate', '攻击力提升', 'ratio'],
   ['phyAtkRate', '物理攻击提升', 'ratio'],
   ['magicAtkAddRate', '魔法攻击提升', 'ratio'],
   ['waterDamAdd', '水属性伤害提升', 'ratio'],
   ['limitRate', '触发上限', 'number'],
   ['rate', '触发概率', 'ratio'],
-  ['damReduce', '受到伤害降低', 'ratio'],
+  ['damReduce', '受到的伤害', 'ratio'],
   ['cdRate', '冷却变化', 'ratio'],
   ['cdDown', '冷却缩减', 'number'],
   ['skillMuPower', '技能伤害倍率', 'ratio']
 ]
 
-function describeRates(para) {
+const DAM_ADD_LABELS = {
+  skill: '技能伤害提升',
+  normal: '普攻伤害提升',
+  normalAtk: '普攻伤害提升',
+  phy: '物理伤害提升',
+  magic: '魔法伤害提升',
+  fire: '火属性伤害提升',
+  water: '水属性伤害提升',
+  wind: '风属性伤害提升',
+  earth: '地属性伤害提升',
+  all: '造成的伤害'
+}
+
+/** `commonDamAdd` 的 `para.damAdd` 增伤字典 → 增伤行。 */
+function describeDamAdd(damAdd) {
+  if (!isPlainObject(damAdd)) return []
   const rows = []
+  for (const [k, v] of Object.entries(damAdd)) {
+    if (!isMeaningful(v)) continue
+    const label = DAM_ADD_LABELS[k] || `${k}伤害提升`
+    rows.push({ label, value: signed(formatRatio(v)) })
+  }
+  return rows
+}
+
+function describeRates(para, buff) {
+  const rows = []
+  const effect = String(buff?.buffEffect || '')
+  const buffType = String(buff?.buffType || '')
+  const isDamageAddEffect = effect === 'Buff_DamageAdd'
+  const shieldBuff = isShieldBuff(buff)
+  if (effect === 'Reduced_Defence' && isMeaningful(para.value)) {
+    rows.push({ label: '物理与魔法防御', value: signed(formatRatio(para.value)) })
+  }
   for (const [key, label, unit] of RATE_KEYS) {
     if (!(key in para)) continue
     if (!isMeaningful(para[key])) continue
-    rows.push({ label, value: signed(formatByUnit(para[key], unit)) })
+    if (key === 'maxHpRate' && shieldBuff) continue
+    let actualLabel = label
+    let rawVal = para[key]
+    let actualUnit = unit
+    if (unit === 'negRatio') {
+      rawVal = -Math.abs(Number(rawVal))
+      actualUnit = 'ratio'
+    }
+    if (key === 'rate' && isDamageAddEffect) {
+      const dt = String(para.detectType || '')
+      actualLabel = dt === 'skillAtkDam' ? '技能伤害提升'
+        : dt === 'normalAtk' ? '普攻伤害提升'
+          : '伤害提升'
+    } else if (key === 'rate' && buffType === 'enchant_3001') {
+      actualLabel = '最大魔法值提升'
+    }
+    rows.push({ label: actualLabel, value: signed(formatByUnit(rawVal, actualUnit)) })
   }
   return rows
 }
@@ -783,16 +879,20 @@ export function describeBuffPara(buff, options = {}) {
   }
 
   add('属性加成', [...describeAttr(para.attr), ...describeTopLevelAttrs(para)])
-  add('伤害', describeDamage(para.damage))
-  if (para.damage2) add('第二段伤害', describeDamage(para.damage2))
+  if (isAdaptiveDualDamage(para.damage, para.damage2)) {
+    add('伤害', describeDamage({ ...para.damage, muAddType: 'auto' }))
+  } else {
+    add('伤害', describeDamage(para.damage))
+    if (para.damage2) add('第二段伤害', describeDamage(para.damage2, { labelPrefix: '第二段' }))
+  }
   add('护盾', describeShield(para, buff))
   add('回复', describeRecovery(para))
-  add('增减益', describeRates(para))
+  add('增减益', [...describeDamAdd(para.damAdd), ...describeRates(para, buff)])
   add('范围', [...describeRange(para), ...describeExtraShape(para)])
   add('时间与层数', describeTiming(para))
 
-  // 顶层 muPower/muAddType（不挂在 damage 下的写法）
-  if (isMeaningful(para.muPower) && !para.damage && !para.replyType) {
+  // 顶层 muPower/muAddType（不挂在 damage 下、且非回复/HOT 类）
+  if (isMeaningful(para.muPower) && !para.damage && !para.replyType && !para.hotType) {
     const typeLabel = DAMAGE_TYPE_LABELS[para.muAddType] || ''
     add('伤害', [{ label: '伤害倍率', value: `${formatRatio(para.muPower)}${typeLabel ? ` ${typeLabel}` : ''}` }])
   }
@@ -824,6 +924,15 @@ export function describeBuffPara(buff, options = {}) {
   return { groups, nested, linked: describeLinkedBuffs(para, buffData, seen) }
 }
 
+export function resolveDetectTypeLabel(para) {
+  const dt = String(para?.detectType || '')
+  if (!dt) return ''
+  if (dt === 'normalAtkAddNewDam' && !para?.damage && !para?.damage2) {
+    return '普通攻击命中时'
+  }
+  return DETECT_TYPE_LABELS[dt] || ''
+}
+
 /**
  * 一个 buff 的完整可读描述：状态信息（持续时间/叠层/触发方式）+ para 数值 + 关联状态。
  * 角色图鉴与怪物图鉴直接消费本函数，不再各自解析 `para`。
@@ -840,7 +949,7 @@ export function describeBuff(buff, options = {}) {
   }
   const startLay = Number(para.startLayNum || 0)
   if (startLay > 0) status.push({ label: '初始层数', value: `${formatNumber(startLay)} 层` })
-  const detectLabel = DETECT_TYPE_LABELS[para.detectType] || ''
+  const detectLabel = resolveDetectTypeLabel(para)
   if (detectLabel) status.push({ label: '生效时机', value: detectLabel })
   const checkType = String(para.checkType || '')
   if (checkType && isMeaningful(para.checkNum)) {

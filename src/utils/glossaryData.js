@@ -1,20 +1,16 @@
 /**
  * 词条百科构建模块（构建期纯函数）：生成 `parsed/glossary.json`。
  *
- * 方案 A 全自动架构：
- * 1. 机制骨架：采用面向玩家的百科定义（状态百科、战斗属性、核心机制）。
- * 2. 数据驱动自动化：自动根据 buff.json / hero.json / mon.json / pet.json 等原表：
- *    - 自动聚合与统计持续时间区间（durationRange）、跳字结算频率（spTime）、伤害属性；
- *    - 自动反查施加来源（角色及对应技能、怪物、魔物、道具），支持图鉴联动；
- *    - 自动捕捉新异常与怪物异变状态，绝不漏数据。
+ * 百科结构（四大核心板块）：
+ * 1. 异常与状态（status）：持续伤害、控制、削弱、增益护盾、重伤与怪物异变（自动聚合施加来源与时长/频率）。
+ * 2. 战斗属性（stats）：攻防基础属性、硬性上限（攻速 +300%、冷却 50%、穿透 100%）与元素抗性规则。
+ * 3. 核心机制（mechanics）：技能体系、索敌打断、护盾治疗、持续伤害与濒死阵亡规则。
+ * 4. 职业被动（jobs）：近卫、守护、秘术、射手、突袭、支援六大职业的专属被动机制与对应角色。
  */
 import {
   STATUS_RULES,
-  DETECT_TYPE_LABELS,
-  BROKEN_BUFF_EFFECTS,
   matchCanonicalStatus,
   resolveBuffIcon,
-  describeBuff,
   isEliteBuff,
   resolveEliteEntryName,
   isCookBuff,
@@ -27,15 +23,32 @@ import {
   STATUS_ENCYCLOPEDIA,
   STATS_ENCYCLOPEDIA,
   MECHANICS_ENCYCLOPEDIA,
-  ELITE_ENCYCLOPEDIA
+  ELITE_ENCYCLOPEDIA,
+  JOB_PASSIVES_META
 } from '../config/glossaryEncyclopedia.js'
 import { isBlacklisted } from '../config/blacklist.js'
+import { ENABLE_NIGHTMARE_TRIAL, ENABLE_SP2_DUNGEON_CONTENT } from '../config/featureFlags.js'
+import { JOB_NAMES, JOB_SLUGS } from './gameMappings.js'
+
+const isNightmareTrialBuff = buff => {
+  if (!buff || typeof buff !== 'object') return false
+  const id = String(buff.buffID || '').trim()
+  const name = String(buff.buffName || '').trim()
+  const tags = Array.isArray(buff.buffTags) ? buff.buffTags : []
+  return /^nt_/i.test(id) || name.includes('噩梦试炼') || tags.some(t => String(t).includes('噩梦试炼'))
+}
+
+const isUnreleasedSp2Buff = buff => {
+  if (!buff || typeof buff !== 'object') return false
+  const id = String(buff.buffID || '').trim()
+  return id === 'sp1_enemyBuff_slime' || /^sp2_/i.test(id)
+}
 
 export const GLOSSARY_SECTIONS = [
-  { id: 'status', name: '异常与状态', desc: '打在战斗单位身上的持续伤害、强力控制、削弱与增益屏障。' },
-  { id: 'stats', name: '战斗属性', desc: '决定角色攻防能力的基础面板、进阶上限与元素抗性。' },
-  { id: 'mechanics', name: '核心机制', desc: '技能体系、伤害结算流与仇恨索敌等游戏底层运转规则。' },
-  { id: 'buffs', name: 'Buff 效果', desc: '角色技能、魔物伙伴、装备套装、秘境遗器与职业被动的战斗状态出处与数值。' }
+  { id: 'status', name: '异常与状态', desc: '持续伤害、控制、削弱、增益护盾、重伤与怪物异变等战斗状态。' },
+  { id: 'stats', name: '战斗属性', desc: '角色攻防基础属性、硬性上限与元素抗性规则。' },
+  { id: 'mechanics', name: '核心机制', desc: '技能体系、索敌打断、护盾治疗与濒死阵亡等战斗规则。' },
+  { id: 'jobs', name: '职业被动', desc: '近卫、守护、秘术、射手、突袭、支援六大职业的专属被动机制。' }
 ]
 
 const countBy = values => {
@@ -110,43 +123,11 @@ const emptySources = () => ({
   suits: [], runes: [], affixes: [], dungeons: [], relics: [], jobs: [], roomBuffs: []
 })
 
-const CARRIER_NAME_RE = /(?:升星\s*\d+|star\s*\d+|天赋被动|^\S+\s+天赋$|\s+被动$|\s*技能\s*\d+$|_?特性$|亡语lv\d+|^\S+三件套$|^\S+四件套$|判定等级增伤$)/i
-
-const stripBraces = text => String(text || '').replace(/\{([^{}]+)\}/g, '$1').replace(/\s+/g, ' ').trim()
-
-function collectChildBuffIds(nodes, buffData) {
-  const out = new Set()
-  const visit = (node, depth = 0) => {
-    if (depth > 8 || node == null) return
-    if (Array.isArray(node)) {
-      for (const item of node) visit(item, depth + 1)
-      return
-    }
-    if (!isPlainObject(node)) return
-    for (const [key, value] of Object.entries(node)) {
-      if (typeof value === 'string' && (/buff/i.test(key) || key === 'newBuffBaseId') && buffData[value]) {
-        out.add(value)
-      } else if (value && typeof value === 'object') {
-        visit(value, depth + 1)
-      }
-    }
-  }
-  for (const n of nodes) visit(n, 0)
-  return out
-}
-
-function resolveBuffCategory(buff, sources) {
-  if (sources.dungeons.length || sources.relics.length) return '秘境与遗器'
-  if (sources.suits.length || sources.runes.length || sources.affixes.length || sources.items.some(i => i.isEquip)) {
-    return '装备与套装'
-  }
-  if (sources.jobs.length) return '职业被动'
-  if (sources.pets.length) return '魔物特性'
-  if (sources.heroes.length) return '角色与技能'
-  if (sources.monsters.length) return '怪物效果'
-  if (sources.items.length || sources.roomBuffs.length) return '道具与副本'
-  return (buff?.buffTags || []).includes('减益') ? '减益与削弱' : '其他状态'
-}
+const stripBraces = text => String(text || '')
+  .replace(/\{([^{}]+)\}/g, '$1')
+  .replace(/<([^<>]+)>/g, '$1')
+  .replace(/\s+/g, ' ')
+  .trim()
 
 /**
  * 聚合施加来源列表
@@ -219,38 +200,74 @@ function aggregateSources(buffs, sourceIndex) {
   }
 }
 
-function buildBuffRules(variants, primary, buffData) {
-  const rules = []
-  const seenLabels = new Set()
-  const pushRule = (label, value) => {
-    if (!label || !value || seenLabels.has(label)) return
-    seenLabels.add(label)
-    rules.push({ label, value })
+/**
+ * 构建「职业被动」板块：严格依据 `general.json` 的 `jobPaBuffConfDes` 收录六大职业全部 9 条官方被动，
+ * 并自动关联各职业当前图鉴中可见的全部角色。
+ */
+function buildJobPassiveEntries({ generalJson, buffData, heroJson, visibleHeroIds }) {
+  const jobConf = generalJson?.jobPaBuffConfDes
+  if (!isPlainObject(jobConf)) return []
+
+  // 按职业收集图鉴可见角色
+  const heroesByJob = new Map()
+  const heroDatas = heroJson?.datas || heroJson || {}
+  for (const [key, hero] of Object.entries(heroDatas)) {
+    if (!isPlainObject(hero) || !hero.name) continue
+    const id = String(hero.typeId || key || '').trim()
+    if (!id) continue
+    if (visibleHeroIds && !visibleHeroIds.has(id)) continue
+    if (!visibleHeroIds && hero.hide) continue
+    if (isBlacklisted({ id, name: hero.name })) continue
+    const jobId = String(hero.job || '')
+    if (!JOB_NAMES[jobId]) continue
+    if (!heroesByJob.has(jobId)) heroesByJob.set(jobId, [])
+    heroesByJob.get(jobId).push({ id, name: hero.name, icon: hero.icon || '', skillName: '' })
+  }
+  for (const list of heroesByJob.values()) {
+    list.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))
   }
 
-  pushRule('持续时间', extractDurationText(variants))
-  const intervalText = extractIntervalText(variants)
-  if (intervalText) pushRule('结算频率', intervalText)
-  const dmgTypeText = extractDamageTypeText(variants)
-  if (dmgTypeText) pushRule('伤害类型', dmgTypeText)
+  const entries = []
+  const jobOrder = ['1', '2', '3', '4', '5', '6']
+  for (const jobId of jobOrder) {
+    const items = jobConf[jobId]
+    if (!Array.isArray(items) || !items.length) continue
+    const jobName = JOB_NAMES[jobId] || `职业${jobId}`
+    const jobSlug = JOB_SLUGS[jobId] || 'zs'
+    const icon = `/images/HeroBagPanel/class_icon_s_${jobSlug}.webp`
+    const jobHeroes = (heroesByJob.get(jobId) || []).map(h => ({ ...h }))
 
-  const overlay = variants.find(b => b.canOverlay)
-  if (overlay) {
-    const maxStack = Math.max(...variants.map(b => Number(b.para?.maxLayPara || 0)))
-    pushRule('叠加机制', maxStack > 0 ? `可叠加，最多 ${maxStack} 层` : '可叠加')
-  }
+    for (const item of items) {
+      if (!isPlainObject(item)) continue
+      const buffId = String(item.buff || '').trim()
+      const buff = buffId ? buffData[buffId] : null
+      const name = String(buff?.buffName || item.name || '').trim()
+      if (!name) continue
+      const summary = stripBraces(buff?.buffDes || item.des)
+      if (!summary) continue
+      const meta = JOB_PASSIVES_META[buffId] || JOB_PASSIVES_META[name] || {}
+      const rules = [
+        { label: '所属职业', value: `${jobName}职业专属被动` },
+        ...(meta.rules || [])
+      ]
+      const sources = emptySources()
+      sources.heroes = jobHeroes.map(h => ({ ...h, skillName: name }))
 
-  const detectLabel = DETECT_TYPE_LABELS[primary?.para?.detectType] || ''
-  if (detectLabel) pushRule('生效时机', detectLabel)
-
-  const parsed = describeBuff(primary, { buffData })
-  for (const grp of parsed.groups || []) {
-    for (const item of grp.items || []) {
-      if (rules.length >= 8) break
-      pushRule(item.label, item.value)
+      entries.push({
+        id: buffId ? `job_${buffId}` : `job_${jobId}_${name}`,
+        name,
+        group: 'jobs',
+        category: jobName,
+        icon,
+        tags: [...new Set(meta.tags || [])],
+        summary,
+        rules,
+        sources,
+        buffCount: buff ? 1 : 0
+      })
     }
   }
-  return rules
+  return entries
 }
 
 export function buildGlossaryData({
@@ -262,25 +279,14 @@ export function buildGlossaryData({
   visibleHeroIds, visiblePetIds, visibleMonsterIds
 } = {}) {
   const buffData = buffJson || {}
-  const sourceInput = {
+  const sourceIndex = buildBuffSourceIndex({
     buffJson: buffData, heroJson, petJson, monJson, skillJson, skillTriggerJson, itemJson, fileMonJson, monstersJson,
     equipSuitJson, equipEnchantJson, equipGlobalConfigJson,
     relicDungeonInfoJson, relicDungeonEventsJson, activityListJson, relicInfoJson,
-    generalJson, battleBuffCardJson
-  }
-  const sourceIndex = buildBuffSourceIndex({
-    ...sourceInput,
+    generalJson, battleBuffCardJson,
     visibleHeroIds, visiblePetIds, visibleMonsterIds
   })
-  const unfilteredSourceIndex = (visibleHeroIds || visiblePetIds || visibleMonsterIds)
-    ? buildBuffSourceIndex(sourceInput)
-    : null
   const levelIndex = buildSkillLevelIndex({ skillJson, buffJson: buffData, heroSkillUpgradeJson })
-  const childBuffIds = collectChildBuffIds([
-    buffData, skillJson, skillTriggerJson,
-    relicDungeonInfoJson, relicDungeonEventsJson,
-    generalJson?.jobPaBuffConfDes, battleBuffCardJson
-  ], buffData)
 
   // 1. 按 STATUS_RULES 自动聚合匹配的 buff
   const statusBuckets = new Map()
@@ -289,30 +295,31 @@ export function buildGlossaryData({
   }
 
   const eliteByName = new Map()
-  const claimedBuffs = new Set()
 
   for (const buff of Object.values(buffData)) {
     if (!isPlainObject(buff) || buff.show === false) continue
+    const id = String(buff.buffID || '').trim()
     const name = String(buff.buffName || '').trim()
     if (!name || isCookBuff(buff) || isInternalBuffName(name)) continue
+    if (/^zhuxian/i.test(id)) continue
+    if (!ENABLE_NIGHTMARE_TRIAL && isNightmareTrialBuff(buff)) continue
+    if (!ENABLE_SP2_DUNGEON_CONTENT && isUnreleasedSp2Buff(buff)) continue
 
     // 精英怪与秘境异变
     if (isEliteBuff(buff)) {
       const entryName = resolveEliteEntryName(buff)
       if (!eliteByName.has(entryName)) eliteByName.set(entryName, [])
       eliteByName.get(entryName).push(buff)
-      claimedBuffs.add(buff)
       continue
     }
 
     const hit = matchCanonicalStatus(buff)
     if (hit && statusBuckets.has(hit.id)) {
       statusBuckets.get(hit.id).push(buff)
-      claimedBuffs.add(buff)
     }
   }
 
-  // 2. 组装「异常与战斗状态」词条
+  // 2. 组装「异常与状态」词条
   const statusEntries = []
   for (const rule of STATUS_RULES) {
     const buffs = statusBuckets.get(rule.id) || []
@@ -324,28 +331,26 @@ export function buildGlossaryData({
       defaultRules: []
     }
 
-    // 自动寻找最佳图标
     const iconBuff = buffs.find(b => b.buffIcon)
     const icon = iconBuff ? resolveBuffIcon(iconBuff.buffIcon) : ''
 
-    // 动态提取特征
+    // 动态提取特征：仅对持续伤害及急冻输出「伤害类型」，避免定身/嘲讽/护盾被附带伤害污染
+    const isDamageStatus = rule.category === '持续伤害' || rule.id === 'jidong'
     const durText = extractDurationText(buffs)
     const intervalText = extractIntervalText(buffs)
-    const dmgTypeText = extractDamageTypeText(buffs)
+    const dmgTypeText = isDamageStatus ? extractDamageTypeText(buffs) : ''
 
     const rules = []
     if (durText) rules.push({ label: '持续时间', value: durText })
     if (intervalText) rules.push({ label: '结算频率', value: intervalText })
     if (dmgTypeText) rules.push({ label: '伤害类型', value: dmgTypeText })
 
-    // 融合百科规则
     for (const r of (enc.defaultRules || [])) {
       if (!rules.some(item => item.label === r.label)) {
         rules.push(r)
       }
     }
 
-    // 自动提取施加来源
     const sources = aggregateSources(buffs, sourceIndex)
 
     statusEntries.push({
@@ -354,7 +359,7 @@ export function buildGlossaryData({
       group: 'status',
       category: enc.category || rule.category,
       icon,
-      tags: [...new Set([...(enc.defaultTags || []), enc.category || rule.category])],
+      tags: [...new Set((enc.defaultTags || []).filter(t => t && t !== (enc.category || rule.category)))],
       summary: enc.summary,
       rules,
       sources,
@@ -362,7 +367,25 @@ export function buildGlossaryData({
     })
   }
 
-  // 3. 组装精英怪异变状态
+  // 2.5 并入战斗倒地核心状态「重伤」（当前 general.json 配置 onlyHelpOnce=true，「轻伤」不触发）
+  const hardNearDeadEnc = STATUS_ENCYCLOPEDIA.hardNearDead
+  if (hardNearDeadEnc) {
+    const rawHard = buffData.hardNearDead
+    statusEntries.push({
+      id: 'hardNearDead',
+      name: hardNearDeadEnc.name,
+      group: 'status',
+      category: hardNearDeadEnc.category,
+      icon: rawHard?.buffIcon ? resolveBuffIcon(rawHard.buffIcon) : '',
+      tags: [...new Set((hardNearDeadEnc.defaultTags || []).filter(t => t && t !== hardNearDeadEnc.category))],
+      summary: hardNearDeadEnc.summary,
+      rules: hardNearDeadEnc.defaultRules || [],
+      sources: emptySources(),
+      buffCount: rawHard ? 1 : 0
+    })
+  }
+
+  // 3. 组装精英怪与秘境异变状态
   for (const [name, buffs] of eliteByName) {
     const enc = ELITE_ENCYCLOPEDIA?.[name]
     const iconBuff = buffs.find(b => b.buffIcon)
@@ -399,105 +422,10 @@ export function buildGlossaryData({
     sources: emptySources()
   }))
 
-  // 5. 组装「Buff 效果」：覆盖其余可触发/展示的战斗 Buff（含子 Buff 如优雅、秘境遗器、装备套装、职业被动等）
-  const reservedNames = new Set([
-    ...statusEntries.map(e => e.name),
-    ...statsEntries.map(e => e.name),
-    ...mechanicsEntries.map(e => e.name)
-  ])
-  const buffBuckets = new Map()
-  for (const buff of Object.values(buffData)) {
-    if (!isPlainObject(buff)) continue
-    const id = String(buff.buffID || '').trim()
-    const name = String(buff.buffName || '').trim()
-    if (!id || !name || reservedNames.has(name)) continue
-    if (/ceshi|test|demo/i.test(id) || /ceshi|test/i.test(String(buff.buffType || '')) || /^\d{2,}/.test(name)) continue
-    if (isCookBuff(buff) || isInternalBuffName(name) || isEliteBuff(buff)) continue
-    if (BROKEN_BUFF_EFFECTS.has(String(buff.buffEffect || ''))) continue
-    if (!levelIndex.isReachable(id)) continue
+  // 5. 组装「职业被动」（六大职业 9 条官方被动）
+  const jobEntries = buildJobPassiveEntries({ generalJson, buffData, heroJson, visibleHeroIds })
 
-    const isChild = childBuffIds.has(id)
-    if (buff.show === false && !(isChild && (buff.buffIcon || buff.buffDes))) continue
-
-    const cleanDes = stripBraces(buff.buffDes || buff.des)
-    if (CARRIER_NAME_RE.test(name) && !buff.buffIcon) continue
-    if ((!cleanDes || cleanDes === name) && !buff.buffIcon) continue
-
-    if (!buffBuckets.has(name)) buffBuckets.set(name, [])
-    buffBuckets.get(name).push(buff)
-  }
-
-  const buffEntries = []
-  const usedIds = new Set([...statusEntries, ...statsEntries, ...mechanicsEntries].map(e => e.id).filter(Boolean))
-  for (const [name, variants] of buffBuckets) {
-    // 优先选有图标且说明最完整的一条作代表
-    const primary = [...variants].sort((a, b) => {
-      const score = x => (x.buffIcon ? 1000 : 0) + stripBraces(x.buffDes || x.des).length
-      return score(b) - score(a)
-    })[0]
-    const iconBuff = variants.find(b => b.buffIcon)
-    const icon = iconBuff ? resolveBuffIcon(iconBuff.buffIcon) : ''
-    const sources = aggregateSources(variants, sourceIndex)
-    const hasVisibleSource = Object.values(sources).some(list => Array.isArray(list) && list.length > 0)
-    if (!hasVisibleSource && unfilteredSourceIndex) {
-      const rawSources = aggregateSources(variants, unfilteredSourceIndex)
-      if (Object.values(rawSources).some(list => Array.isArray(list) && list.length > 0)) {
-        continue
-      }
-    }
-    const category = resolveBuffCategory(primary, sources)
-    const rules = buildBuffRules(variants, primary, buffData)
-
-    const rawDes = variants
-      .map(v => stripBraces(v.buffDes || v.des))
-      .filter(d => d && d !== name)
-      .sort((a, b) => b.length - a.length)[0]
-    const fallbackRuleDesc = rules
-      .filter(r => r.label !== '持续时间')
-      .slice(0, 3)
-      .map(r => `${r.label}：${r.value}`)
-      .join('；')
-    const summary = rawDes || fallbackRuleDesc || `${name}战斗状态效果。`
-
-    const sourceTags = []
-    if (sources.heroes.length) sourceTags.push('角色')
-    if (sources.pets.length) sourceTags.push('魔物伙伴')
-    if (sources.suits.length) sourceTags.push('装备套装')
-    if (sources.runes.length) sourceTags.push('符石')
-    if (sources.affixes.length) sourceTags.push('装备词缀')
-    if (sources.items.some(i => i.isEquip)) sourceTags.push('装备')
-    if (sources.items.some(i => !i.isEquip)) sourceTags.push('道具')
-    if (sources.dungeons.length) sourceTags.push('活动秘境')
-    if (sources.relics.length) sourceTags.push('法盘遗器')
-    if (sources.jobs.length) sourceTags.push('职业被动')
-    if (sources.roomBuffs.length) sourceTags.push('副本增益')
-    if (sources.monsters.length) sourceTags.push('怪物')
-
-    const tags = [...new Set([
-      ...variants.flatMap(v => v.buffTags || []).filter(Boolean),
-      ...sourceTags
-    ])]
-
-    let entryId = `buff_${primary.buffID}`
-    if (usedIds.has(entryId)) entryId = `buff_${primary.buffID}_${buffEntries.length}`
-    usedIds.add(entryId)
-
-    buffEntries.push({
-      id: entryId,
-      name,
-      group: 'buffs',
-      category,
-      icon,
-      tags,
-      summary,
-      rules,
-      sources,
-      buffCount: variants.length
-    })
-  }
-  buffEntries.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))
-
-  const allEntries = [...statusEntries, ...statsEntries, ...mechanicsEntries, ...buffEntries]
+  const allEntries = [...statusEntries, ...statsEntries, ...mechanicsEntries, ...jobEntries]
 
   // 分组统计
   const groupCounts = countBy(allEntries.map(e => e.group))

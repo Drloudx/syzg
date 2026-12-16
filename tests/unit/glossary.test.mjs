@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   STATUS_RULES,
+  describeBuff,
   isCookBuff,
   isInternalBuffName,
   matchCanonicalStatus
 } from '../../src/utils/buffParser.js'
 import { buildGlossaryData, facetCountsForGroup, GLOSSARY_SECTIONS } from '../../src/utils/glossaryData.js'
+import { ENABLE_DESIGNER_FORMULAS, ENABLE_SP2_DUNGEON_CONTENT } from '../../src/config/featureFlags.js'
+import { HIDDEN_FORMULA_GLOSSARY_IDS } from '../../src/config/glossaryEncyclopedia.js'
 
 const readRaw = name => JSON.parse(readFileSync(new URL(`../../raw/${name}`, import.meta.url), 'utf8'))
 const buffJson = readRaw('buff.json')
@@ -43,8 +46,8 @@ const glossary = buildGlossaryData({
 const buffData = buffJson
 
 test('四大板块分组清晰，且每组的 count 与实际词条数一致', () => {
-  assert.deepEqual(GLOSSARY_SECTIONS.map(g => g.id), ['status', 'stats', 'mechanics', 'buffs'])
-  assert.deepEqual(glossary.sections.map(g => g.id), ['status', 'stats', 'mechanics', 'buffs'])
+  assert.deepEqual(GLOSSARY_SECTIONS.map(g => g.id), ['status', 'stats', 'mechanics', 'jobs'])
+  assert.deepEqual(glossary.sections.map(g => g.id), ['status', 'stats', 'mechanics', 'jobs'])
   for (const sec of glossary.sections) {
     const actual = glossary.entries.filter(entry => entry.group === sec.id).length
     assert.equal(sec.count, actual, `分组「${sec.name}」标注 ${sec.count}，实际 ${actual}`)
@@ -104,11 +107,12 @@ test('异常状态板块包含玩家重点关注的核心状态', () => {
   assert.ok(jidong.icon.includes('buff_001'), '急冻应关联 buff_001 图标')
 })
 
-test('怪物异变分类收录完整，包含常规精英异变与秘境词缀（嗜血、自愈）', () => {
+test('怪物异变分类收录完整，包含常规精英异变与已开放秘境词缀，且按源码校准数值', () => {
   const eliteEntries = glossary.entries.filter(e => e.category === '怪物异变')
   const names = eliteEntries.map(e => e.name)
-  assert.equal(eliteEntries.length, 9, `怪物异变应收录 9 条特质，当前 ${eliteEntries.length} 条`)
-  for (const expected of ['异变：震颤', '异变：灼热', '异变：活性', '异变：电涌', '异变：地刺', '异变：剧毒', '异变：风暴', '嗜血', '自愈']) {
+  const expectedCount = ENABLE_SP2_DUNGEON_CONTENT ? 9 : 8
+  assert.equal(eliteEntries.length, expectedCount, `怪物异变应收录 ${expectedCount} 条特质，当前 ${eliteEntries.length} 条`)
+  for (const expected of ['异变：震颤', '异变：灼热', '异变：活性', '异变：电涌', '异变：地刺', '异变：剧毒', '异变：风暴', '嗜血']) {
     assert.ok(names.includes(expected), `怪物异变应包含「${expected}」`)
   }
   const shixue = eliteEntries.find(e => e.name === '嗜血')
@@ -116,10 +120,24 @@ test('怪物异变分类收录完整，包含常规精英异变与秘境词缀�
   assert.ok(shixue.rules.some(r => r.value.includes('15%')), '嗜血词条应包含 15% 普攻吸血规则')
   assert.ok(shixue.icon.includes('buff_019'), '嗜血词条应关联 buff_019 图标')
 
-  const ziyu = eliteEntries.find(e => e.name === '自愈')
-  assert.ok(ziyu.tags.includes('自愈的'), '自愈词条应包含「自愈的」别名标签供搜索')
-  assert.ok(ziyu.rules.some(r => r.value.includes('25%')), '自愈词条应包含 25% 濒死血线规则')
-  assert.ok(ziyu.icon.includes('buff_019'), '自愈词条应关联 buff_019 图标')
+  // 源码校准：活性每 10 秒生成（非 5 秒）、地刺每 3 次攻击（非 3 秒）、震颤附带 1 秒眩晕、电涌每 5 秒、灼热每 3 次普攻
+  const huoxing = eliteEntries.find(e => e.name === '异变：活性')
+  assert.ok(huoxing.summary.includes('每 10 秒') && huoxing.summary.includes('持续 5 秒') && huoxing.summary.includes('5% 最大生命值'))
+  const dici = eliteEntries.find(e => e.name === '异变：地刺')
+  assert.ok(dici.summary.includes('每 3 次攻击') && !dici.summary.includes('每 3 秒'))
+  const zhenchan = eliteEntries.find(e => e.name === '异变：震颤')
+  assert.ok(zhenchan.summary.includes('1 秒眩晕'))
+  const dianyong = eliteEntries.find(e => e.name === '异变：电涌')
+  assert.ok(dianyong.summary.includes('每 5 秒'))
+  const zhuore = eliteEntries.find(e => e.name === '异变：灼热')
+  assert.ok(zhuore.summary.includes('每 3 次普通攻击') && zhuore.summary.includes('燃烧'))
+
+  if (ENABLE_SP2_DUNGEON_CONTENT) {
+    const ziyu = eliteEntries.find(e => e.name === '自愈')
+    assert.ok(ziyu && ziyu.tags.includes('自愈的') && ziyu.rules.some(r => r.value.includes('25%')))
+  } else {
+    assert.equal(names.includes('自愈'), false, '未开放的瓦希什塔秘境异变「自愈」不应收录')
+  }
 })
 
 test('自动提取施加来源：中毒与眩晕包含角色与怪物跳转数据', () => {
@@ -215,14 +233,12 @@ test('来源只保留图鉴里点得开的条目（角色/魔物/怪物）', () 
     return (s.heroes || []).length + (s.monsters || []).length + (s.pets || []).length + (s.items || []).length
   }
   for (const entry of before.entries) {
-    if (entry.group === 'buffs') continue
     if (totalOf(entry) === 0) continue
     const after = glossary.entries.find(e => e.id === entry.id)
     assert.ok(after, `词条「${entry.name}」不应因过滤而消失`)
     assert.ok(totalOf(after) > 0, `词条「${entry.name}」过滤前有来源，过滤后不应变空`)
   }
-  // 独占属于 hide=true（如米托拉（旧）00207）的 Buff，按可见集合过滤后应整条剔除而非留空来源
-  assert.ok(!glossary.entries.some(e => e.name === '不屈的蛮勇'), '隐藏角色的专属 Buff「不屈的蛮勇」不应泄漏')
+  assert.ok(!glossary.entries.some(e => e.name === '不屈的蛮勇'), '隐藏角色的专属 Buff 不应进入词条百科')
 
   const stun = glossary.entries.find(e => e.name === '眩晕')
   assert.ok(stun.sources.heroes.length > 0, '眩晕仍应有可跳转的角色来源')
@@ -253,46 +269,102 @@ test('战斗属性板块包含硬性上限约束与公式', () => {
   assert.ok(cdReduce.rules.some(r => r.value.includes('50%')), '冷却缩减词条必须明确标注 50% 上限')
 })
 
-test('核心机制板块包含伤害结算与等级压制机制', () => {
+test('核心机制板块与策划公式开关保持一致', () => {
   const mechEntries = glossary.entries.filter(e => e.group === 'mechanics')
-  const dmgFlow = mechEntries.find(e => e.name.includes('伤害计算流程'))
-  assert.ok(dmgFlow, '应包含伤害计算流程词条')
+  if (ENABLE_DESIGNER_FORMULAS) {
+    const dmgFlow = mechEntries.find(e => e.name.includes('伤害计算流程'))
+    assert.ok(dmgFlow, '应包含伤害计算流程词条')
 
-  const levelSupp = mechEntries.find(e => e.name.includes('等级压制'))
-  assert.ok(levelSupp, '应包含等级压制词条')
-  assert.ok(levelSupp.rules.some(r => r.value.includes('50%')), '等级压制必须说明 50% 减伤上限')
+    const levelSupp = mechEntries.find(e => e.name.includes('等级压制'))
+    assert.ok(levelSupp, '应包含等级压制词条')
+    assert.ok(levelSupp.rules.some(r => r.value.includes('50%')), '等级压制必须说明 50% 减伤上限')
+  } else {
+    for (const hiddenId of HIDDEN_FORMULA_GLOSSARY_IDS) {
+      assert.equal(
+        glossary.entries.some(e => e.id === hiddenId),
+        false,
+        `策划公式隐藏态不应包含词条 ${hiddenId}`
+      )
+    }
+    assert.ok(mechEntries.some(e => e.id === 'mech_skills'), '应保留技能体系等纯机制词条')
+    assert.ok(mechEntries.some(e => e.id === 'mech_shield'), '应保留护盾承伤机制词条')
+
+    // 确保词条产物中不泄露底层精确系数或公式函数
+    const dumped = JSON.stringify(glossary.entries)
+    for (const forbidden of ['0.6125', '0.5011', 'K(L)', '0.008', 'AITargetType', 'realCirt']) {
+      assert.equal(dumped.includes(forbidden), false, `词条产物不应包含底层公式/字段 ${forbidden}`)
+    }
+  }
 })
 
-test('Buff 效果板块覆盖角色/魔物/套装/活动遗器/职业被动等出处并支持检索定位', () => {
-  const buffEntries = glossary.entries.filter(e => e.group === 'buffs')
-  assert.ok(buffEntries.length > 100, `Buff 效果应收录具体战斗 Buff，当前 ${buffEntries.length} 条`)
+test('职业被动板块覆盖六大职业全部 9 条官方被动并关联图鉴可见角色', () => {
+  const jobEntries = glossary.entries.filter(e => e.group === 'jobs')
+  assert.equal(jobEntries.length, 9, `职业被动应收录六大职业全部 9 条官方被动，当前 ${jobEntries.length} 条`)
+  for (const expected of ['援护打击', '挑衅', '切入战场', '防御姿态', '魔能回收', '猎人标记', '连攻', '迅闪', '治愈魔法']) {
+    const entry = jobEntries.find(e => e.name === expected)
+    assert.ok(entry, `职业被动板块应包含「${expected}」`)
+    assert.ok(entry.sources.heroes.length > 0, `职业被动「${expected}」应关联该职业可见角色`)
+    assert.equal(/<[^<>]+>/.test(entry.summary), false, `职业被动「${expected}」不应残留尖括号`)
+  }
 
-  // 1. 活动秘境遗器 Buff：魔力充沛（且不泄漏未开放秘境 sp2）
-  const mpRestore = buffEntries.find(e => e.name === '魔力充沛')
-  assert.ok(mpRestore, '应包含「魔力充沛」词条')
-  assert.ok(mpRestore.summary.includes('30%'), '魔力充沛摘要应保留 30% 数值说明')
-  assert.ok(mpRestore.sources.dungeons.some(d => d.name.includes('亚空回廊')), '魔力充沛来源应包含亚空回廊')
-  assert.ok(!mpRestore.sources.dungeons.some(d => d.name.includes('瓦希什塔')), '不应泄漏未开放秘境 sp2')
+  // 异常与状态板块包含「重伤」且不含当前配置不触发的「轻伤」
+  const statusEntries = glossary.entries.filter(e => e.group === 'status')
+  assert.ok(statusEntries.some(e => e.id === 'hardNearDead' && e.name === '重伤'), '异常与状态应包含「重伤」')
+  assert.equal(glossary.entries.some(e => e.name === '轻伤'), false, 'onlyHelpOnce=true 下不触发的轻伤不应收录')
+  assert.equal(glossary.entries.some(e => /噩梦试炼/.test(e.name)), false, '未开放的噩梦试炼不应收录')
 
-  // 2. 子 Buff 级联与角色命座关联：优雅 -> 梅莉莉
-  const graceful = buffEntries.find(e => e.name === '优雅')
-  assert.ok(graceful, '应包含「优雅」词条（由星阶触发子 Buff 补入）')
-  assert.ok(graceful.sources.heroes.some(h => h.name === '梅莉莉'), '优雅来源应关联到梅莉莉')
+  // 非伤害类状态不显示伤害类型、易伤不含大巧不工、减伤不被主线剧情拉歪
+  for (const nonDmgId of ['root', 'taunt', 'shield']) {
+    const st = glossary.entries.find(e => e.id === nonDmgId)
+    assert.ok(st && !st.rules.some(r => r.label === '伤害类型'), `状态「${st?.name}」不应被附带伤害污染出伤害类型`)
+  }
+  const vulnSt = glossary.entries.find(e => e.id === 'vuln')
+  assert.ok(vulnSt && !JSON.stringify(vulnSt).includes('大巧不工'), '易伤不应把减防「大巧不工」列为机制变体')
+  const damReduceSt = glossary.entries.find(e => e.id === 'damReduce')
+  assert.ok(damReduceSt && !JSON.stringify(damReduceSt).includes('900 秒'), '减伤持续时间不应被主线剧情 Buff 拉歪到 900 秒')
 
-  // 3. 魔物特性：普攻伤害提升 -> 吵吵蕈（且不泄漏未实装 hide 套装金弦守护者）
-  const normalAtkUp = buffEntries.find(e => e.name === '普攻伤害提升')
-  assert.ok(normalAtkUp, '应包含「普攻伤害提升」词条')
-  assert.ok(normalAtkUp.sources.pets.some(p => p.name === '吵吵蕈'), '普攻伤害提升应关联魔物吵吵蕈（pet.skillSp）')
-  assert.ok(!normalAtkUp.sources.suits.some(s => s.name === '金弦守护者'), '不应泄漏 hide=true 未实装套装金弦守护者')
+  // 百科文案不残留已核销误述或内部代号
+  const encyclopediaDump = JSON.stringify(glossary.entries)
+  for (const stale of ['芙蕾雅', '稳固阵线', '中毒动态读取', '过量治疗转化为护盾', '刺客「迅闪」', '锁血不屈机制', '关卡阶段锁血', '噩梦试炼', '暴击回蓝', 'sp1 秘境', 'sp2 秘境']) {
+    assert.equal(encyclopediaDump.includes(stale), false, `百科文案不应残留已核销误述或内部代号：${stale}`)
+  }
 
-  // 4. 职业被动 Buff：猎人标记 -> 射手职业被动
-  const hunterMark = buffEntries.find(e => e.name === '猎人标记')
-  assert.ok(hunterMark, '应包含「猎人标记」词条')
-  assert.ok(hunterMark.sources.jobs.some(j => j.name.includes('射手')), '猎人标记应关联射手职业被动')
+  // 不含纯英文/技术标签
+  for (const entry of glossary.entries) {
+    for (const tag of entry.tags || []) {
+      assert.equal(/(?:[a-zA-Z]{2,}_?\d+|\d+_[a-zA-Z]+|^[a-zA-Z0-9_-]+$)/.test(tag), false, `词条「${entry.name}」不应泄露内部技术标签 ${tag}`)
+    }
+  }
+})
 
-  // 5. 已实装套装 Buff 关联（如风羽/蛇鳞/麦田等可见套装）
-  assert.ok(
-    glossary.entries.some(e => (e.sources?.suits || []).length > 0),
-    '词条百科应至少关联到一个已实装的装备套装来源'
-  )
+test('词条百科中全部带 icon 的条目对应的磁盘图片均真实存在', () => {
+  const missing = []
+  for (const entry of glossary.entries) {
+    if (!entry.icon) continue
+    const rel = entry.icon.replace(/^\/+/, '')
+    const full = new URL(`../../public/${rel}`, import.meta.url)
+    if (!existsSync(full)) {
+      missing.push(`${entry.name}: ${entry.icon}`)
+    }
+  }
+  assert.deepEqual(missing, [], `词条图标缺失磁盘文件：\n${missing.join('\n')}`)
+})
+
+test('buffParser 字段语义按 C# 源码准确渲染（角色/怪物详情共用）', () => {
+  const findItem = (buffId, label) => {
+    const parsed = describeBuff(buffData[buffId], { buffData })
+    const all = [...(parsed.status || []), ...(parsed.groups || []).flatMap(g => g.items || [])]
+    return all.find(i => i.label === label)?.value
+  }
+  assert.equal(findItem('hero062Star1AddBuff', '护盾（按最大生命比例）'), '10%')
+  assert.equal(findItem('hero062Star1AddBuff', '最大生命提升'), undefined)
+  assert.equal(findItem('hero026Star3Buff_3', '伤害转化生命'), '+40%')
+  assert.equal(findItem('hero026Star3Buff_3', '反伤比例'), undefined)
+  assert.equal(findItem('buff_damageDeep02', '受到的伤害'), '+10%')
+  assert.equal(findItem('pet_07504AddBuff', '受到的伤害'), '-15%')
+  assert.equal(findItem('buff_mon055', '受到的伤害'), '-80%')
+  assert.equal(findItem('5032_10', '物理与魔法防御'), '-30%')
+  assert.equal(findItem('heroJob1Buff2', '生效时机'), '普通攻击命中时')
+  assert.equal(findItem('hero046Star3ShieldBaseBuff', '护盾值'), undefined)
+  assert.equal(matchCanonicalStatus(buffData['5032_10'])?.id, 'defDown')
 })

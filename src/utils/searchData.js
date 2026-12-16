@@ -469,7 +469,7 @@ function buildGlossarySearchList(glossaryJson) {
     { id: 'status', name: '异常与状态' },
     { id: 'stats', name: '战斗属性' },
     { id: 'mechanics', name: '核心机制' },
-    { id: 'buffs', name: 'Buff 效果' }
+    { id: 'jobs', name: '职业被动' }
   ]
   const sectionMap = {}
   for (const s of sections) sectionMap[s.id] = s.name
